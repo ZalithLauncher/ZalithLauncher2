@@ -28,6 +28,7 @@ import com.movtery.zalithlauncher.note_weaver.audio.NbsPlayState
 import com.movtery.zalithlauncher.note_weaver.audio.NbsPlaybackState
 import com.movtery.zalithlauncher.note_weaver.audio.NbsPlayerEngine
 import com.movtery.zalithlauncher.note_weaver.audio.SoundResolution
+import com.movtery.zalithlauncher.note_weaver.audio.effects.MasterEffectsConfig
 import com.movtery.zalithlauncher.note_weaver.format.NbsSong
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -65,6 +66,9 @@ class ActivityNbsPlayer private constructor(
 
     /** @see NbsPlayerEngine.setVolume */
     fun setVolume(@FloatRange(0.0, 1.0) volume: Float) = engine.setVolume(volume)
+
+    /** @see NbsPlayerEngine.setEffects */
+    fun setEffects(config: MasterEffectsConfig) = engine.setEffects(config)
 
     override fun onStart(owner: LifecycleOwner) {
         if (pausedByLifecycle) {

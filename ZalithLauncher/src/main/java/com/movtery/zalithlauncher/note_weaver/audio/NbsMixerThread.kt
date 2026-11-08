@@ -54,6 +54,10 @@ internal class NbsMixerThread(
     private var telemetryLeadMin = Long.MAX_VALUE
 
     fun submit(command: PlayerCommand) {
+        if (command is SetEffectsCommand) {
+            // 未消费的旧配置已被最新快照取代，避免高频调参在音频线程形成应用 backlog
+            commands.removeIf { it is SetEffectsCommand }
+        }
         commands.put(command)
     }
 

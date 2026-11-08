@@ -19,6 +19,7 @@
 package com.movtery.zalithlauncher.note_weaver.audio
 
 import androidx.annotation.FloatRange
+import com.movtery.zalithlauncher.note_weaver.audio.effects.MasterEffectsConfig
 import com.movtery.zalithlauncher.note_weaver.format.NbsSong
 import com.movtery.zalithlauncher.utils.logging.Logger
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -99,6 +100,11 @@ class NbsPlayerEngine internal constructor(
     /** 设置主音量 */
     fun setVolume(@FloatRange(0.0, 1.0) volume: Float) {
         mixer.submit(VolumeCommand(volume))
+    }
+
+    /** 整体替换母线效果台配置 */
+    fun setEffects(config: MasterEffectsConfig) {
+        mixer.submit(SetEffectsCommand(config))
     }
 
     fun release() {

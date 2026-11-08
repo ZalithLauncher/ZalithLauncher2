@@ -18,6 +18,8 @@
 
 package com.movtery.zalithlauncher.note_weaver.audio
 
+import com.movtery.zalithlauncher.note_weaver.audio.effects.MasterEffectsConfig
+
 
 /** 提交给混音线程的播放控制命令，由混音线程单点消费 */
 sealed interface PlayerCommand
@@ -48,6 +50,9 @@ class SetLoopEnabledCommand(val enabled: Boolean) : PlayerCommand
 
 /** 调整主音量（0-1） */
 class VolumeCommand(val volume: Float) : PlayerCommand
+
+/** 整体替换母线效果台配置，混音线程在块边界换用 */
+class SetEffectsCommand(val config: MasterEffectsConfig) : PlayerCommand
 
 /** 释放 */
 data object ReleaseCommand : PlayerCommand

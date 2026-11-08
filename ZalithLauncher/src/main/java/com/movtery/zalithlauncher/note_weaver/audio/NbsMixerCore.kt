@@ -18,6 +18,7 @@
 
 package com.movtery.zalithlauncher.note_weaver.audio
 
+import com.movtery.zalithlauncher.note_weaver.audio.effects.MasterEffectChain
 import java.util.Arrays
 import kotlin.math.abs
 import kotlin.math.max
@@ -80,6 +81,7 @@ class NbsMixerCore(
     var loopEnabled = false
         private set
     private var ringEndFrame = 0L
+    private var lastVoiceActiveFrame = 0L
     private var decodedSamples = 0
     private var totalSamples = 0
 
@@ -128,6 +130,8 @@ class NbsMixerCore(
     private val bufL = FloatArray(SongTimeline.BLOCK_FRAMES)
     private val bufR = FloatArray(SongTimeline.BLOCK_FRAMES)
 
+    private val effectChain = MasterEffectChain(SongTimeline.OUTPUT_RATE)
+
     val isPlaying: Boolean get() = mixState == MixState.PLAYING || mixState == MixState.RING_OUT
 
     /** 处理控制命令，返回混音线程需对输出设备执行的动作 */
@@ -143,6 +147,10 @@ class NbsMixerCore(
         }
         is VolumeCommand -> {
             masterVolume = command.volume.coerceIn(0f, 1f)
+            SinkOp.NONE
+        }
+        is SetEffectsCommand -> {
+            effectChain.apply(command.config)
             SinkOp.NONE
         }
         ReleaseCommand -> SinkOp.NONE // 线程级停止由混音线程自行处理
@@ -163,7 +171,9 @@ class NbsMixerCore(
         loopEnabled = command.timeline.loopEnabled
         voices.clear()
         limiterGain = 1f
+        effectChain.reset()
         songFrame = 0L
+        lastVoiceActiveFrame = 0L
         // 新谱面按当前设备算力重新探测预算
         voiceBudget = maxVoices
         renderCostEma = 0.0
@@ -218,6 +228,7 @@ class NbsMixerCore(
         songFrame = tl.frameOfTick(tick).coerceIn(0L, tl.endFrame)
         // seek 后旧音符的续写位置已失效；缓冲内是旧位置音频，丢弃
         voices.clear()
+        effectChain.reset()
         val wasPlaying = isPlaying
         if (mixState == MixState.RING_OUT || mixState == MixState.FINISHED) {
             mixState = MixState.READY
@@ -295,11 +306,15 @@ class NbsMixerCore(
             remaining -= segLen
         }
         songFrame = if (mixState == MixState.RING_OUT) segStart + remaining else segStart
+        if (voices.isNotEmpty()) lastVoiceActiveFrame = songFrame
         if (mixState == MixState.RING_OUT && songFrame >= ringEndFrame && voices.isEmpty()) {
-            // 余音播尽：自然结束
-            mixState = MixState.FINISHED
+            val effectTailDone = songFrame >= lastVoiceActiveFrame + MAX_EFFECT_TAIL_FRAMES ||
+                !effectChain.hasAudibleTail()
+            if (effectTailDone) mixState = MixState.FINISHED
         }
 
+        // 母线效果在限幅量化前对 float 总线原位处理，限幅器继续兜底湿声抬升的能量
+        effectChain.process(bufL, bufR, SongTimeline.BLOCK_FRAMES)
         mixToShorts(out)
         writtenFrames += SongTimeline.BLOCK_FRAMES
         outputFrames += SongTimeline.BLOCK_FRAMES
@@ -488,6 +503,9 @@ class NbsMixerCore(
 
         /** 墙钟锚定容忍窗口（100ms）：缓冲深度跌破稳态值超过此帧数即快进调度游标 */
         const val ANCHOR_TOLERANCE_FRAMES = 4_800L
+
+        /** 效果尾音最长保留 10s，避免极高反馈让播放器无法自然结束 */
+        const val MAX_EFFECT_TAIL_FRAMES = SongTimeline.OUTPUT_RATE * 10L
 
         /** 限幅器释放速度：每块（50ms）恢复 0.05，满恢复约 1s；逐样本折算避免块间增益台阶 */
         const val LIMITER_RELEASE_PER_BLOCK = 0.05f

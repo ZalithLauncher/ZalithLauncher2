@@ -24,6 +24,7 @@ import com.movtery.zalithlauncher.note_weaver.audio.AssetIndexBank
 import com.movtery.zalithlauncher.note_weaver.audio.NbsPlayState
 import com.movtery.zalithlauncher.note_weaver.audio.NbsPlaybackState
 import com.movtery.zalithlauncher.note_weaver.audio.SoundResolution
+import com.movtery.zalithlauncher.note_weaver.audio.effects.MasterEffectsConfig
 import com.movtery.zalithlauncher.note_weaver.format.NbsParser
 import com.movtery.zalithlauncher.note_weaver.format.NbsSong
 import com.movtery.zalithlauncher.note_weaver.lifecycle.ActivityNbsPlayer
@@ -84,6 +85,10 @@ class NbsPlayerController(private val player: ActivityNbsPlayer) {
     val error: StateFlow<NbsPlayerError?> = _error.asStateFlow()
 
     val playback: StateFlow<NbsPlaybackState> get() = player.state
+
+    /** 母线效果台当前配置 */
+    private val _effects = MutableStateFlow(MasterEffectsConfig())
+    val effects: StateFlow<MasterEffectsConfig> = _effects.asStateFlow()
 
     private var loadedFile: File? = null
 
@@ -192,6 +197,12 @@ class NbsPlayerController(private val player: ActivityNbsPlayer) {
 
     /** 设置主音量 */
     fun setVolume(@FloatRange(0.0, 1.0) volume: Float) = player.setVolume(volume)
+
+    /** 整体替换母线效果台配置 */
+    fun setEffects(config: MasterEffectsConfig) {
+        _effects.value = config
+        player.setEffects(config)
+    }
 
     /** 释放控制层自身资源 */
     fun dispose() {

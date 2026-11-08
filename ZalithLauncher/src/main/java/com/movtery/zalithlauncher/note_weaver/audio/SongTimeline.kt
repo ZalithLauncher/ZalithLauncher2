@@ -82,7 +82,7 @@ class SongTimeline internal constructor(
         const val OUTPUT_RATE = 48_000
         const val CHANNELS = 2
         const val BLOCK_FRAMES = 2_400 // 50ms @48kHz
-        const val TAIL_FRAMES = OUTPUT_RATE // 曲尾余音 1s
+        const val TAIL_FRAMES = OUTPUT_RATE // 曲尾干声最短余音 1s，效果尾音可继续延长
     }
 }
 

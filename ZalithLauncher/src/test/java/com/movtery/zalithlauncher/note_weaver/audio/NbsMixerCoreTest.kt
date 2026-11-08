@@ -18,6 +18,8 @@
 
 package com.movtery.zalithlauncher.note_weaver.audio
 
+import com.movtery.zalithlauncher.note_weaver.audio.effects.EchoConfig
+import com.movtery.zalithlauncher.note_weaver.audio.effects.MasterEffectsConfig
 import com.movtery.zalithlauncher.note_weaver.format.NbsLayer
 import com.movtery.zalithlauncher.note_weaver.format.NbsNote
 import com.movtery.zalithlauncher.note_weaver.format.NbsSong
@@ -613,5 +615,50 @@ class NbsMixerCoreTest {
 
         assertEquals(3 * blockFrames.toLong(), core.songFrame)
         assertEquals(0, core.skippedEvents)
+    }
+
+    @Test
+    fun `echo beyond dry tail is rendered before natural finish`() {
+        val core = core(song(lengthTicks = 1, layers = denseLayers(1, 0..0)))
+        core.handleCommand(
+            SetEffectsCommand(
+                MasterEffectsConfig(
+                    echo = EchoConfig(enabled = true, delayMs = 1_500f, feedback = 0f, wet = 1f)
+                )
+            )
+        )
+        val echoFrame = 72_000
+        var renderedFrames = 0
+        var echoRendered = false
+        while (core.mixState != MixState.FINISHED && renderedFrames < sampleRate * 12) {
+            val block = renderBlock(core)
+            if (echoFrame in renderedFrames until renderedFrames + blockFrames) {
+                val index = (echoFrame - renderedFrames) * 2
+                echoRendered = block[index] != 0.toShort() || block[index + 1] != 0.toShort()
+            }
+            renderedFrames += blockFrames
+        }
+
+        assertTrue("first echo must survive the one-second dry tail", echoRendered)
+        assertEquals(MixState.FINISHED, core.mixState)
+    }
+
+    @Test
+    fun `effect tail cap starts after the last voice rather than the song end`() {
+        val core = core(
+            song(lengthTicks = 1, layers = denseLayers(1, 0..0)),
+            samples = mapOf(0 to sample(frames = sampleRate * 11))
+        )
+        core.handleCommand(
+            SetEffectsCommand(
+                MasterEffectsConfig(
+                    echo = EchoConfig(enabled = true, delayMs = 10f, feedback = 0.9f, wet = 1f)
+                )
+            )
+        )
+
+        renderBlocks(core, sampleRate * 11 / blockFrames + 2)
+
+        assertEquals(MixState.RING_OUT, core.mixState)
     }
 }

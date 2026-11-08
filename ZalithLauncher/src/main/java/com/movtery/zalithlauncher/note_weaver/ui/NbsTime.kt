@@ -25,13 +25,15 @@ import com.movtery.zalithlauncher.note_weaver.format.NbsSong
 import kotlin.math.floor
 
 /**
- * 将 tick 按 NoteBlockStudio 的 `time_str(tick / tempo)` 规则格式化为 `HH:MM:SS;mmm`；
+ * 将 tick 按 NoteBlockStudio 的 `time_str(tick / tempo)` 规则格式化为 `HH:MM:SS`；
  * 变速谱面使用该 tick 开始时的速度。
  */
 @Composable
 fun nbsTickTime(song: NbsSong, tick: Int): String {
     val tickTempos = remember(song) { buildTickTempos(song) }
-    return remember(tickTempos, tick) { formatNbsTickTime(song, tickTempos, tick) }
+    return remember(tickTempos, tick) {
+        formatNbsTickTime(song, tickTempos, tick)
+    }
 }
 
 internal fun formatNbsTickTime(song: NbsSong, tickTempos: FloatArray, tick: Int): String {
@@ -39,16 +41,15 @@ internal fun formatNbsTickTime(song: NbsSong, tickTempos: FloatArray, tick: Int)
     return formatNbsTime(safeTick / tickTempos[safeTick].toDouble())
 }
 
-/** NoteBlockStudio time_str：毫秒向下取整，小时数按 60 取模 */
 internal fun formatNbsTime(seconds: Double): String {
     val wholeSeconds = floor(seconds).toLong()
     val hours = (wholeSeconds / 3600) % 60
     val minutes = (wholeSeconds / 60) % 60
     val secs = wholeSeconds % 60
-    val millis = (floor(seconds * 1000).toLong() % 1000).toInt()
-    return "${hours.twoDigits()}:${minutes.twoDigits()}:${secs.twoDigits()};${millis.threeDigits()}"
+//    val millis = (floor(seconds * 1000).toLong() % 1000).toInt()
+    return "${hours.twoDigits()}:${minutes.twoDigits()}:${secs.twoDigits()}"/* + ";${millis.threeDigits()}"*/
 }
 
 private fun Long.twoDigits(): String = toString().padStart(2, '0')
 
-private fun Int.threeDigits(): String = toString().padStart(3, '0')
+//private fun Int.threeDigits(): String = toString().padStart(3, '0')

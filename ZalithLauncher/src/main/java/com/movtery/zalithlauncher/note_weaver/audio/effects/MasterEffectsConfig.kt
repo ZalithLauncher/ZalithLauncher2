@@ -33,20 +33,20 @@ data class EchoConfig(
     /** 延迟时长，自由毫秒 */
     val delayMs: Float = 250f,
     /** 反馈量 0~0.9，决定回声重复次数 */
-    val feedback: Float = 0.35f,
+    val feedback: Float = 0.2f,
     /** 湿声比例 0~1，干声始终直通 */
-    val wet: Float = 0.3f,
+    val wet: Float = 0.15f,
 )
 
 /** Freeverb 混响参数 */
 data class ReverbConfig(
     val enabled: Boolean = false,
     /** 房间大小 0~1，对应梳状反馈深度 */
-    val roomSize: Float = 0.5f,
+    val roomSize: Float = 0.8f,
     /** 阻尼 0~1，越大高频衰减越快 */
-    val damping: Float = 0.5f,
+    val damping: Float = 0.15f,
     /** 湿声比例 0~1，干声始终直通 */
-    val wet: Float = 0.25f,
+    val wet: Float = 0.1f,
 )
 
 /**

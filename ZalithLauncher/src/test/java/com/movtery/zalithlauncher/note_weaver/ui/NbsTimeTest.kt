@@ -18,7 +18,6 @@
 
 package com.movtery.zalithlauncher.note_weaver.ui
 
-import com.movtery.zalithlauncher.note_weaver.audio.buildTickTempos
 import com.movtery.zalithlauncher.note_weaver.format.NbsCustomInstrument
 import com.movtery.zalithlauncher.note_weaver.format.NbsLayer
 import com.movtery.zalithlauncher.note_weaver.format.NbsNote
@@ -32,37 +31,37 @@ class NbsTimeTest {
     fun `formats tick using NBS time string layout`() {
         val song = song(tempo = 10f, lengthTicks = 40_000)
 
-        assertEquals("00:00:00;000", formatNbsTickTime(song, buildTickTempos(song), 0))
-        assertEquals("00:00:12;300", formatNbsTickTime(song, buildTickTempos(song), 123))
-        assertEquals("01:01:01;200", formatNbsTickTime(song, buildTickTempos(song), 36_612))
+        assertEquals("00:00:00", nbsTickTime(song, 0))
+        assertEquals("00:00:12", nbsTickTime(song, 123))
+        assertEquals("01:01:01", nbsTickTime(song, 36_612))
     }
 
     @Test
-    fun `tempo changer uses tempo active at requested tick rather than physical duration`() {
+    fun `tempo changer does not affect NBS time display`() {
+        // 变速谱面的时间显示始终使用基础速度，与 Note Block Studio 及曲库列表一致；
+        // 若错误地按变速后速度计算，40 tick / 20 tps 会显示 00:00:02
         val song = song(
             tempo = 10f,
-            lengthTicks = 5,
+            lengthTicks = 40,
             layers = mapOf(
                 0 to NbsLayer(0, "", 100, 100, mapOf(2 to NbsNote(16, 45, 100, 100, 300)))
             ),
             customInstruments = listOf(NbsCustomInstrument(0, "Tempo Changer", "", 45, 1))
         )
-        val tickTempos = buildTickTempos(song)
 
-        assertEquals("00:00:00;100", formatNbsTickTime(song, tickTempos, 1))
-        assertEquals("00:00:00;200", formatNbsTickTime(song, tickTempos, 4))
-        assertEquals("00:00:00;250", formatNbsTickTime(song, tickTempos, 5))
+        assertEquals("00:00:01", nbsTickTime(song, 10))
+        assertEquals("00:00:03", nbsTickTime(song, 30))
+        assertEquals("00:00:04", nbsTickTime(song, 40))
     }
 
     @Test
-    fun `tick is clamped to song bounds and milliseconds are floored`() {
-        val song = song(tempo = 43.46f, lengthTicks = 2)
-        val tickTempos = buildTickTempos(song)
+    fun `tick is clamped to song bounds and seconds are floored`() {
+        val song = song(tempo = 43.46f, lengthTicks = 100)
 
-        assertEquals(formatNbsTickTime(song, tickTempos, 0), formatNbsTickTime(song, tickTempos, -1))
-        assertEquals(formatNbsTickTime(song, tickTempos, 2), formatNbsTickTime(song, tickTempos, 3))
-        assertEquals("00:00:00;023", formatNbsTickTime(song, tickTempos, 1))
-        assertEquals("00:00:59;999", formatNbsTime(59.9999))
+        assertEquals(nbsTickTime(song, 0), nbsTickTime(song, -1))
+        assertEquals(nbsTickTime(song, 100), nbsTickTime(song, 200))
+        assertEquals("00:00:02", nbsTickTime(song, 100))
+        assertEquals("00:00:59", formatNbsTime(59.9999))
     }
 
     private fun song(

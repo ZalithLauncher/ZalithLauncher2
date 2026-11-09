@@ -18,30 +18,19 @@
 
 package com.movtery.zalithlauncher.note_weaver.ui
 
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
-import com.movtery.zalithlauncher.note_weaver.audio.buildTickTempos
 import com.movtery.zalithlauncher.note_weaver.format.NbsSong
 import kotlin.math.floor
 
 /**
  * 将 tick 按 NoteBlockStudio 的 `time_str(tick / tempo)` 规则格式化为 `HH:MM:SS`；
- * 变速谱面使用该 tick 开始时的速度。
+ * 始终使用谱面基础速度，变速谱面（Tempo Changer）只影响播放推进，不影响 NBS 时间轴显示。
  */
-@Composable
 fun nbsTickTime(song: NbsSong, tick: Int): String {
-    val tickTempos = remember(song) { buildTickTempos(song) }
-    return remember(tickTempos, tick) {
-        formatNbsTickTime(song, tickTempos, tick)
-    }
-}
-
-internal fun formatNbsTickTime(song: NbsSong, tickTempos: FloatArray, tick: Int): String {
     val safeTick = tick.coerceIn(0, song.lengthTicks.coerceAtLeast(0))
-    return formatNbsTime(safeTick / tickTempos[safeTick].toDouble())
+    return formatNbsTime(safeTick / song.tempo.coerceAtLeast(0.25f).toDouble())
 }
 
-internal fun formatNbsTime(seconds: Double): String {
+fun formatNbsTime(seconds: Double): String {
     val wholeSeconds = floor(seconds).toLong()
     val hours = (wholeSeconds / 3600) % 60
     val minutes = (wholeSeconds / 60) % 60

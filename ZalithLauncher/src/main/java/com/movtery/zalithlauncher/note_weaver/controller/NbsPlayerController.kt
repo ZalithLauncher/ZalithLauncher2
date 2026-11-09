@@ -21,9 +21,9 @@ package com.movtery.zalithlauncher.note_weaver.controller
 import androidx.annotation.FloatRange
 import com.movtery.zalithlauncher.game.path.getGameHome
 import com.movtery.zalithlauncher.note_weaver.audio.AssetIndexBank
-import com.movtery.zalithlauncher.note_weaver.audio.NbsNotePlaybackEvent
 import com.movtery.zalithlauncher.note_weaver.audio.NbsPlayState
 import com.movtery.zalithlauncher.note_weaver.audio.NbsPlaybackState
+import com.movtery.zalithlauncher.note_weaver.audio.SongTimeline
 import com.movtery.zalithlauncher.note_weaver.audio.SoundResolution
 import com.movtery.zalithlauncher.note_weaver.audio.effects.MasterEffectsConfig
 import com.movtery.zalithlauncher.note_weaver.format.NbsParser
@@ -100,7 +100,10 @@ class NbsPlayerController(private val player: ActivityNbsPlayer) {
     val error: StateFlow<NbsPlayerError?> = _error.asStateFlow()
 
     val playback: StateFlow<NbsPlaybackState> get() = player.state
-    val noteEvents: StateFlow<NbsNotePlaybackEvent> get() = player.noteEvents
+
+    private val _timeline = MutableStateFlow<SongTimeline?>(null)
+    /** 当前谱面的播放时间线 */
+    val timeline: StateFlow<SongTimeline?> = _timeline.asStateFlow()
 
     /** 母线效果台当前配置 */
     private val _effects = MutableStateFlow(MasterEffectsConfig())
@@ -197,7 +200,7 @@ class NbsPlayerController(private val player: ActivityNbsPlayer) {
                 }
                 if (loadGeneration.get() != generation) return@withLock
                 try {
-                    player.load(song, sounds, autoPlay)
+                    _timeline.value = player.load(song, sounds, autoPlay)
                     player.setLoopEnabled(loopEnabled)
                     if (loadGeneration.get() == generation) {
                         loadedEntry = entry

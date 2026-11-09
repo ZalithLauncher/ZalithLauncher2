@@ -53,18 +53,14 @@ fun NoteWeaverSongInfo(
     val song = viewModel.controller.selectedSong.collectAsStateWithLifecycle().value ?: return
     val file = viewModel.controller.selectedFile.collectAsStateWithLifecycle().value
 
-    Column(
-        modifier = modifier
-            .padding(horizontal = 16.dp)
-            .padding(bottom = 16.dp)
-    ) {
+    Column(modifier = modifier) {
         val listState = rememberScrollState()
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
                 .verticalScrollWithBar(listState)
-                .padding(vertical = 16.dp),
+                .padding(all = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Row(
@@ -145,7 +141,10 @@ fun NoteWeaverSongInfo(
         }
 
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 16.dp)
+                .fillMaxWidth(),
             horizontalArrangement = Arrangement.End
         ) {
             FilledTonalButton(

@@ -32,7 +32,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -65,6 +64,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -434,9 +434,12 @@ private fun NoteWeaverWorkspace(
     val song by viewModel.controller.selectedSong.collectAsStateWithLifecycle()
     val selectedFile by viewModel.controller.selectedFile.collectAsStateWithLifecycle()
     val playback by viewModel.controller.playback.collectAsStateWithLifecycle()
-    val noteEvent by viewModel.controller.noteEvents.collectAsStateWithLifecycle()
+    val timeline by viewModel.controller.timeline.collectAsStateWithLifecycle()
     val error by viewModel.controller.error.collectAsStateWithLifecycle()
     val library by viewModel.controller.library.collectAsStateWithLifecycle()
+
+//    val resources = LocalResources.current
+//    val coverBitmap = remember(resources) { decodePixelArt(resources, R.drawable.img_note_block) }
 
     ConstraintLayout(
         modifier = modifier.padding(horizontal = 24.dp, vertical = 12.dp),
@@ -458,20 +461,29 @@ private fun NoteWeaverWorkspace(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(minOf(maxHeight, 280.dp)),
+                    .height(minOf(maxHeight, 200.dp)),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.Bottom
             ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxHeight()
-                        .aspectRatio(1f)
-                ) {
-                    NoteWeaverCover(
-                        noteEvent = noteEvent,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
+//                Box(
+//                    modifier = Modifier
+//                        .fillMaxHeight()
+//                        .aspectRatio(1f)
+//                ) {
+//                    Canvas(modifier = Modifier.fillMaxSize()) {
+//                        val coverScale = max(size.width / coverBitmap.width, size.height / coverBitmap.height)
+//                        val coverWidth = coverBitmap.width * coverScale
+//                        val coverHeight = coverBitmap.height * coverScale
+//                        translate((size.width - coverWidth) / 2f, (size.height - coverHeight) / 2f) {
+//                            scale(coverScale, coverScale, pivot = Offset.Zero) {
+//                                drawImage(
+//                                    image = coverBitmap,
+//                                    filterQuality = FilterQuality.None
+//                                )
+//                            }
+//                        }
+//                    }
+//                }
 
                 Column(
                     modifier = Modifier
@@ -482,11 +494,12 @@ private fun NoteWeaverWorkspace(
                     // 歌曲名称
                     BasicText(
                         modifier = Modifier
-                            .padding(start = 4.dp)
+//                            .padding(start = 4.dp)
                             .fillMaxWidth(),
                         text = song?.let { noteWeaverSongTitle(it, selectedFile) } ?: stringResource(R.string.note_weaver_no_song_selected),
                         style = MaterialTheme.typography.titleMedium.merge(
-                            color = LocalContentColor.current
+                            color = LocalContentColor.current,
+                            lineHeight = (24.0 + 4.0).sp,
                         ),
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
@@ -550,6 +563,13 @@ private fun NoteWeaverWorkspace(
                 hasLibrary = library.isNotEmpty()
             )
         }
+
+        // 音符下落效果层
+        NoteWeaverFallStage(
+            modifier = Modifier.fillMaxSize(),
+            timeline = timeline,
+            playback = playback,
+        )
 
         error?.let {
             ErrorBanner(

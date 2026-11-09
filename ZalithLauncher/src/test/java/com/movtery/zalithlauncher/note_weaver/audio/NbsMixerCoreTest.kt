@@ -79,10 +79,9 @@ class NbsMixerCoreTest {
         autoPlay: Boolean = true,
         maxVoices: Int = NbsMixerCore.DEFAULT_MAX_VOICES,
         leadCapacity: Long = 0L,
-        states: MutableList<NbsPlaybackState>? = null,
-        noteEvents: MutableList<NbsNotePlaybackEvent>? = null
+        states: MutableList<NbsPlaybackState>? = null
     ): NbsMixerCore {
-        val core = NbsMixerCore({ states?.add(it) }, maxVoices, leadCapacity) { noteEvents?.add(it) }
+        val core = NbsMixerCore({ states?.add(it) }, maxVoices, leadCapacity)
         core.handleCommand(LoadCommand(buildTimeline(song), samples, autoPlay))
         return core
     }
@@ -104,53 +103,6 @@ class NbsMixerCoreTest {
             blocks++
         }
         return blocks
-    }
-
-    @Test
-    fun `note events report immediately per tick with sorted layer slots`() {
-        val layers = mapOf(
-            4 to NbsLayer(4, "", 100, 100, mapOf(1 to note())),
-            1 to NbsLayer(1, "", 100, 100, mapOf(1 to note()))
-        )
-        val events = mutableListOf<NbsNotePlaybackEvent>()
-        val core = core(song(layers = layers), noteEvents = events)
-        events.clear()
-
-        // tempo 10：tick 1 的音符位于帧 4800，渲染到所在块即上报，无需等待设备消费
-        renderBlocks(core, 3)
-        assertEquals(1, events.size)
-        assertEquals(1, events.single().tick)
-        assertEquals(setOf(0, 1), events.single().layerSlots)
-        assertEquals(2, events.single().layerCount)
-    }
-
-    @Test
-    fun `decode failure produces no note event`() {
-        val events = mutableListOf<NbsNotePlaybackEvent>()
-        val core = core(
-            song = song(layers = denseLayers(1, 0..0)),
-            samples = mapOf(0 to null),
-            noteEvents = events
-        )
-        events.clear()
-
-        renderBlock(core)
-        assertTrue(events.isEmpty())
-    }
-
-    @Test
-    fun `each tick reports its own note event`() {
-        val events = mutableListOf<NbsNotePlaybackEvent>()
-        val core = core(song(layers = denseLayers(2, 0..1)), noteEvents = events)
-        events.clear()
-
-        renderBlocks(core, 3)
-
-        assertEquals(2, events.size)
-        assertEquals(0, events[0].tick)
-        assertEquals(setOf(0, 1), events[0].layerSlots)
-        assertEquals(1, events[1].tick)
-        assertEquals(setOf(0, 1), events[1].layerSlots)
     }
 
     @Test

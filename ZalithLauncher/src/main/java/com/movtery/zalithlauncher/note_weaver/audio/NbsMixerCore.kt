@@ -67,8 +67,6 @@ class NbsMixerCore(
     private val maxVoices: Int = DEFAULT_MAX_VOICES,
     /** 输出满缓冲稳态深度（帧），>0 时启用墙钟锚定（节拍优先） */
     private val leadCapacity: Long = 0L,
-    /** 渲染到的每个 tick 的音符槽位事件 */
-    private val onNoteEvent: (NbsNotePlaybackEvent) -> Unit = {},
 ) {
     var timeline: SongTimeline? = null
         private set
@@ -130,8 +128,6 @@ class NbsMixerCore(
     /** 已触发的音符总数（诊断用） */
     internal var triggeredNotes = 0
         private set
-
-    private var noteSequence = 0L
 
     private val bufL = FloatArray(SongTimeline.BLOCK_FRAMES)
     private val bufR = FloatArray(SongTimeline.BLOCK_FRAMES)
@@ -338,24 +334,10 @@ class NbsMixerCore(
             .coerceIn(firstTick, tl.lengthTicks - 1)
         for (tick in firstTick..lastTick) {
             val events = tl.eventsByTick.getOrNull(tick) ?: continue
-            val slots = mutableSetOf<Int>()
-            var layerCount = 0
             for (event in events) {
-                if (event.frame !in rangeStart..<rangeEnd) continue
-                if (startVoice(event, (offsetBase + event.frame).toInt())) {
-                    slots.add(event.layerSlot)
-                    layerCount = event.layerCount
+                if (event.frame in rangeStart..<rangeEnd) {
+                    startVoice(event, (offsetBase + event.frame).toInt())
                 }
-            }
-            if (slots.isNotEmpty()) {
-                onNoteEvent(
-                    NbsNotePlaybackEvent(
-                        tick = tick,
-                        layerSlots = slots,
-                        layerCount = layerCount,
-                        sequence = ++noteSequence
-                    )
-                )
             }
         }
     }
@@ -509,6 +491,7 @@ class NbsMixerCore(
                 naturalEnded = mixState == MixState.FINISHED,
                 totalTicks = tl.lengthTicks,
                 currentTick = tick,
+                playedFrames = uiFrame,
                 loopEnabled = loopEnabled,
                 loopRemaining = loopRemaining,
                 decodedSamples = decodedSamples,

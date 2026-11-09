@@ -35,7 +35,6 @@ private const val TELEMETRY_BLOCKS = 20
 internal class NbsMixerThread(
     private val sink: NbsAudioSink,
     onState: (NbsPlaybackState) -> Unit,
-    onNoteEvent: (NbsNotePlaybackEvent) -> Unit = {},
     maxVoices: Int = NbsMixerCore.DEFAULT_MAX_VOICES
 ) : Thread("NbsMixer") {
     private val commands = LinkedBlockingQueue<PlayerCommand>()
@@ -43,7 +42,7 @@ internal class NbsMixerThread(
     @Volatile
     private var running = true
 
-    internal val core = NbsMixerCore(onState, maxVoices, sink.capacityFrames, onNoteEvent)
+    internal val core = NbsMixerCore(onState, maxVoices, sink.capacityFrames)
 
     private val pcmBuffer = ShortArray(SongTimeline.BLOCK_FRAMES * SongTimeline.CHANNELS)
 

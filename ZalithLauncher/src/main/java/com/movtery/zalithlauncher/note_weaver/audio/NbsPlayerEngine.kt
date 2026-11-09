@@ -34,6 +34,8 @@ data class NbsPlaybackState(
     val naturalEnded: Boolean = false,
     val totalTicks: Int = 0,
     val currentTick: Int = 0,
+    /** 当前可听到的谱面帧位置（调度游标减去未消费缓冲） */
+    val playedFrames: Long = 0L,
     /** 是否启用谱面声明的曲内循环 */
     val loopEnabled: Boolean = false,
     /** 剩余循环次数；null = 未启用曲内循环，0 = 无限循环 */
@@ -57,13 +59,9 @@ class NbsPlayerEngine internal constructor(
     private val _state = MutableStateFlow(NbsPlaybackState())
     val state: StateFlow<NbsPlaybackState> = _state.asStateFlow()
 
-    private val _noteEvents = MutableStateFlow(NbsNotePlaybackEvent())
-    val noteEvents: StateFlow<NbsNotePlaybackEvent> = _noteEvents.asStateFlow()
-
     private val mixer = NbsMixerThread(
         sink = sink,
-        onState = { _state.value = it },
-        onNoteEvent = { _noteEvents.value = it }
+        onState = { _state.value = it }
     )
 
     init {
@@ -73,8 +71,9 @@ class NbsPlayerEngine internal constructor(
     /**
      * 装载谱面，同时预热音源缓存（同步解码）后提交装载命令
      * @param autoPlay 装载完成后是否立即播放
+     * @return 装载的时间线
      */
-    fun load(song: NbsSong, sounds: SoundResolution, autoPlay: Boolean = false) {
+    fun load(song: NbsSong, sounds: SoundResolution, autoPlay: Boolean = false): SongTimeline {
         // 便于排查谱面声明的自定义音色键位（名称与路径）
         if (song.customInstruments.isNotEmpty()) {
             val declared = song.customInstruments.joinToString { "[${it.index}] ${it.name} -> ${it.file}" }
@@ -85,7 +84,9 @@ class NbsPlayerEngine internal constructor(
             samples[sound.instrument] = bank.getSample(sound)
         }
         Logger.info(TAG, "load ${song.title}: resolved=${sounds.sounds.size}, missing=${sounds.missing.size}, decoded=${samples.count { it.value != null }}, autoPlay=$autoPlay")
-        mixer.submit(LoadCommand(buildTimeline(song, sounds.sounds.associateBy { it.instrument }), samples, autoPlay))
+        val timeline = buildTimeline(song, sounds.sounds.associateBy { it.instrument })
+        mixer.submit(LoadCommand(timeline, samples, autoPlay))
+        return timeline
     }
 
     fun play() {

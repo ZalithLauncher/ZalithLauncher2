@@ -97,6 +97,10 @@ class NbsPlayerEngine internal constructor(
     }
 
     fun seekTick(tick: Int) {
+        val current = _state.value
+        _state.value = current.copy(
+            currentTick = tick.coerceIn(0, (current.totalTicks - 1).coerceAtLeast(0))
+        )
         mixer.submit(SeekCommand(tick))
     }
 

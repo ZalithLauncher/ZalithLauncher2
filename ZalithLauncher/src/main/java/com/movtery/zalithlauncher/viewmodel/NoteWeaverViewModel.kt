@@ -75,7 +75,10 @@ class NoteWeaverViewModel : ViewModel() {
     )
 
     fun attach(activity: ComponentActivity) {
-        if (::controller.isInitialized) return
+        if (::player.isInitialized) {
+            player.rebind(activity)
+            return
+        }
         player = ActivityNbsPlayer.attach(activity)
         controller = NbsPlayerController(player)
         controller.setVolume(volume)
@@ -395,6 +398,7 @@ class NoteWeaverViewModel : ViewModel() {
         controller.library.value.any { it.path() == path() }
 
     override fun onCleared() {
+        if (::player.isInitialized) player.release()
         if (::controller.isInitialized) controller.dispose()
     }
 }

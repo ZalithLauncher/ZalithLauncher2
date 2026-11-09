@@ -72,6 +72,17 @@ class ActivityNbsPlayer private constructor(
     /** @see NbsPlayerEngine.setEffects */
     fun setEffects(config: MasterEffectsConfig) = engine.setEffects(config)
 
+    /** 重新挂载生命周期 */
+    fun rebind(activity: ComponentActivity) {
+        activity.bindPlayer(this)
+    }
+
+    /** 释放播放器*/
+    fun release() {
+        NbsPlayerRegistry.unregister(engine)
+        engine.release()
+    }
+
     override fun onStart(owner: LifecycleOwner) {
         if (pausedByLifecycle) {
             engine.play()
@@ -86,25 +97,25 @@ class ActivityNbsPlayer private constructor(
         }
     }
 
-    override fun onDestroy(owner: LifecycleOwner) {
-        NbsPlayerRegistry.unregister(engine)
-        engine.release()
-    }
-
     companion object {
         private val sharedBank by lazy { InstrumentSampleBank() }
 
         fun attach(activity: ComponentActivity): ActivityNbsPlayer {
             val player = ActivityNbsPlayer(NbsPlayerEngine(sharedBank))
-            activity.lifecycle.addObserver(player)
-            activity.lifecycleScope.launch {
+            activity.bindPlayer(player)
+            return player
+        }
+
+        // 挂载生命周期观察，并在 Activity 作用域内监听播放状态以独占发声
+        private fun ComponentActivity.bindPlayer(player: ActivityNbsPlayer) {
+            lifecycle.addObserver(player)
+            lifecycleScope.launch {
                 player.state.collect { state ->
                     if (state.playState == NbsPlayState.PLAYING) {
                         NbsPlayerRegistry.pauseOthers(player.engine)
                     }
                 }
             }
-            return player
         }
     }
 }

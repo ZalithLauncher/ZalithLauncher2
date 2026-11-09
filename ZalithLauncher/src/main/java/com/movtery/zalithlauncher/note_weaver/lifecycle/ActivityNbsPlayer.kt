@@ -24,6 +24,7 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import com.movtery.zalithlauncher.note_weaver.audio.InstrumentSampleBank
+import com.movtery.zalithlauncher.note_weaver.audio.NbsNotePlaybackEvent
 import com.movtery.zalithlauncher.note_weaver.audio.NbsPlayState
 import com.movtery.zalithlauncher.note_weaver.audio.NbsPlaybackState
 import com.movtery.zalithlauncher.note_weaver.audio.NbsPlayerEngine
@@ -37,6 +38,7 @@ class ActivityNbsPlayer private constructor(
     private val engine: NbsPlayerEngine
 ) : DefaultLifecycleObserver {
     val state: StateFlow<NbsPlaybackState> get() = engine.state
+    val noteEvents: StateFlow<NbsNotePlaybackEvent> get() = engine.noteEvents
 
     @Volatile
     private var pausedByLifecycle = false

@@ -21,6 +21,7 @@ package com.movtery.zalithlauncher.note_weaver.controller
 import androidx.annotation.FloatRange
 import com.movtery.zalithlauncher.game.path.getGameHome
 import com.movtery.zalithlauncher.note_weaver.audio.AssetIndexBank
+import com.movtery.zalithlauncher.note_weaver.audio.NbsNotePlaybackEvent
 import com.movtery.zalithlauncher.note_weaver.audio.NbsPlayState
 import com.movtery.zalithlauncher.note_weaver.audio.NbsPlaybackState
 import com.movtery.zalithlauncher.note_weaver.audio.SoundResolution
@@ -47,6 +48,11 @@ private const val TAG = "NbsController"
 private const val LIBRARY_DIR_NAME = "nbs_music"
 private const val NBS_SUFFIX = ".nbs"
 
+data class NbsLibraryEntry(
+    val file: File,
+    val song: NbsSong
+)
+
 /** 播放器可恢复错误 */
 sealed interface NbsPlayerError {
     /** 谱面解析失败 */
@@ -62,8 +68,11 @@ sealed interface NbsPlayerError {
 class NbsPlayerController(private val player: ActivityNbsPlayer) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    private val _library = MutableStateFlow<List<File>>(emptyList())
-    val library: StateFlow<List<File>> = _library.asStateFlow()
+    private val _library = MutableStateFlow<List<NbsLibraryEntry>>(emptyList())
+    val library: StateFlow<List<NbsLibraryEntry>> = _library.asStateFlow()
+
+    private val _isRefreshing = MutableStateFlow(false)
+    val isRefreshing: StateFlow<Boolean> = _isRefreshing.asStateFlow()
 
     /** 可用音源索引版本 */
     private val _sourceVersions = MutableStateFlow<List<String>>(emptyList())
@@ -76,6 +85,12 @@ class NbsPlayerController(private val player: ActivityNbsPlayer) {
     private val _selectedSong = MutableStateFlow<NbsSong?>(null)
     val selectedSong: StateFlow<NbsSong?> = _selectedSong.asStateFlow()
 
+    private val _selectedFile = MutableStateFlow<File?>(null)
+    val selectedFile: StateFlow<File?> = _selectedFile.asStateFlow()
+
+    private val _loadingFile = MutableStateFlow<File?>(null)
+    val loadingFile: StateFlow<File?> = _loadingFile.asStateFlow()
+
     /** 当前谱面的音源收集结果 */
     private val _soundResolution = MutableStateFlow<SoundResolution?>(null)
     val soundResolution: StateFlow<SoundResolution?> = _soundResolution.asStateFlow()
@@ -85,26 +100,43 @@ class NbsPlayerController(private val player: ActivityNbsPlayer) {
     val error: StateFlow<NbsPlayerError?> = _error.asStateFlow()
 
     val playback: StateFlow<NbsPlaybackState> get() = player.state
+    val noteEvents: StateFlow<NbsNotePlaybackEvent> get() = player.noteEvents
 
     /** 母线效果台当前配置 */
     private val _effects = MutableStateFlow(MasterEffectsConfig())
     val effects: StateFlow<MasterEffectsConfig> = _effects.asStateFlow()
 
-    private var loadedFile: File? = null
+    private var loadedEntry: NbsLibraryEntry? = null
 
     /** 选曲代际与串行装载锁，防止慢速完成的旧选曲在新选曲之后提交 */
     private val loadGeneration = AtomicInteger(0)
     private val loadMutex = Mutex()
+    private val refreshGeneration = AtomicInteger(0)
 
-    /** 扫描曲库目录 */
+    fun libraryDirectory(): File = File(PathManager.DIR_FILES_EXTERNAL, LIBRARY_DIR_NAME)
+
+    /** 扫描曲库目录并预先解析全部有效谱面 */
     fun refreshLibrary() {
+        val generation = refreshGeneration.incrementAndGet()
         scope.launch {
-            val dir = File(PathManager.DIR_FILES_EXTERNAL, LIBRARY_DIR_NAME)
-            val songs = dir.walkTopDown()
+            if (refreshGeneration.get() == generation) _isRefreshing.value = true
+            val dir = libraryDirectory().apply { mkdirs() }
+            val files = dir.walkTopDown()
                 .filter { it.isFile && it.name.endsWith(NBS_SUFFIX, ignoreCase = true) }
                 .toList()
                 .sortedBy { it.name.lowercase() }
-            _library.value = songs
+            val songs = files.mapNotNull { file ->
+                try {
+                    NbsLibraryEntry(file, NbsParser.parse(file))
+                } catch (e: Exception) {
+                    Logger.warning(TAG, "parse failed: ${file.name} (${e.message})")
+                    null
+                }
+            }
+            if (refreshGeneration.get() == generation) {
+                _library.value = songs
+                _isRefreshing.value = false
+            }
         }
     }
 
@@ -118,11 +150,11 @@ class NbsPlayerController(private val player: ActivityNbsPlayer) {
     /** 指定音源版本 */
     fun setSourceVersion(versionId: String?) {
         _selectedSourceVersion.value = versionId
-        val file = loadedFile
-        if (file != null) {
+        loadedEntry?.let { entry ->
             selectSong(
-                file = file,
-                autoPlay = playback.value.playState == NbsPlayState.PLAYING
+                entry = entry,
+                autoPlay = playback.value.playState == NbsPlayState.PLAYING,
+                loopEnabled = playback.value.loopEnabled
             )
         }
     }
@@ -130,21 +162,21 @@ class NbsPlayerController(private val player: ActivityNbsPlayer) {
     /**
      * 选曲
      * @param autoPlay 选择曲目后是否自动播放
+     * @param loopEnabled 是否启用谱面声明的曲内循环
+     * @param onResult 最新一次选曲成功或失败的回调；被后续选曲取代时不回调
      */
-    fun selectSong(file: File, autoPlay: Boolean = true) {
+    fun selectSong(
+        entry: NbsLibraryEntry,
+        autoPlay: Boolean = true,
+        loopEnabled: Boolean = false,
+        onResult: (Boolean) -> Unit = {},
+    ) {
         val generation = loadGeneration.incrementAndGet()
+        _loadingFile.value = entry.file
         scope.launch {
             loadMutex.withLock {
                 if (loadGeneration.get() != generation) return@withLock
-                val song = try {
-                    NbsParser.parse(file)
-                } catch (e: Exception) {
-                    Logger.warning(TAG, "parse failed: ${file.name} (${e.message})")
-                    if (loadGeneration.get() == generation) {
-                        _error.value = NbsPlayerError.ParseFailed(file.name, e.message.orEmpty())
-                    }
-                    return@withLock
-                }
+                val song = entry.song
                 val sounds = try {
                     AssetIndexBank.resolve(
                         needed = song.usedInstruments,
@@ -155,25 +187,33 @@ class NbsPlayerController(private val player: ActivityNbsPlayer) {
                         }
                     )
                 } catch (e: Exception) {
-                    Logger.warning(TAG, "sound resolution failed: ${file.name} (${e.message})")
+                    Logger.warning(TAG, "sound resolution failed: ${entry.file.name} (${e.message})")
                     if (loadGeneration.get() == generation) {
-                        _error.value = NbsPlayerError.LoadFailed(file.name, e.message.orEmpty())
+                        _loadingFile.value = null
+                        _error.value = NbsPlayerError.LoadFailed(entry.file.name, e.message.orEmpty())
+                        onResult(false)
                     }
                     return@withLock
                 }
                 if (loadGeneration.get() != generation) return@withLock
                 try {
                     player.load(song, sounds, autoPlay)
+                    player.setLoopEnabled(loopEnabled)
                     if (loadGeneration.get() == generation) {
-                        loadedFile = file
+                        loadedEntry = entry
                         _selectedSong.value = song
+                        _selectedFile.value = entry.file
+                        _loadingFile.value = null
                         _error.value = null
                         _soundResolution.value = sounds
+                        onResult(true)
                     }
                 } catch (e: Exception) {
-                    Logger.warning(TAG, "load failed: ${file.name} (${e.message})")
+                    Logger.warning(TAG, "load failed: ${entry.file.name} (${e.message})")
                     if (loadGeneration.get() == generation) {
-                        _error.value = NbsPlayerError.LoadFailed(file.name, e.message.orEmpty())
+                        _loadingFile.value = null
+                        _error.value = NbsPlayerError.LoadFailed(entry.file.name, e.message.orEmpty())
+                        onResult(false)
                     }
                 }
             }
@@ -190,7 +230,11 @@ class NbsPlayerController(private val player: ActivityNbsPlayer) {
         player.play()
     }
 
-    fun seekTick(tick: Int) = player.seekTick(tick)
+    /** 定位后按面板约定始终继续播放 */
+    fun seekTick(tick: Int) {
+        player.seekTick(tick)
+        player.play()
+    }
 
     /** 是否启用谱面声明的曲内循环 */
     fun setLoopEnabled(enabled: Boolean) = player.setLoopEnabled(enabled)
@@ -202,6 +246,11 @@ class NbsPlayerController(private val player: ActivityNbsPlayer) {
     fun setEffects(config: MasterEffectsConfig) {
         _effects.value = config
         player.setEffects(config)
+    }
+
+    /** 清除错误内容 */
+    fun clearError() {
+        _error.value = null
     }
 
     /** 释放控制层自身资源 */

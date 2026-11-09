@@ -19,6 +19,7 @@
 package com.movtery.zalithlauncher.note_weaver.audio
 
 import com.movtery.zalithlauncher.note_weaver.audio.effects.MasterEffectChain
+import com.movtery.zalithlauncher.note_weaver.audio.effects.SmoothedFloat
 import java.util.Arrays
 import kotlin.math.abs
 import kotlin.math.max
@@ -65,7 +66,9 @@ class NbsMixerCore(
     /** 同时发声的音符上限；超限时偷用最接近播完的 voice（截尾音最不易察觉） */
     private val maxVoices: Int = DEFAULT_MAX_VOICES,
     /** 输出满缓冲稳态深度（帧），>0 时启用墙钟锚定（节拍优先） */
-    private val leadCapacity: Long = 0L
+    private val leadCapacity: Long = 0L,
+    /** 渲染到的每个 tick 的音符槽位事件 */
+    private val onNoteEvent: (NbsNotePlaybackEvent) -> Unit = {},
 ) {
     var timeline: SongTimeline? = null
         private set
@@ -76,6 +79,7 @@ class NbsMixerCore(
         private set
     var masterVolume = 1f
         private set
+    private val smoothedVolume = SmoothedFloat(1f)
     var loopsLeft = 0
         private set
     var loopEnabled = false
@@ -127,6 +131,8 @@ class NbsMixerCore(
     internal var triggeredNotes = 0
         private set
 
+    private var noteSequence = 0L
+
     private val bufL = FloatArray(SongTimeline.BLOCK_FRAMES)
     private val bufR = FloatArray(SongTimeline.BLOCK_FRAMES)
 
@@ -147,6 +153,7 @@ class NbsMixerCore(
         }
         is VolumeCommand -> {
             masterVolume = command.volume.coerceIn(0f, 1f)
+            smoothedVolume.setTarget(masterVolume, timeline == null)
             SinkOp.NONE
         }
         is SetEffectsCommand -> {
@@ -331,17 +338,35 @@ class NbsMixerCore(
             .coerceIn(firstTick, tl.lengthTicks - 1)
         for (tick in firstTick..lastTick) {
             val events = tl.eventsByTick.getOrNull(tick) ?: continue
+            val slots = mutableSetOf<Int>()
+            var layerCount = 0
             for (event in events) {
                 if (event.frame !in rangeStart..<rangeEnd) continue
-                startVoice(event, (offsetBase + event.frame).toInt())
+                if (startVoice(event, (offsetBase + event.frame).toInt())) {
+                    slots.add(event.layerSlot)
+                    layerCount = event.layerCount
+                }
+            }
+            if (slots.isNotEmpty()) {
+                onNoteEvent(
+                    NbsNotePlaybackEvent(
+                        tick = tick,
+                        layerSlots = slots,
+                        layerCount = layerCount,
+                        sequence = ++noteSequence
+                    )
+                )
             }
         }
     }
 
-    /** 触发新音符：立即在块内 [offset] 处起音，并加入活跃列表供后续块续写 */
-    private fun startVoice(event: NoteEvent, offset: Int) {
-        if (offset >= SongTimeline.BLOCK_FRAMES) return
-        val sample = sampleCache.getOrNull(event.instrument) ?: return
+    /**
+     * 触发新音符：立即在块内 [offset] 处起音，并加入活跃列表供后续块续写
+     * @return 是否成功起音
+     */
+    private fun startVoice(event: NoteEvent, offset: Int): Boolean {
+        if (offset >= SongTimeline.BLOCK_FRAMES) return false
+        val sample = sampleCache.getOrNull(event.instrument) ?: return false
         // NBS 编辑器公式 0.5×2^((key+inst.key-78+pit/100)/12) 的等价形式：
         // 原版音色录制在高八度（key 45），sounded = key + inst.key - 45，速率 = 2^((sounded-45)/12)
         val semitones = event.key - 45 + event.semitoneOffset + event.pitchCents / 100.0
@@ -356,6 +381,7 @@ class NbsMixerCore(
         }
         triggeredNotes++
         renderVoice(voice, offset)
+        return true
     }
 
     /** 最接近播完的 voice 下标（截尾音最不易察觉） */
@@ -443,13 +469,12 @@ class NbsMixerCore(
     private fun mixToShorts(out: ShortArray) {
         var gain = limiterGain
         var idx = 0
-        val volume = masterVolume
         for (i in 0 until SongTimeline.BLOCK_FRAMES) {
             val l = bufL[i]
             val r = bufR[i]
             val absMax = max(abs(l), abs(r))
             gain = if (absMax * gain > 1f) 1f / absMax else min(1f, gain + LIMITER_RELEASE_PER_SAMPLE)
-            val g = gain * volume
+            val g = gain * smoothedVolume.next()
             out[idx++] = ((l * g).coerceIn(-1f, 1f) * 32767f).toInt().toShort()
             out[idx++] = ((r * g).coerceIn(-1f, 1f) * 32767f).toInt().toShort()
         }
@@ -481,6 +506,7 @@ class NbsMixerCore(
         onState(
             NbsPlaybackState(
                 playState = playState,
+                naturalEnded = mixState == MixState.FINISHED,
                 totalTicks = tl.lengthTicks,
                 currentTick = tick,
                 loopEnabled = loopEnabled,

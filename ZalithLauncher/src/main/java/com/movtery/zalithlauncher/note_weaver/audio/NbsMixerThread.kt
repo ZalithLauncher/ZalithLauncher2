@@ -35,6 +35,7 @@ private const val TELEMETRY_BLOCKS = 20
 internal class NbsMixerThread(
     private val sink: NbsAudioSink,
     onState: (NbsPlaybackState) -> Unit,
+    onNoteEvent: (NbsNotePlaybackEvent) -> Unit = {},
     maxVoices: Int = NbsMixerCore.DEFAULT_MAX_VOICES
 ) : Thread("NbsMixer") {
     private val commands = LinkedBlockingQueue<PlayerCommand>()
@@ -42,7 +43,7 @@ internal class NbsMixerThread(
     @Volatile
     private var running = true
 
-    internal val core = NbsMixerCore(onState, maxVoices, sink.capacityFrames)
+    internal val core = NbsMixerCore(onState, maxVoices, sink.capacityFrames, onNoteEvent)
 
     private val pcmBuffer = ShortArray(SongTimeline.BLOCK_FRAMES * SongTimeline.CHANNELS)
 
@@ -54,9 +55,10 @@ internal class NbsMixerThread(
     private var telemetryLeadMin = Long.MAX_VALUE
 
     fun submit(command: PlayerCommand) {
-        if (command is SetEffectsCommand) {
-            // 未消费的旧配置已被最新快照取代，避免高频调参在音频线程形成应用 backlog
-            commands.removeIf { it is SetEffectsCommand }
+        when (command) {
+            is SetEffectsCommand -> commands.removeIf { it is SetEffectsCommand }
+            is VolumeCommand -> commands.removeIf { it is VolumeCommand }
+            else -> Unit
         }
         commands.put(command)
     }
@@ -92,6 +94,8 @@ internal class NbsMixerThread(
                     // 自然播完后：等实际写入设备的音频排空再暂停设备
                     if (sink.started && sink.consumedFrames >= core.outputFrames) {
                         sink.pause()
+                        core.consumedFrames = sink.consumedFrames
+                        core.emitState()
                     }
                     val command = try {
                         commands.poll(200, TimeUnit.MILLISECONDS)

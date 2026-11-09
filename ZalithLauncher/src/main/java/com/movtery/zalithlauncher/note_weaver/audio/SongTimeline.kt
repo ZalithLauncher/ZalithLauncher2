@@ -31,6 +31,10 @@ import kotlin.math.sin
 class NoteEvent(
     /** 谱面时间线内的起始帧 */
     val frame: Long,
+    /** 有声层按原始层号升序映射的 UI 槽位 */
+    val layerSlot: Int,
+    /** 有声层总数 */
+    val layerCount: Int,
     /** @see NbsNote.instrument */
     val instrument: Int,
     /** @see NbsNote.key */
@@ -51,6 +55,7 @@ class NoteEvent(
 class SongTimeline internal constructor(
     val eventsByTick: Array<Array<NoteEvent>?>,
     val lengthTicks: Int,
+    val layerCount: Int,
     /** tick 起始帧前缀和（长度 lengthTicks+1）：变速谱面的 tick 时长逐段不同 */
     val tickFrames: LongArray,
     val loopEnabled: Boolean,
@@ -142,11 +147,14 @@ internal fun buildTimeline(song: NbsSong, sounds: Map<Int, InstrumentSound> = em
         .map { NbsInstrument.VANILLA_COUNT + it.index }
         .toSet()
 
-    val orderedLayers = song.layers.values.sortedBy { it.index }
+    val orderedLayers = song.layers.values
+        // 过滤无音符或所有音符为无声音符的层
+        .filter { layer -> layer.volume != 0 && layer.notes.values.any { it.velocity != 0 } }
+        .sortedBy { it.index }
     // 逐音符建事件
     val buckets = arrayOfNulls<ArrayList<NoteEvent>>(length)
     val customByKey = song.customInstruments.associateBy { it.index }
-    for (layer in orderedLayers) {
+    orderedLayers.forEachIndexed { layerSlot, layer ->
         for ((tick, note) in layer.notes) {
             if (tick !in 0..<length) continue
 
@@ -178,6 +186,8 @@ internal fun buildTimeline(song: NbsSong, sounds: Map<Int, InstrumentSound> = em
             events.add(
                 NoteEvent(
                     frame = tickFrames[tick],
+                    layerSlot = layerSlot,
+                    layerCount = orderedLayers.size,
                     instrument = instrumentId,
                     key = note.key,
                     pitchCents = note.pitchCents,
@@ -219,6 +229,7 @@ internal fun buildTimeline(song: NbsSong, sounds: Map<Int, InstrumentSound> = em
     return SongTimeline(
         eventsByTick = Array(buckets.size) { i -> buckets[i]?.toTypedArray() },
         lengthTicks = length,
+        layerCount = orderedLayers.size,
         tickFrames = tickFrames,
         loopEnabled = song.loop,
         loopStartFrame = tickFrames[song.loopStartTick.coerceIn(0, length)].coerceIn(0L, endFrame),

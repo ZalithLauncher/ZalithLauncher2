@@ -53,6 +53,7 @@ import com.movtery.zalithlauncher.game.plugin.PluginLoader
 import com.movtery.zalithlauncher.game.renderer.Renderers
 import com.movtery.zalithlauncher.game.version.installed.Version
 import com.movtery.zalithlauncher.game.version.installed.VersionsManager
+import com.movtery.zalithlauncher.note_weaver.ui.NoteWeaverPanel
 import com.movtery.zalithlauncher.notification.NotificationManager
 import com.movtery.zalithlauncher.path.PathManager
 import com.movtery.zalithlauncher.path.URL_SUPPORT
@@ -109,6 +110,7 @@ import com.movtery.zalithlauncher.viewmodel.ModpackConfirmUseMobileDataOperation
 import com.movtery.zalithlauncher.viewmodel.ModpackImportOperation
 import com.movtery.zalithlauncher.viewmodel.ModpackImportViewModel
 import com.movtery.zalithlauncher.viewmodel.ModpackVersionNameOperation
+import com.movtery.zalithlauncher.viewmodel.NoteWeaverViewModel
 import com.movtery.zalithlauncher.viewmodel.ScreenBackStackViewModel
 import com.movtery.zalithlauncher.viewmodel.SponsorsDialog
 import com.movtery.zalithlauncher.viewmodel.SponsorsViewModel
@@ -197,6 +199,8 @@ class MainActivity : BaseAppCompatActivity() {
      */
     private val vulkanCheckerViewModel: VulkanCheckerViewModel by viewModels()
 
+    private val noteWeaverViewModel: NoteWeaverViewModel by viewModels()
+
     /**
      * 是否开启捕获按键模式
      */
@@ -209,6 +213,7 @@ class MainActivity : BaseAppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        noteWeaverViewModel.attach(this)
         //处理外部导入
         val isImporting = handleImportIfNeeded(intent)
 
@@ -353,10 +358,14 @@ class MainActivity : BaseAppCompatActivity() {
                         eventViewModel = eventViewModel,
                         modpackImportViewModel = modpackImportViewModel,
                         modifyVersionViewModel = modifyVersionViewModel,
+                        noteWeaverViewModel = noteWeaverViewModel,
                         submitError = {
                             errorViewModel.showError(it)
                         }
                     )
+
+                    // NoteWeaver 播放器
+                    NoteWeaverPanel(viewModel = noteWeaverViewModel)
 
                     //节日彩蛋效果层
                     FestivalEffects(

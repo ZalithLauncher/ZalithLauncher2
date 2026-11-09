@@ -31,6 +31,7 @@ enum class NbsPlayState { IDLE, PLAYING, PAUSED, STOPPED }
 /** 对外播放状态 */
 data class NbsPlaybackState(
     val playState: NbsPlayState = NbsPlayState.IDLE,
+    val naturalEnded: Boolean = false,
     val totalTicks: Int = 0,
     val currentTick: Int = 0,
     /** 是否启用谱面声明的曲内循环 */
@@ -56,7 +57,14 @@ class NbsPlayerEngine internal constructor(
     private val _state = MutableStateFlow(NbsPlaybackState())
     val state: StateFlow<NbsPlaybackState> = _state.asStateFlow()
 
-    private val mixer = NbsMixerThread(sink, onState = { _state.value = it })
+    private val _noteEvents = MutableStateFlow(NbsNotePlaybackEvent())
+    val noteEvents: StateFlow<NbsNotePlaybackEvent> = _noteEvents.asStateFlow()
+
+    private val mixer = NbsMixerThread(
+        sink = sink,
+        onState = { _state.value = it },
+        onNoteEvent = { _noteEvents.value = it }
+    )
 
     init {
         mixer.start()

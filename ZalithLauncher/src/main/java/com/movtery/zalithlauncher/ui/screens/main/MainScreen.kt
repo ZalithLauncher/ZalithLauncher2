@@ -122,6 +122,8 @@ import com.movtery.zalithlauncher.viewmodel.EventViewModel
 import com.movtery.zalithlauncher.viewmodel.LocalBackgroundViewModel
 import com.movtery.zalithlauncher.viewmodel.ModifyVersionViewModel
 import com.movtery.zalithlauncher.viewmodel.ModpackImportViewModel
+import com.movtery.zalithlauncher.viewmodel.NoteWeaverOperation
+import com.movtery.zalithlauncher.viewmodel.NoteWeaverViewModel
 import com.movtery.zalithlauncher.viewmodel.ScreenBackStackViewModel
 import com.movtery.zalithlauncher.viewmodel.sendKeepScreen
 import com.movtery.zalithlauncher.viewmodel.sendToast
@@ -132,6 +134,7 @@ fun MainScreen(
     eventViewModel: EventViewModel,
     modpackImportViewModel: ModpackImportViewModel,
     modifyVersionViewModel: ModifyVersionViewModel,
+    noteWeaverViewModel: NoteWeaverViewModel,
     submitError: (ErrorViewModel.ThrowableMessage) -> Unit
 ) {
     //监控当前是否有任务正在进行
@@ -209,6 +212,8 @@ fun MainScreen(
                         )
                     )
                 },
+                noteWeaverOpen = noteWeaverViewModel.operation != NoteWeaverOperation.None,
+                openNoteWeaver = noteWeaverViewModel::openPlayer,
                 changeExpandedState = {
                     changeTasksExpandedState()
                 },
@@ -260,6 +265,8 @@ private fun <E: TitledNavKey> TopBar(
     toDownloadScreen: () -> Unit,
     toMultiplayerScreen: () -> Unit,
     openFileManager: () -> Unit,
+    noteWeaverOpen: Boolean,
+    openNoteWeaver: () -> Unit,
     changeExpandedState: () -> Unit,
 ) {
     val festivals = LocalFestivals.current
@@ -407,6 +414,13 @@ private fun <E: TitledNavKey> TopBar(
                         )
                     }
                 }
+
+                TopBarRailItem(
+                    selected = noteWeaverOpen,
+                    painter = painterResource(R.drawable.ic_music_note),
+                    text = "NoteWeaver",
+                    onClick = openNoteWeaver,
+                )
 
                 IconButton(
                     onClick = openFileManager

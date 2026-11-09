@@ -133,6 +133,7 @@ fun NoteWeaverFallStage(
         val startTick = timeline.tickOfFrame((nowFrames - HIT_FRAMES).coerceAtLeast(0L))
         val lookaheadTicks = ceil(keylineY / tickSizePx).toInt() + 1
         val endTick = (timeline.tickOfFrame(nowFrames) + lookaheadTicks).coerceAtMost(timeline.lengthTicks - 1)
+        val fadeLineY = keylineY * 3f / 5f
         val imageSize = noteSizePx.toInt()
         for (tick in startTick..endTick) {
             val events = timeline.eventsByTick.getOrNull(tick) ?: continue
@@ -143,6 +144,7 @@ fun NoteWeaverFallStage(
                     // 下落中
                     val y = keylineY - distance * tickSizePx
                     if (y + noteSizePx <= 0f) continue
+                    val alpha = if (y >= fadeLineY) basicAlpha else basicAlpha * (y / fadeLineY).coerceIn(0f, 1f)
                     drawNote(
                         noteImage = noteImage,
                         filter = tintFilter(event.instrument, tintCache),
@@ -150,7 +152,7 @@ fun NoteWeaverFallStage(
                         sizePx = imageSize,
                         degrees = 0f,
                         scale = 1f,
-                        alpha = basicAlpha
+                        alpha = alpha
                     )
                 } else {
                     // 命中绽放

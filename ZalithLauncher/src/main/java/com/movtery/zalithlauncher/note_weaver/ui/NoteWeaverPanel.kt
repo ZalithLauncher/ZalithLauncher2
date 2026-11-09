@@ -446,6 +446,13 @@ private fun NoteWeaverWorkspace(
     ) {
         val (info, controls, errorRef) = createRefs()
 
+        // 音符下落效果层
+        NoteWeaverFallStage(
+            modifier = Modifier.fillMaxSize(),
+            timeline = timeline,
+            playback = playback,
+        )
+
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
@@ -563,13 +570,6 @@ private fun NoteWeaverWorkspace(
                 hasLibrary = library.isNotEmpty()
             )
         }
-
-        // 音符下落效果层
-        NoteWeaverFallStage(
-            modifier = Modifier.fillMaxSize(),
-            timeline = timeline,
-            playback = playback,
-        )
 
         error?.let {
             ErrorBanner(

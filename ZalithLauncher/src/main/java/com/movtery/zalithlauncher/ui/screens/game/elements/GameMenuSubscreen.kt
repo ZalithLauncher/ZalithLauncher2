@@ -113,6 +113,7 @@ fun GameMenuSubscreen(
     closeScreen: () -> Unit,
     onForceClose: () -> Unit,
     onSwitchLog: () -> Unit,
+    onOpenNoteWeaver: () -> Unit,
     enableTerracotta: Boolean,
     onOpenTerracottaMenu: () -> Unit,
     onRefreshWindowSize: () -> Unit,
@@ -198,6 +199,7 @@ fun GameMenuSubscreen(
                 modifier = Modifier.weight(1f),
                 onForceClose = onForceClose,
                 onSwitchLog = onSwitchLog,
+                onOpenNoteWeaver = onOpenNoteWeaver,
                 enableTerracotta = enableTerracotta,
                 onOpenTerracottaMenu = onOpenTerracottaMenu,
                 onRefreshWindowSize = onRefreshWindowSize,
@@ -211,6 +213,7 @@ fun GameMenuSubscreen(
 private fun GameActionContent(
     onForceClose: () -> Unit,
     onSwitchLog: () -> Unit,
+    onOpenNoteWeaver: () -> Unit,
     enableTerracotta: Boolean,
     onOpenTerracottaMenu: () -> Unit,
     onRefreshWindowSize: () -> Unit,
@@ -248,12 +251,12 @@ private fun GameActionContent(
             )
         }
 
+        item {
+            Spacer(modifier = Modifier.height(8.dp))
+        }
+
         //如果开启多人联机，则展示这个按钮
         if (enableTerracotta) {
-            item {
-                Spacer(modifier = Modifier.height(8.dp))
-            }
-
             //打开联机菜单
             item {
                 MenuTextButton(
@@ -264,6 +267,17 @@ private fun GameActionContent(
                     contentColor = contentColor,
                 )
             }
+        }
+
+        //NoteWeaver 播放器
+        item {
+            MenuTextButton(
+                modifier = Modifier.fillMaxWidth(),
+                text = "NoteWeaver",
+                onClick = onOpenNoteWeaver,
+                color = color,
+                contentColor = contentColor,
+            )
         }
 
         item {

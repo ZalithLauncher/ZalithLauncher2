@@ -64,7 +64,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -80,12 +79,13 @@ import androidx.compose.ui.window.PopupProperties
 import androidx.constraintlayout.compose.ConstraintLayout
 import androidx.constraintlayout.compose.Dimension
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.movtery.noteweaver.NoteWeaverPlaybackMode
+import com.movtery.noteweaver.audio.NbsPlayState
+import com.movtery.noteweaver.audio.NbsPlaybackState
+import com.movtery.noteweaver.controller.NbsLibraryEntry
+import com.movtery.noteweaver.controller.NbsPlayerError
+import com.movtery.noteweaver.format.NbsSong
 import com.movtery.zalithlauncher.R
-import com.movtery.zalithlauncher.note_weaver.NoteWeaverPlaybackMode
-import com.movtery.zalithlauncher.note_weaver.audio.NbsPlayState
-import com.movtery.zalithlauncher.note_weaver.audio.NbsPlaybackState
-import com.movtery.zalithlauncher.note_weaver.controller.NbsLibraryEntry
-import com.movtery.zalithlauncher.note_weaver.controller.NbsPlayerError
 import com.movtery.zalithlauncher.ui.components.fadeEdge
 import com.movtery.zalithlauncher.ui.components.lazyScrollWithBar
 import com.movtery.zalithlauncher.ui.theme.cardColor
@@ -243,10 +243,11 @@ private fun NoteWeaverLibrary(
     viewModel: NoteWeaverViewModel,
     modifier: Modifier = Modifier
 ) {
-    val library by viewModel.controller.library.collectAsStateWithLifecycle()
-    val refreshing by viewModel.controller.isRefreshing.collectAsStateWithLifecycle()
-    val selectedFile by viewModel.controller.selectedFile.collectAsStateWithLifecycle()
-    val loadingFile by viewModel.controller.loadingFile.collectAsStateWithLifecycle()
+    val state by viewModel.controller.state.collectAsStateWithLifecycle()
+    val library = state.library
+    val refreshing = state.isRefreshing
+    val selectedFile = state.selectedFile
+    val loadingFile = state.loadingFile
     val context = LocalContext.current
 
     Column(modifier = modifier) {
@@ -431,12 +432,13 @@ private fun NoteWeaverWorkspace(
     viewModel: NoteWeaverViewModel,
     modifier: Modifier = Modifier
 ) {
-    val song by viewModel.controller.selectedSong.collectAsStateWithLifecycle()
-    val selectedFile by viewModel.controller.selectedFile.collectAsStateWithLifecycle()
+    val state by viewModel.controller.state.collectAsStateWithLifecycle()
+    val song = state.selectedSong
+    val selectedFile = state.selectedFile
+    val timeline = state.timeline
+    val error = state.error
+    val library = state.library
     val playback by viewModel.controller.playback.collectAsStateWithLifecycle()
-    val timeline by viewModel.controller.timeline.collectAsStateWithLifecycle()
-    val error by viewModel.controller.error.collectAsStateWithLifecycle()
-    val library by viewModel.controller.library.collectAsStateWithLifecycle()
 
 //    val resources = LocalResources.current
 //    val coverBitmap = remember(resources) { decodePixelArt(resources, R.drawable.img_note_block) }
@@ -598,6 +600,10 @@ private fun ErrorBanner(
             fileName = error.fileName
             reason = error.reason
         }
+        is NbsPlayerError.RefreshFailed -> {
+            fileName = error.directory.name
+            reason = error.reason
+        }
         is NbsPlayerError.LoadFailed -> {
             fileName = error.fileName
             reason = error.reason
@@ -646,7 +652,7 @@ private fun ErrorBanner(
 @Composable
 private fun PlaybackProgress(
     songTicks: Int,
-    song: com.movtery.zalithlauncher.note_weaver.format.NbsSong?,
+    song: NbsSong?,
     playback: NbsPlaybackState,
     selectedPath: String?,
     onSeek: (Int) -> Unit

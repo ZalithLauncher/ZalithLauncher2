@@ -18,12 +18,12 @@
 
 package com.movtery.zalithlauncher.note_weaver.ui
 
-import com.movtery.zalithlauncher.note_weaver.audio.InstrumentSound
-import com.movtery.zalithlauncher.note_weaver.audio.buildTimeline
-import com.movtery.zalithlauncher.note_weaver.format.NbsCustomInstrument
-import com.movtery.zalithlauncher.note_weaver.format.NbsLayer
-import com.movtery.zalithlauncher.note_weaver.format.NbsNote
-import com.movtery.zalithlauncher.note_weaver.format.NbsSong
+import com.movtery.noteweaver.audio.buildTimeline
+import com.movtery.noteweaver.format.NbsCustomInstrument
+import com.movtery.noteweaver.format.NbsLayer
+import com.movtery.noteweaver.format.NbsNote
+import com.movtery.noteweaver.format.NbsSong
+import com.movtery.noteweaver.sound.InstrumentSound
 import junit.framework.TestCase.assertEquals
 import org.junit.Test
 import java.io.File
@@ -78,7 +78,7 @@ class NbsFallStageTest {
                 ),
                 customInstruments = listOf(NbsCustomInstrument(0, "Ins", "ins.ogg", 48, 1))
             ),
-            sounds = mapOf(16 to InstrumentSound(16, "key", "tag", File("ins.ogg")))
+            sounds = mapOf(16 to InstrumentSound(16, File("ins.ogg")))
         )
 
         assertEquals(48..72, fallTrackRange(timeline))

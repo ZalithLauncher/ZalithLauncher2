@@ -45,10 +45,10 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import com.movtery.noteweaver.audio.NbsPlayState
+import com.movtery.noteweaver.audio.NbsPlaybackState
+import com.movtery.noteweaver.audio.SongTimeline
 import com.movtery.zalithlauncher.R
-import com.movtery.zalithlauncher.note_weaver.audio.NbsPlayState
-import com.movtery.zalithlauncher.note_weaver.audio.NbsPlaybackState
-import com.movtery.zalithlauncher.note_weaver.audio.SongTimeline
 import kotlin.math.abs
 import kotlin.math.ceil
 

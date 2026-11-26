@@ -18,10 +18,10 @@
 
 package com.movtery.zalithlauncher.note_weaver.ui
 
-import com.movtery.zalithlauncher.note_weaver.format.NbsCustomInstrument
-import com.movtery.zalithlauncher.note_weaver.format.NbsLayer
-import com.movtery.zalithlauncher.note_weaver.format.NbsNote
-import com.movtery.zalithlauncher.note_weaver.format.NbsSong
+import com.movtery.noteweaver.format.NbsCustomInstrument
+import com.movtery.noteweaver.format.NbsLayer
+import com.movtery.noteweaver.format.NbsNote
+import com.movtery.noteweaver.format.NbsSong
 import junit.framework.TestCase.assertEquals
 import org.junit.Test
 

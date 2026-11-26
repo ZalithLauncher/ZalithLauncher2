@@ -20,8 +20,8 @@ package com.movtery.zalithlauncher.note_weaver.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
+import com.movtery.noteweaver.format.NbsSong
 import com.movtery.zalithlauncher.R
-import com.movtery.zalithlauncher.note_weaver.format.NbsSong
 import java.io.File
 
 @Composable

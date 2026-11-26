@@ -18,7 +18,7 @@
 
 package com.movtery.zalithlauncher.note_weaver.ui
 
-import com.movtery.zalithlauncher.note_weaver.format.NbsSong
+import com.movtery.noteweaver.format.NbsSong
 import kotlin.math.floor
 
 /**

@@ -6,6 +6,7 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
+import java.util.*
 
 plugins {
     alias(libs.plugins.android.application)
@@ -454,6 +455,17 @@ dependencies {
     implementation(project(":InputMap"))
     implementation(project(":Guide"))
     implementation(project(":PetLib"))
+    //NoteWeaver
+    val noteweaverProperties = Properties()
+    val noteweaverLocalProps = rootProject.file("local.properties")
+    if (noteweaverLocalProps.isFile) {
+        noteweaverLocalProps.inputStream().use { stream -> noteweaverProperties.load(stream) }
+    }
+    if (noteweaverProperties.getProperty("noteweaver.repo") != null) {
+        implementation("com.movtery.noteweaver:core")
+        implementation("com.movtery.noteweaver:platform-android")
+        implementation("com.movtery.noteweaver:provider-minecraft")
+    }
     //Utils
     implementation(libs.bytehook)
     implementation(libs.gson)

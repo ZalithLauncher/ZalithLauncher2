@@ -18,7 +18,8 @@
 
 package com.movtery.zalithlauncher.note_weaver
 
-import com.movtery.zalithlauncher.note_weaver.audio.effects.MasterEffectsConfig
+import com.movtery.noteweaver.NoteWeaverPlaybackMode
+import com.movtery.noteweaver.audio.effects.MasterEffectsConfig
 import com.tencent.mmkv.MMKV
 
 object NoteWeaverConfig {

@@ -50,8 +50,9 @@ fun NoteWeaverSongInfo(
     viewModel: NoteWeaverViewModel,
     modifier: Modifier = Modifier
 ) {
-    val song = viewModel.controller.selectedSong.collectAsStateWithLifecycle().value ?: return
-    val file = viewModel.controller.selectedFile.collectAsStateWithLifecycle().value
+    val state = viewModel.controller.state.collectAsStateWithLifecycle().value
+    val song = state.selectedSong ?: return
+    val file = state.selectedFile
 
     Column(modifier = modifier) {
         val listState = rememberScrollState()

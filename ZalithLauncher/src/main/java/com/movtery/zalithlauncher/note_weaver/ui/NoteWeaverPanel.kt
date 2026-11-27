@@ -301,11 +301,11 @@ private fun NoteWeaverLibrary(
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                         contentPadding = PaddingValues(12.dp)
                     ) {
-                        items(library, key = { it.file.absolutePath }) { entry ->
+                        items(library, key = { it.file.toString() }) { entry ->
                             SongLibraryItem(
                                 entry = entry,
-                                selected = selectedFile?.absolutePath == entry.file.absolutePath,
-                                loading = loadingFile?.absolutePath == entry.file.absolutePath,
+                                selected = selectedFile == entry.file,
+                                loading = loadingFile == entry.file,
                                 onClick = { viewModel.selectSong(entry) }
                             )
                         }
@@ -561,7 +561,7 @@ private fun NoteWeaverWorkspace(
                 songTicks = song?.lengthTicks ?: 0,
                 song = song,
                 playback = playback,
-                selectedPath = selectedFile?.absolutePath,
+                selectedPath = selectedFile?.toString(),
                 onSeek = viewModel.controller::seekTick
             )
 

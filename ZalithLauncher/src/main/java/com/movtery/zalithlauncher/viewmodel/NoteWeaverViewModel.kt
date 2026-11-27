@@ -41,6 +41,7 @@ import com.movtery.zalithlauncher.note_weaver.NoteWeaverConfig
 import com.movtery.zalithlauncher.path.PathManager
 import com.movtery.zalithlauncher.utils.logging.Logger
 import kotlinx.coroutines.launch
+import okio.Path.Companion.toPath
 import java.io.File
 
 private object NoteWeaverAndroidLogger : NoteWeaverLogger {
@@ -93,14 +94,14 @@ class NoteWeaverViewModel : ViewModel() {
         )
         soundProvider = MinecraftSoundProvider(
             initialConfig = MinecraftSoundProviderConfig(
-                gameHome = File(getGameHome())
+                gameHome = File(getGameHome()).absolutePath.toPath()
             ),
             logger = NoteWeaverAndroidLogger
         )
         controller = NbsPlayerController(
             player = player,
             soundProvider = soundProvider,
-            libraryDirectory = libraryDirectory,
+            libraryDirectory = libraryDirectory.absolutePath.toPath(),
             parentScope = viewModelScope
         )
         coordinator = NbsPlaybackCoordinator(
@@ -180,7 +181,7 @@ class NoteWeaverViewModel : ViewModel() {
      * 游戏路径的持久化加载晚于 VMActivity 的 attach，provider 不能在 attach 时固化路径。
      */
     fun refreshLibrary() {
-        soundProvider.updateConfig(MinecraftSoundProviderConfig(gameHome = File(getGameHome())))
+        soundProvider.updateConfig(MinecraftSoundProviderConfig(gameHome = File(getGameHome()).absolutePath.toPath()))
         controller.refreshLibrary()
     }
 

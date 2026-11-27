@@ -26,7 +26,7 @@ import com.movtery.noteweaver.format.NbsSong
 import com.movtery.noteweaver.sound.InstrumentSound
 import junit.framework.TestCase.assertEquals
 import org.junit.Test
-import java.io.File
+import okio.Path.Companion.toPath
 
 /** 下落舞台的纯函数测试：轨道音域计算与帧→tick 换算 */
 class NbsFallStageTest {
@@ -78,7 +78,7 @@ class NbsFallStageTest {
                 ),
                 customInstruments = listOf(NbsCustomInstrument(0, "Ins", "ins.ogg", 48, 1))
             ),
-            sounds = mapOf(16 to InstrumentSound(16, File("ins.ogg")))
+            sounds = mapOf(16 to InstrumentSound(16, "ins.ogg".toPath()))
         )
 
         assertEquals(48..72, fallTrackRange(timeline))

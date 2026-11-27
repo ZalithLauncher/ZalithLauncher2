@@ -22,11 +22,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import com.movtery.noteweaver.format.NbsSong
 import com.movtery.zalithlauncher.R
-import java.io.File
+import okio.Path
 
 @Composable
-fun noteWeaverSongTitle(song: NbsSong, file: File?): String =
-    song.title.ifBlank { file?.nameWithoutExtension ?: stringResource(R.string.note_weaver_unknown_song) }
+fun noteWeaverSongTitle(song: NbsSong, file: Path?): String =
+    song.title.ifBlank { file?.name?.substringBeforeLast('.') ?: stringResource(R.string.note_weaver_unknown_song) }
 
 @Composable
 fun noteWeaverMetadata(value: String?): String =

@@ -456,16 +456,9 @@ dependencies {
     implementation(project(":Guide"))
     implementation(project(":PetLib"))
     //NoteWeaver
-    val noteweaverProperties = Properties()
-    val noteweaverLocalProps = rootProject.file("local.properties")
-    if (noteweaverLocalProps.isFile) {
-        noteweaverLocalProps.inputStream().use { stream -> noteweaverProperties.load(stream) }
-    }
-    if (noteweaverProperties.getProperty("noteweaver.repo") != null) {
-        implementation("com.movtery.noteweaver:core")
-        implementation("com.movtery.noteweaver:platform-android")
-        implementation("com.movtery.noteweaver:provider-minecraft")
-    }
+    implementation(libs.noteweaver.core)
+    implementation(libs.noteweaver.android)
+    implementation(libs.noteweaver.provider.minecraft)
     //Utils
     implementation(libs.bytehook)
     implementation(libs.gson)

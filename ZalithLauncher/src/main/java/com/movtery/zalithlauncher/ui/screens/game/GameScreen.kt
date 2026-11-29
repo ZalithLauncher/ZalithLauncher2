@@ -773,6 +773,10 @@ fun GameScreen(
             closeScreen = { viewModel.gameMenuState = MenuState.HIDE },
             onForceClose = { viewModel.forceCloseState = ForceCloseOperation.Show },
             onSwitchLog = { onLogStateChange(logState.next()) },
+            onOpenNoteWeaver = {
+                viewModel.gameMenuState = MenuState.HIDE
+                eventViewModel.sendEvent(EventViewModel.Event.Game.OpenNoteWeaver)
+            },
             enableTerracotta = MiscSettings.enableTerracotta.state,
             onOpenTerracottaMenu = { terracottaViewModel.openMenu() },
             onRefreshWindowSize = { eventViewModel.sendEvent(EventViewModel.Event.Game.RefreshSize) },

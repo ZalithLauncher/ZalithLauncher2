@@ -117,6 +117,7 @@ import com.movtery.zalithlauncher.game.plugin.PluginLoader
 import com.movtery.zalithlauncher.game.renderer.Renderers
 import com.movtery.zalithlauncher.game.sdl.SdlBridge
 import com.movtery.zalithlauncher.game.version.installed.Version
+import com.movtery.zalithlauncher.note_weaver.ui.NoteWeaverPanel
 import com.movtery.zalithlauncher.setting.ControlSettings
 import com.movtery.zalithlauncher.setting.GameUiSettings
 import com.movtery.zalithlauncher.setting.MiscSettings
@@ -145,6 +146,8 @@ import com.movtery.zalithlauncher.utils.rememberGameRenderSize
 import com.movtery.zalithlauncher.viewmodel.ErrorViewModel
 import com.movtery.zalithlauncher.viewmodel.EventViewModel
 import com.movtery.zalithlauncher.viewmodel.GamepadViewModel
+import com.movtery.zalithlauncher.viewmodel.NoteWeaverOperation
+import com.movtery.zalithlauncher.viewmodel.NoteWeaverViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -445,6 +448,8 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener {
 
     private val vmViewModel: VMViewModel by viewModels()
 
+    private val noteWeaverViewModel: NoteWeaverViewModel by viewModels()
+
     /** View used to locate the layout hosting SDL's text input bridge. */
     private var gameTextureView: TextureView? = null
 
@@ -486,6 +491,7 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        noteWeaverViewModel.attach(this)
 
         //初始化物理鼠标连接检查器
         PhysicalMouseChecker.initChecker(this)
@@ -525,6 +531,9 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener {
                 when (event) {
                     is EventViewModel.Event.Game.RefreshSize -> {
                         vmViewModel.onConfigurationChanged()
+                    }
+                    is EventViewModel.Event.Game.OpenNoteWeaver -> {
+                        noteWeaverViewModel.openPlayer()
                     }
                     is EventViewModel.Event.Game.SwitchIme -> {
                         vmViewModel.textInputMode = event.mode ?: vmViewModel.textInputMode.switch()
@@ -614,6 +623,8 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener {
                         lifecycleScope = lifecycleScope
                     )
                 }
+
+                NoteWeaverPanel(viewModel = noteWeaverViewModel)
             }
         }
 
@@ -917,7 +928,9 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener {
     @SuppressLint("RestrictedApi")
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val layout = vmViewModel.currentLayout ?: return super.dispatchKeyEvent(event)
-        if (!vmViewModel.keyHandle) return super.dispatchKeyEvent(event)
+        if (noteWeaverViewModel.operation != NoteWeaverOperation.None || !vmViewModel.keyHandle) {
+            return super.dispatchKeyEvent(event)
+        }
 
         val isPressed = event.action == KeyEvent.ACTION_DOWN
 

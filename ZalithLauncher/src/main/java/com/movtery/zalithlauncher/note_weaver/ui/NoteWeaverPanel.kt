@@ -64,6 +64,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -411,9 +412,9 @@ private fun SongLibraryItem(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
+                    modifier = Modifier.alpha(0.7f),
                     text = noteWeaverAuthor(entry.song),
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -530,10 +531,9 @@ private fun NoteWeaverWorkspace(
                     ) {
                         // 作者
                         Text(
-                            modifier = Modifier.padding(all = 4.dp),
+                            modifier = Modifier.padding(all = 4.dp).alpha(0.8f),
                             text = song?.let { noteWeaverAuthor(it) } ?: stringResource(R.string.note_weaver_select_song_hint),
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )

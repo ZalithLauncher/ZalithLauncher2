@@ -81,6 +81,7 @@
     <string name="generic_edit">Edit</string>
     <string name="generic_view">View</string>
     <string name="generic_plugin">Plugin</string>
+    <string name="generic_help">Help</string>
     <!-- Title of the version list page -->
     <string name="page_title_version_list">Version List</string>
     <!-- Title of the manage versions page -->
@@ -3115,6 +3116,12 @@
     <string name="guide_joystick_events_events_text1">The triggerable events are the same as those of regular buttons, so you have plenty of freedom here</string>
     <!-- Closing line of the guide card about editing actual key bindings in the Key section -->
     <string name="guide_joystick_events_events_text2">If you only want to control the game, just edit the actual key bindings in the \"Key\" section</string>
+    <!-- Body paragraph of the NoteWeaver help dialog describing what Note Weaver does -->
+    <string name="note_weaver_help_text1">Note Weaver is an NBS music player that recognizes .nbs project files, reuses the game resources installed in the launcher to obtain sound sources, and plays them as songs.</string>
+    <!-- Body paragraph of the NoteWeaver help dialog about importing songs -->
+    <string name="note_weaver_help_text2">You can import .nbs project files you made yourself or shared by others; Note Weaver will automatically recognize and list them in the sidebar, so you can play them at any time.</string>
+    <!-- Body paragraph of the NoteWeaver help dialog about the playback modes -->
+    <string name="note_weaver_help_text3">Some .nbs projects support in-song looping, which is why Note Weaver has four different playback modes. The in-song loop mode only takes effect when the project supports it.</string>
     <!-- Empty state text in the NoteWeaver library shown while scanning the songs folder -->
     <string name="note_weaver_scanning_songs">Scanning songs…</string>
     <!-- Empty state text in the NoteWeaver library when no songs were found -->

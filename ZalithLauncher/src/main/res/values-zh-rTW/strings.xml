@@ -58,6 +58,7 @@
     <string name="generic_edit">編輯</string>
     <string name="generic_view">檢視</string>
     <string name="generic_plugin">外掛</string>
+    <string name="generic_help">說明</string>
     <!--  页面标题  -->
     <string name="page_title_version_list">版本列表</string>
     <string name="page_title_version_manage">管理版本</string>
@@ -1598,6 +1599,9 @@
     <string name="control_editor_menu_new_widget_joystick">新增搖桿</string>
     <string name="festivals_halloween">萬聖節快樂！</string>
     <string name="festivals_valentines">情人節快樂！</string>
+    <string name="note_weaver_help_text1">Note Weaver 是一個 NBS 音樂播放器，可以識別 .nbs 工程檔案，再重複使用啟動器內安裝的遊戲資源取得音源，將其作為歌曲進行播放。</string>
+    <string name="note_weaver_help_text2">你可以匯入自己製作的，或是他人分享的 .nbs 工程檔案，Note Weaver 會自動識別並列出在側邊欄，你可以隨時播放它們。</string>
+    <string name="note_weaver_help_text3">部分 .nbs 工程支援曲內循環，因此 Note Weaver 有四種不同的播放模式。曲內循環模式僅在工程支援時生效。</string>
     <string name="note_weaver_scanning_songs">正在掃描歌曲…</string>
     <string name="note_weaver_no_songs">暫無 NBS 歌曲</string>
     <string name="note_weaver_import_songs">匯入 NBS 歌曲</string>

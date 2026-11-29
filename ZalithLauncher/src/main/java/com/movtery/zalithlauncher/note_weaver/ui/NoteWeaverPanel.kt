@@ -42,8 +42,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalButton
@@ -87,8 +89,10 @@ import com.movtery.noteweaver.controller.NbsLibraryEntry
 import com.movtery.noteweaver.controller.NbsPlayerError
 import com.movtery.noteweaver.format.NbsSong
 import com.movtery.zalithlauncher.R
+import com.movtery.zalithlauncher.ui.components.AppAlertDialog
 import com.movtery.zalithlauncher.ui.components.fadeEdge
 import com.movtery.zalithlauncher.ui.components.lazyScrollWithBar
+import com.movtery.zalithlauncher.ui.components.verticalScrollWithBar
 import com.movtery.zalithlauncher.ui.theme.cardColor
 import com.movtery.zalithlauncher.ui.theme.onCardColor
 import com.movtery.zalithlauncher.viewmodel.NoteWeaverOperation
@@ -102,6 +106,35 @@ fun NoteWeaverPanel(viewModel: NoteWeaverViewModel) {
         enabled = operation != NoteWeaverOperation.None,
         onBack = viewModel::handleBack,
     )
+
+    var showHelp by remember { mutableStateOf(false) }
+    if (showHelp) {
+        AppAlertDialog(
+            onDismissRequest = { showHelp = false },
+            title = { Text(text = stringResource(R.string.generic_help)) },
+            text = {
+                val scrollState = rememberScrollState()
+                Column(
+                    modifier = Modifier
+                        .fadeEdge(state = scrollState)
+                        .verticalScrollWithBar(state = scrollState),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(text = stringResource(R.string.note_weaver_help_text1))
+                    Text(text = stringResource(R.string.note_weaver_help_text2))
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(text = stringResource(R.string.note_weaver_help_text3))
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = { showHelp = false }
+                ) {
+                    Text(text = stringResource(R.string.generic_got_it))
+                }
+            }
+        )
+    }
 
     AnimatedVisibility(
         visible = operation != NoteWeaverOperation.None,
@@ -141,6 +174,7 @@ fun NoteWeaverPanel(viewModel: NoteWeaverViewModel) {
                                 .width(300.dp)
                                 .fillMaxHeight(),
                             viewModel = viewModel,
+                            showHelp = { showHelp = true },
                         )
 
                         VerticalDivider()
@@ -242,6 +276,7 @@ private fun InternalFakeDialog(
 @Composable
 private fun NoteWeaverLibrary(
     viewModel: NoteWeaverViewModel,
+    showHelp: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val state by viewModel.controller.state.collectAsStateWithLifecycle()
@@ -252,13 +287,27 @@ private fun NoteWeaverLibrary(
     val context = LocalContext.current
 
     Column(modifier = modifier) {
-        Text(
-            modifier = Modifier
-                .padding(horizontal = 16.dp, vertical = 12.dp)
-                .fillMaxWidth(),
-            text = "Note Weaver", // 固定名称
-            style = MaterialTheme.typography.titleLarge
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                modifier = Modifier
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                    .weight(1f),
+                text = "Note Weaver", // 固定名称
+                style = MaterialTheme.typography.titleLarge
+            )
+
+            IconButton(
+                onClick = showHelp
+            ) {
+                Icon(
+                    painter = painterResource(id = R.drawable.ic_help_outlined),
+                    contentDescription = null,
+                )
+            }
+        }
 
         HorizontalDivider(
             modifier = Modifier.fillMaxWidth()

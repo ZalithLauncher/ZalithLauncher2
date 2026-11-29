@@ -104,7 +104,7 @@ class VulkanCheckerViewModel: ViewModel() {
     suspend fun check(version: Version): Pair<VulkanCapabilities?, Boolean> {
         return mutex.withLock {
             val driver = DriverPluginManager.getDriver(version.getDriver())
-            val useTurnip = !driver.isLauncher
+            val useTurnip = useTurnip(version, driver)
             val capabilities = doCheck(useTurnip, driver)
             saveRecord(
                 VulkanCheckRecord(
@@ -123,7 +123,7 @@ class VulkanCheckerViewModel: ViewModel() {
 
     suspend fun ensureSupported(version: Version): Boolean {
         val driver = DriverPluginManager.getDriver(version.getDriver())
-        val useTurnip = !driver.isLauncher
+        val useTurnip = useTurnip(version, driver)
         val mcVersion = version.getVersionInfo()?.minecraftVersion?.let(::normalizeMcVersion)
         val path = driverPath(useTurnip, driver)
 
@@ -145,6 +145,11 @@ class VulkanCheckerViewModel: ViewModel() {
 
     private fun driverPath(useTurnip: Boolean, driver: Driver): String {
         return if (useTurnip) driver.path else ""
+    }
+
+    private fun useTurnip(version: Version, driver: Driver): Boolean {
+        // 选择驱动插件且未要求使用系统驱动时，才按 Turnip 环境检测
+        return !driver.isLauncher && !version.isZinkPreferSystemDriverEnabled()
     }
 
     private suspend fun doCheck(useTurnip: Boolean, driver: Driver): VulkanCapabilities? {

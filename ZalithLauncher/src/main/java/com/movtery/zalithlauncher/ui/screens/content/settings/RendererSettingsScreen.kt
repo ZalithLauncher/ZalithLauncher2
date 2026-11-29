@@ -213,6 +213,37 @@ fun RendererSettingsScreen(
                         summary = stringResource(R.string.renderer_config_sfpew_relaxed_context_desc)
                     )
 
+                    val hasVulkanSupport = checkVulkanSupport(LocalContext.current.packageManager)
+                    if (hasVulkanSupport) {
+                        var adrenoGPUAlert by remember { mutableStateOf(false) }
+
+                        SwitchSettingsCard(
+                            modifier = Modifier.fillMaxWidth(),
+                            position = CardPosition.Middle,
+                            unit = RendererSettings.zinkPreferSystemDriver,
+                            title = stringResource(R.string.settings_renderer_vulkan_driver_system_title),
+                            summary = stringResource(R.string.settings_renderer_vulkan_driver_system_summary),
+                            onCheckedChange = { checked ->
+                                if (checked && isAdrenoGPU()) adrenoGPUAlert = true
+                            }
+                        )
+
+                        if (adrenoGPUAlert) {
+                            SimpleAlertDialog(
+                                title = stringResource(R.string.generic_warning),
+                                text = stringResource(R.string.settings_renderer_zink_driver_adreno),
+                                onConfirm = {
+                                    RendererSettings.zinkPreferSystemDriver.save(true)
+                                    adrenoGPUAlert = false
+                                },
+                                onDismiss = {
+                                    RendererSettings.zinkPreferSystemDriver.save(false)
+                                    adrenoGPUAlert = false
+                                }
+                            )
+                        }
+                    }
+
                     ListSettingsCard(
                         modifier = Modifier.fillMaxWidth(),
                         position = CardPosition.Middle,
@@ -243,7 +274,8 @@ fun RendererSettingsScreen(
                                     contentDescription = stringResource(R.string.generic_download)
                                 )
                             }
-                        }
+                        },
+                        enabled = !hasVulkanSupport || !RendererSettings.zinkPreferSystemDriver.state
                     )
 
                     ListSettingsCard(
@@ -363,36 +395,6 @@ fun RendererSettingsScreen(
                         title = stringResource(R.string.settings_renderer_max_refresh_rate_title),
                         summary = stringResource(R.string.settings_renderer_max_refresh_rate_summary)
                     )
-
-                    if (checkVulkanSupport(LocalContext.current.packageManager)) {
-                        var adrenoGPUAlert by remember { mutableStateOf(false) }
-
-                        SwitchSettingsCard(
-                            modifier = Modifier.fillMaxWidth(),
-                            position = CardPosition.Middle,
-                            unit = RendererSettings.zinkPreferSystemDriver,
-                            title = stringResource(R.string.settings_renderer_vulkan_driver_system_title),
-                            summary = stringResource(R.string.settings_renderer_vulkan_driver_system_summary),
-                            onCheckedChange = { checked ->
-                                if (checked && isAdrenoGPU()) adrenoGPUAlert = true
-                            }
-                        )
-
-                        if (adrenoGPUAlert) {
-                            SimpleAlertDialog(
-                                title = stringResource(R.string.generic_warning),
-                                text = stringResource(R.string.settings_renderer_zink_driver_adreno),
-                                onConfirm = {
-                                    RendererSettings.zinkPreferSystemDriver.save(true)
-                                    adrenoGPUAlert = false
-                                },
-                                onDismiss = {
-                                    RendererSettings.zinkPreferSystemDriver.save(false)
-                                    adrenoGPUAlert = false
-                                }
-                            )
-                        }
-                    }
 
                     SwitchSettingsCard(
                         modifier = Modifier.fillMaxWidth(),

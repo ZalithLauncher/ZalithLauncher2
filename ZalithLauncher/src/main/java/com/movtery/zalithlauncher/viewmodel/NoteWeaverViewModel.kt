@@ -85,6 +85,7 @@ class NoteWeaverViewModel : ViewModel() {
             return
         }
         val bank = AndroidNbsPlayerFactory.createSampleBank(
+            diskCacheDirectory = File(PathManager.DIR_CACHE, PCM_CACHE_DIR_NAME).absolutePath.toPath(),
             logger = NoteWeaverAndroidLogger
         )
         player = ActivityNbsPlayer.create(
@@ -228,5 +229,6 @@ class NoteWeaverViewModel : ViewModel() {
 
     private companion object {
         const val LIBRARY_DIR_NAME = "nbs_music"
+        const val PCM_CACHE_DIR_NAME = "note_weaver_pcm"
     }
 }

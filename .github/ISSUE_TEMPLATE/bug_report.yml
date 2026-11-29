@@ -69,10 +69,10 @@ body:
       description: |
         Steps to reproduce the issue. Please be as detailed as possible to help me quickly locate the problem.  
         复现问题的步骤，请尽量详细一些，方便我快速定位问题。
-      placeholder: |
-        1. xxx
-        2. xxx
-        ... *(steps to reproduce the issue / 复现问题的一些操作)*
+      placeholder: "|
+1. xxx
+2. xxx
+... *(steps to reproduce the issue / 复现问题的一些操作)*"
       render: markdown
     validations:
       required: false
@@ -106,7 +106,7 @@ body:
         提供启动器的版本号，可以在启动器的关于页面找到，如果使用的是来自 Actions 的测试构建版本，请说明。  
         **Please provide the specific version number instead of vague terms like "latest version."**  
         **请提供具体的版本号，而不是“最新版”之类的模糊说辞。**
-      placeholder: 2.3.3
+      placeholder: "2.9"
     validations:
       required: true
 
@@ -117,6 +117,6 @@ body:
       description: |
         Providing detailed information about the device will help me troubleshoot the issue.  
         提供设备的详细信息，有助于我排查问题。
-      placeholder: Android 11, arm64
+      placeholder: "Android 11, arm64"
     validations:
       required: true

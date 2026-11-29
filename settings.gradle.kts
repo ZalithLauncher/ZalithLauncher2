@@ -21,10 +21,12 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        maven("https://jitpack.io")
     }
 }
 
 rootProject.name = "ZalithLauncher"
+
 include(":ZalithLauncher")
 include(":LWJGL")
 include(":LWJGL:patches")

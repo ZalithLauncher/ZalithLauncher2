@@ -81,6 +81,7 @@
     <string name="generic_edit">Edit</string>
     <string name="generic_view">View</string>
     <string name="generic_plugin">Plugin</string>
+    <string name="generic_help">Help</string>
     <!-- Title of the version list page -->
     <string name="page_title_version_list">Version List</string>
     <!-- Title of the manage versions page -->
@@ -3115,4 +3116,90 @@
     <string name="guide_joystick_events_events_text1">The triggerable events are the same as those of regular buttons, so you have plenty of freedom here</string>
     <!-- Closing line of the guide card about editing actual key bindings in the Key section -->
     <string name="guide_joystick_events_events_text2">If you only want to control the game, just edit the actual key bindings in the \"Key\" section</string>
+    <!-- Body paragraph of the NoteWeaver help dialog describing what Note Weaver does -->
+    <string name="note_weaver_help_text1">Note Weaver is an NBS music player that recognizes .nbs project files, reuses the game resources installed in the launcher to obtain sound sources, and plays them as songs.</string>
+    <!-- Body paragraph of the NoteWeaver help dialog about importing songs -->
+    <string name="note_weaver_help_text2">You can import .nbs project files you made yourself or shared by others; Note Weaver will automatically recognize and list them in the sidebar, so you can play them at any time.</string>
+    <!-- Body paragraph of the NoteWeaver help dialog about the playback modes -->
+    <string name="note_weaver_help_text3">Some .nbs projects support in-song looping, which is why Note Weaver has four different playback modes. The in-song loop mode only takes effect when the project supports it.</string>
+    <!-- Empty state text in the NoteWeaver library shown while scanning the songs folder -->
+    <string name="note_weaver_scanning_songs">Scanning songs…</string>
+    <!-- Empty state text in the NoteWeaver library when no songs were found -->
+    <string name="note_weaver_no_songs">No NBS songs</string>
+    <!-- Button in the NoteWeaver library that opens the songs folder in the built-in file manager -->
+    <string name="note_weaver_import_songs">Import NBS songs</string>
+    <!-- Accessibility label of the refresh button in the NoteWeaver library -->
+    <string name="note_weaver_refresh_library">Refresh library</string>
+    <!-- Button in the NoteWeaver library that opens the effects dialog -->
+    <string name="note_weaver_effects">Effects</string>
+    <!-- Placeholder title in the NoteWeaver workspace when no song is selected -->
+    <string name="note_weaver_no_song_selected">No song selected</string>
+    <!-- Placeholder author line in the NoteWeaver workspace when no song is selected -->
+    <string name="note_weaver_select_song_hint">Select a song from the library</string>
+    <!-- Error banner in the NoteWeaver workspace; %s is the song file name -->
+    <string name="note_weaver_load_failed">Cannot load %s</string>
+    <!-- Accessibility label of the NoteWeaver playback mode button in sequential mode -->
+    <string name="note_weaver_mode_sequential">Sequential</string>
+    <!-- Accessibility label of the NoteWeaver playback mode button in shuffle mode -->
+    <string name="note_weaver_mode_shuffle">Shuffle</string>
+    <!-- Accessibility label of the NoteWeaver playback mode button in repeat-one mode -->
+    <string name="note_weaver_mode_repeat_one">Repeat one</string>
+    <!-- Accessibility label of the NoteWeaver playback mode button in song-loop mode -->
+    <string name="note_weaver_mode_song_loop">In-song loop</string>
+    <!-- Accessibility label of the previous song button in the NoteWeaver controls -->
+    <string name="note_weaver_previous">Previous</string>
+    <!-- Accessibility label of the play button in the NoteWeaver controls -->
+    <string name="note_weaver_play">Play</string>
+    <!-- Accessibility label of the pause button in the NoteWeaver controls -->
+    <string name="note_weaver_pause">Pause</string>
+    <!-- Accessibility label of the next song button in the NoteWeaver controls -->
+    <string name="note_weaver_next">Next</string>
+    <!-- Accessibility label of the volume button and title of its popup in the NoteWeaver controls -->
+    <string name="note_weaver_master_volume">Master volume</string>
+    <!-- Fallback title in NoteWeaver when the song has neither a title nor a file name -->
+    <string name="note_weaver_unknown_song">Unknown song</string>
+    <!-- Fallback author line in NoteWeaver when the song has no author -->
+    <string name="note_weaver_unknown_artist">Unknown artist</string>
+    <!-- Fallback value in the NoteWeaver song info for empty fields -->
+    <string name="note_weaver_not_provided">Not provided</string>
+    <!-- Title of the NoteWeaver song info dialog -->
+    <string name="note_weaver_song_info">Song info</string>
+    <!-- Section title in the NoteWeaver song info dialog for song metadata -->
+    <string name="note_weaver_section_metadata">Metadata</string>
+    <!-- Field label in the NoteWeaver song info metadata section -->
+    <string name="note_weaver_original_author">Original author</string>
+    <!-- Field label in the NoteWeaver song info metadata section -->
+    <string name="note_weaver_description">Description</string>
+    <!-- Field label in the NoteWeaver song info metadata section; value is the imported file name -->
+    <string name="note_weaver_imported_from">Imported from</string>
+    <!-- Section title in the NoteWeaver song info dialog for chart specifications -->
+    <string name="note_weaver_section_chart">Chart specs</string>
+    <!-- Field label in the NoteWeaver song info chart section -->
+    <string name="note_weaver_format_version">Format version</string>
+    <!-- Field label in the NoteWeaver song info chart section; number of non-empty ticks -->
+    <string name="note_weaver_valid_ticks">Valid ticks</string>
+    <!-- Field label in the NoteWeaver song info chart section -->
+    <string name="note_weaver_ticks_per_second">Ticks per second</string>
+    <!-- Field label in the NoteWeaver song info chart section; number of layers containing notes -->
+    <string name="note_weaver_note_layers">Layers with notes</string>
+    <!-- Section switch title of the filter effect in the NoteWeaver effects dialog -->
+    <string name="note_weaver_effect_filter">Filter</string>
+    <!-- Section switch title of the echo effect in the NoteWeaver effects dialog -->
+    <string name="note_weaver_effect_echo">Echo</string>
+    <!-- Section switch title of the reverb effect in the NoteWeaver effects dialog -->
+    <string name="note_weaver_effect_reverb">Reverb</string>
+    <!-- Parameter slider in the NoteWeaver filter effect -->
+    <string name="note_weaver_lowpass_cutoff">Low-pass cutoff</string>
+    <!-- Parameter slider in the NoteWeaver filter effect -->
+    <string name="note_weaver_highpass_cutoff">High-pass cutoff</string>
+    <!-- Parameter slider in the NoteWeaver echo effect -->
+    <string name="note_weaver_echo_delay">Delay</string>
+    <!-- Parameter slider in the NoteWeaver echo effect -->
+    <string name="note_weaver_echo_feedback">Feedback</string>
+    <!-- Parameter slider in the NoteWeaver echo and reverb effects; wet signal ratio -->
+    <string name="note_weaver_wet">Wet</string>
+    <!-- Parameter slider in the NoteWeaver reverb effect -->
+    <string name="note_weaver_room_size">Room size</string>
+    <!-- Parameter slider in the NoteWeaver reverb effect -->
+    <string name="note_weaver_damping">Damping</string>
 </resources>

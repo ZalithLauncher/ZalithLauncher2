@@ -6,6 +6,7 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
+import java.util.*
 
 plugins {
     alias(libs.plugins.android.application)
@@ -454,6 +455,10 @@ dependencies {
     implementation(project(":InputMap"))
     implementation(project(":Guide"))
     implementation(project(":PetLib"))
+    //NoteWeaver
+    implementation(libs.noteweaver.core)
+    implementation(libs.noteweaver.android)
+    implementation(libs.noteweaver.provider.minecraft)
     //Utils
     implementation(libs.bytehook)
     implementation(libs.gson)

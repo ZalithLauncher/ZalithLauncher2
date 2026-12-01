@@ -70,30 +70,24 @@ pub struct Skin {
 }
 
 impl Skin {
-    /// 解析并处理皮肤：尺寸校验、旧版 64×32 皮肤的下层不透明化。
+    /// 解析并处理皮肤：比例校验、旧版 64×32 布局的现代化与下层不透明化。
     /// 臂型取显式指定值；未指定时按纹理自动检测（旧版皮肤恒为经典）。
     pub fn load(bytes: &[u8], arm: Option<ArmModel>) -> Result<Self, String> {
-        if bytes.len() > 8 * 1024 * 1024 {
-            return Err("Skin file must not exceed 8 MB.".into());
-        }
         if !bytes.starts_with(&[137, 80, 78, 71, 13, 10, 26, 10]) {
             return Err("Please select a PNG skin.".into());
         }
-        // 在解压任意输入前先校验尺寸声明。
         if bytes.len() < 24 {
             return Err("PNG file is incomplete.".into());
         }
         let w = u32::from_be_bytes(bytes[16..20].try_into().unwrap());
         let h = u32::from_be_bytes(bytes[20..24].try_into().unwrap());
-        if w < 64 || w > 1024 || w % 64 != 0 || (h != w && h != w / 2) {
-            return Err(
-                "Skin must be a 64×64, 64×32, or proportional HD PNG, up to 1024×1024.".into(),
-            );
+        if w == 0 || (h != w && h.checked_mul(2) != Some(w)) {
+            return Err("Skin must be a square or 2:1 width-to-height PNG.".into());
         }
         let image = image::load_from_memory_with_format(bytes, image::ImageFormat::Png)
             .map_err(|e| e.to_string())?
             .into_rgba8();
-        let legacy = h * 2 == w;
+        let legacy = h.checked_mul(2) == Some(w);
         let arm = arm.unwrap_or_else(|| {
             if legacy {
                 ArmModel::Classic
@@ -102,13 +96,14 @@ impl Skin {
             }
         });
         let mut image = image;
-        let k = w / 64;
         if legacy {
-            let transparent =
-                (0..16 * k).any(|y| (32 * k..64 * k).any(|x| image.get_pixel(x, y)[3] < 128));
+            let (xs, ys) = layout_rect(32, 0, 32, 16, image.width());
+            let transparent = ys
+                .clone()
+                .any(|y| xs.clone().any(|x| image.get_pixel(x, y)[3] < 128));
             if !transparent {
-                for y in 0..16 * k {
-                    for x in 32 * k..64 * k {
+                for y in ys {
+                    for x in xs.clone() {
                         image.get_pixel_mut(x, y)[3] = 0;
                     }
                 }
@@ -119,8 +114,9 @@ impl Skin {
         // 已由右肢镜像填充，此步为幂操作）。
         let regions = [(0, 0, 32, 16), (0, 16, 56, 16), (16, 48, 32, 16)];
         for (x, y, w, h) in regions {
-            for yy in y * k..(y + h) * k {
-                for xx in x * k..(x + w) * k {
+            let (xs, ys) = layout_rect(x, y, w, h, image.width());
+            for yy in ys {
+                for xx in xs.clone() {
                     image.get_pixel_mut(xx, yy)[3] = 255;
                 }
             }
@@ -133,6 +129,19 @@ impl Skin {
     }
 }
 
+/// 把 64×64 标准布局中的矩形映射到任意等比例纹理。
+fn layout_rect(
+    x: u32,
+    y: u32,
+    w: u32,
+    h: u32,
+    size: u32,
+) -> (std::ops::Range<u32>, std::ops::Range<u32>) {
+    let start = |v| (v as u64 * size as u64 / 64) as u32;
+    let end = |v| ((v as u64 * size as u64).div_ceil(64)) as u32;
+    (start(x)..end(x + w), start(y)..end(y + h))
+}
+
 /// 旧版 64×32 布局重排为现代 64×64 方形：上半原样复制；右肢基础层
 /// 按面级拷贝填充左肢基础区域；左肢外层区域保持透明（旧版无外层数据）。
 ///
@@ -141,7 +150,6 @@ impl Skin {
 /// 镜像不改变方向，故不翻转。
 fn modernize_legacy(image: &RgbaImage) -> RgbaImage {
     let (w, h) = (image.width(), image.height());
-    let k = (w / 64) as i32;
     let mut out = RgbaImage::new(w, w);
     // 上半原样复制
     for y in 0..h {
@@ -151,7 +159,7 @@ fn modernize_legacy(image: &RgbaImage) -> RgbaImage {
     }
     // (src_x, src_y, dst_x, dst_y, 面宽, 面高)：全部水平翻转
     // （角点级核对：镜像几何使所有面的采样 u 方向反向）。
-    const COPIES: [(i32, i32, i32, i32, i32, i32); 12] = [
+    const COPIES: [(u32, u32, u32, u32, u32, u32); 12] = [
         (4, 16, 20, 48, 4, 4),   // 腿顶
         (8, 16, 24, 48, 4, 4),   // 腿底
         (0, 20, 24, 52, 4, 12),  // 腿外侧
@@ -166,22 +174,28 @@ fn modernize_legacy(image: &RgbaImage) -> RgbaImage {
         (52, 20, 44, 52, 4, 12), // 臂后
     ];
     for (sx, sy, dx, dy, fw, fh) in COPIES {
-        let (sx, sy, dx, dy, fw, fh) = (sx * k, sy * k, dx * k, dy * k, fw * k, fh * k);
-        for yy in 0..fh {
-            for xx in 0..fw {
-                let pixel = *image.get_pixel((sx + xx) as u32, (sy + yy) as u32);
-                out.put_pixel((dx + fw - 1 - xx) as u32, (dy + yy) as u32, pixel);
+        let (src_x, src_y) = layout_rect(sx, sy, fw, fh, w);
+        let (dst_x, dst_y) = layout_rect(dx, dy, fw, fh, w);
+        let src_w = src_x.end - src_x.start;
+        let src_h = src_y.end - src_y.start;
+        let dst_w = dst_x.end - dst_x.start;
+        let dst_h = dst_y.end - dst_y.start;
+        if src_w == 0 || src_h == 0 || dst_w == 0 || dst_h == 0 {
+            continue;
+        }
+        for (yy, y) in dst_y.enumerate() {
+            let sy = src_y.start + yy as u32 * src_h / dst_h;
+            for (xx, x) in dst_x.clone().enumerate() {
+                let sx = src_x.end - 1 - xx as u32 * src_w / dst_w;
+                out.put_pixel(x, y, *image.get_pixel(sx, sy));
             }
         }
     }
     out
 }
 
-/// 披风纹理：64×32 或等比例高清，上限与皮肤一致。
+/// 披风纹理：宽:高 = 2:1 的 PNG，不限制文件或像素尺寸。
 pub fn load_cape(bytes: &[u8]) -> Result<Texture, String> {
-    if bytes.len() > 8 * 1024 * 1024 {
-        return Err("Cape file must not exceed 8 MB.".into());
-    }
     if !bytes.starts_with(&[137, 80, 78, 71, 13, 10, 26, 10]) {
         return Err("Please select a PNG cape.".into());
     }
@@ -190,16 +204,14 @@ pub fn load_cape(bytes: &[u8]) -> Result<Texture, String> {
     }
     let w = u32::from_be_bytes(bytes[16..20].try_into().unwrap());
     let h = u32::from_be_bytes(bytes[20..24].try_into().unwrap());
-    // 在解压任意输入前校验尺寸声明，拒绝解码炸弹。
-    if w < 64 || w > 1024 || w % 64 != 0 || h * 2 != w {
-        return Err("Cape must be a 64×32 or proportional HD PNG, up to 1024×512.".into());
+    if w == 0 || w % 2 != 0 || h != w / 2 {
+        return Err("Cape must be a PNG with a 2:1 width-to-height ratio.".into());
     }
     Texture::decode(bytes)
 }
 
 /// slim 臂型自动检测
 fn detect_arm(image: &RgbaImage) -> ArmModel {
-    let k = image.width() / 64;
     // 经典 4px 臂型在 64×64 布局中存在四块冗余条带（通常）
     let regions = [
         (50, 16, 2, 4),
@@ -210,8 +222,9 @@ fn detect_arm(image: &RgbaImage) -> ArmModel {
     let mut all_black = true;
     let mut all_white = true;
     for &(x, y, w, h) in &regions {
-        for yy in y * k..(y + h) * k {
-            for xx in x * k..(x + w) * k {
+        let (xs, ys) = layout_rect(x, y, w, h, image.width());
+        for yy in ys {
+            for xx in xs.clone() {
                 let p = image.get_pixel(xx, yy);
                 if p[3] != 255 {
                     return ArmModel::Slim;
@@ -255,9 +268,25 @@ mod tests {
     }
 
     #[test]
+    fn skin_accepts_any_proportional_dimensions() {
+        for (w, h, legacy) in [
+            (1, 1, false),
+            (2, 1, true),
+            (100, 100, false),
+            (100, 50, true),
+            (1026, 1026, false),
+            (1030, 515, true),
+        ] {
+            let skin = Skin::load(&solid_png(w, h, [255, 0, 0, 255]), None).unwrap();
+            assert_eq!(skin.legacy, legacy);
+            assert_eq!((skin.texture.width, skin.texture.height), (w, w));
+        }
+    }
+
+    #[test]
     fn rejects_bad_dimensions() {
         let mut png = solid_png(64, 64, [255, 0, 0, 255]);
-        assert!(Skin::load(&solid_png(4, 4, [0, 0, 0, 255]), None).is_err());
+        assert!(Skin::load(&solid_png(4, 3, [0, 0, 0, 255]), None).is_err());
         png[16..20].copy_from_slice(&100u32.to_be_bytes());
         assert!(Skin::load(&png, None).is_err());
     }
@@ -346,11 +375,11 @@ mod tests {
     }
 
     #[test]
-    fn cape_rejects_oversized_dimensions() {
-        // 只改尺寸声明即可触发上限检查，无需真实解码。
-        let mut png = solid_png(64, 32, [0, 0, 0, 255]);
-        png[16..20].copy_from_slice(&2048u32.to_be_bytes());
-        png[20..24].copy_from_slice(&1024u32.to_be_bytes());
-        assert!(load_cape(&png).is_err());
+    fn cape_accepts_any_proportional_dimensions() {
+        for (w, h) in [(2, 1), (64, 32), (1000, 500), (4098, 2049)] {
+            let texture = load_cape(&solid_png(w, h, [30, 60, 200, 255])).unwrap();
+            assert_eq!((texture.width, texture.height), (w, h));
+            assert_eq!(texture.pixels.len(), (w * h) as usize);
+        }
     }
 }

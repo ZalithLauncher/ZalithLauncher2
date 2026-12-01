@@ -948,9 +948,9 @@ mod tests {
     }
 
     #[test]
-    fn cape_adds_pixels_behind_body() {
+    fn hd_cape_adds_pixels_behind_body() {
         let mut model = test_model();
-        let mut img = image::RgbaImage::new(64, 32);
+        let mut img = image::RgbaImage::new(2048, 1024);
         for p in img.pixels_mut() {
             *p = image::Rgba([30, 60, 200, 255]);
         }

@@ -1239,6 +1239,8 @@
     <string name="cape_name_hero">Hero</string>
     <!-- Name of the Aurora cape shown in the account cape picker -->
     <string name="cape_name_aurora">Aurora</string>
+    <!-- Name of the Snow Golem cape shown in the account cape picker -->
+    <string name="cape_name_snow_golem">Snow Golem</string>
     <!-- Button in the file selector to go back to the parent folder -->
     <string name="files_back_to_parent">Back</string>
     <!-- Button in the file selector to create a new folder -->

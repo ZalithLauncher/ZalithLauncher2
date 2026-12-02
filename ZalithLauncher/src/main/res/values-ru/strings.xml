@@ -1246,8 +1246,6 @@
     <string name="guide_joystick_events_events_text1">Задействуемые события такие же, как у обычных кнопок, — свободы очень много</string>
     <string name="guide_joystick_events_events_text2">Если нужно только управлять игрой, просто отредактируйте привязки клавиш в разделе «Клавиша»</string>
     <string name="generic_retry">Повторить</string>
-    <string name="generic_move_up">Переместить вверх</string>
-    <string name="generic_move_down">Переместить вниз</string>
     <string name="generic_plugin">Плагин</string>
     <string name="generic_help">Справка</string>
     <string name="duration_format">%s дн. %s ч %s мин</string>

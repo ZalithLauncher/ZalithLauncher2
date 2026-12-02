@@ -409,6 +409,12 @@ class AccountManageViewModel @AssistedInject constructor(
                     )
                 }
             }.onFailure { th ->
+                if (th is CancellationException) {
+                    _accountSkinDialogState.update {
+                        it.copy(importingSkin = false)
+                    }
+                    throw th
+                }
                 emitError(
                     androidText(R.string.account_change_skin_failed_to_import),
                     androidText(th.getMessageOrToString())

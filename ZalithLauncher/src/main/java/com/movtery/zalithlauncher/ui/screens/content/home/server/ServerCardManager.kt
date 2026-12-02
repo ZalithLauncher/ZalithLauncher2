@@ -31,6 +31,7 @@ import com.movtery.zalithlauncher.utils.logging.Logger
 import com.movtery.zalithlauncher.utils.network.ServerAddress
 import com.movtery.zalithlauncher.utils.string.stripColorCodes
 import com.tencent.mmkv.MMKV
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -298,6 +299,7 @@ object ServerCardManager {
         val result = runCatching {
             pingServer(ServerAddress.parse(ip).resolve())
         }.onFailure { e ->
+            if (e is CancellationException) throw e
             Logger.warning(TAG, "Unable to ping server: $ip", e)
         }.getOrNull()
 

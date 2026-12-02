@@ -95,6 +95,7 @@ import com.movtery.zalithlauncher.utils.network.safeBodyAsJson
 import com.movtery.zalithlauncher.utils.network.withRetry
 import com.movtery.zalithlauncher.utils.string.decodeBase64
 import io.ktor.client.request.get
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -306,6 +307,7 @@ class SponsorsViewModel : ViewModel() {
                     GLOBAL_JSON.decodeFromString(MonthlySponsors.serializer(), contentString)
                 }
             }.getOrElse { e ->
+                if (e is CancellationException) throw e
                 Logger.warning(TAG, "Failed to fetch monthly sponsors!", e)
                 null
             }

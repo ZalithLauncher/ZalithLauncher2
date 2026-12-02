@@ -26,6 +26,7 @@ import com.movtery.zalithlauncher.utils.logging.Logger
 import com.movtery.zalithlauncher.utils.network.safeBodyAsJson
 import com.movtery.zalithlauncher.utils.string.isNotEmptyOrBlank
 import io.ktor.client.request.get
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -110,6 +111,7 @@ private suspend fun fetchNodesFromRemote(): List<URI> {
 
         result
     }.onFailure {
+        if (it is CancellationException) throw it
         Logger.warning(TAG, "Failed to fetch terracotta node list", it)
     }.getOrDefault(emptyList())
 }

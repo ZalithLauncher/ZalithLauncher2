@@ -35,6 +35,7 @@ import com.movtery.zalithlauncher.game.version.mod.isDisabled
 import com.movtery.zalithlauncher.ui.androidText
 import com.movtery.zalithlauncher.utils.GSON
 import com.movtery.zalithlauncher.utils.logging.Logger
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.jackhuang.hmcl.util.DigestUtils
@@ -182,6 +183,7 @@ class CurseForgePackExporter: AbstractExporter(
                             remoteMods.add(project)
                             filesInManifest.add(file)
                         }.onFailure {
+                            if (it is CancellationException) throw it
                             Logger.warning(TAG, "Failed to obtain remote data for ${file.name}!", it)
                         }
                     }

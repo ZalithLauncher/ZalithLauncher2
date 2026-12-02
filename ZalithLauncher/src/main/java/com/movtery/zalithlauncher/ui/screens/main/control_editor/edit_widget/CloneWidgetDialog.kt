@@ -61,6 +61,7 @@ import com.movtery.zalithlauncher.ui.theme.cardColor
 import com.movtery.zalithlauncher.ui.theme.itemColor
 import com.movtery.zalithlauncher.ui.theme.onCardColor
 import com.movtery.zalithlauncher.ui.theme.onItemColor
+import kotlinx.coroutines.CancellationException
 
 @Composable
 fun SelectLayers(
@@ -167,6 +168,8 @@ private fun ChoseLayersLayout(
                     if (index >= 0) {
                         listState.scrollToItem(index)
                     }
+                }.onFailure {
+                    if (it is CancellationException) throw it
                 }
             }
 

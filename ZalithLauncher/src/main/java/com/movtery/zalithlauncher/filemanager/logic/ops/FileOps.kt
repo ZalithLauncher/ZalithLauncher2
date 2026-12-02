@@ -258,7 +258,8 @@ class FileOps(private val scope: AccessScope) {
                 Files.move(source, target, StandardCopyOption.ATOMIC_MOVE)
             }
             return
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
         }
 
         copyTree(source, target, checkCancel, onBytes = onBytes)

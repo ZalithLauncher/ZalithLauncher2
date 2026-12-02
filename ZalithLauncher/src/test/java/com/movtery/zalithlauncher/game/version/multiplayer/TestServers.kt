@@ -19,9 +19,15 @@
 package com.movtery.zalithlauncher.game.version.multiplayer
 
 import com.movtery.zalithlauncher.utils.network.ServerAddress
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Test
+import java.net.InetSocketAddress
+import java.net.ServerSocket
+import java.util.concurrent.TimeoutException
 
 class TestServers {
 
@@ -37,7 +43,42 @@ class TestServers {
                     val result = pingServer(resolvedAddress)
                     println("ip = $ip, Ping = ${result.pingMs}, status = ${result.status}")
                 }.onFailure {
+                    if (it is CancellationException) throw it
                     it.printStackTrace()
+                }
+            }
+        }
+    }
+
+    @Test(expected = TimeoutException::class)
+    fun testPingTimeoutIsNotCancellation() {
+        ServerSocket(0).use { server ->
+            val resolved = ResolvedServerAddress(
+                hostName = "localhost",
+                hostIp = "127.0.0.1",
+                port = server.localPort,
+                address = InetSocketAddress("127.0.0.1", server.localPort)
+            )
+
+            runBlocking {
+                pingServer(resolved, timeoutMillis = 100)
+            }
+        }
+    }
+
+    @Test(expected = TimeoutCancellationException::class)
+    fun testParentTimeoutRemainsCancellation() {
+        ServerSocket(0).use { server ->
+            val resolved = ResolvedServerAddress(
+                hostName = "localhost",
+                hostIp = "127.0.0.1",
+                port = server.localPort,
+                address = InetSocketAddress("127.0.0.1", server.localPort)
+            )
+
+            runBlocking {
+                withTimeout(100) {
+                    pingServer(resolved, timeoutMillis = 5000)
                 }
             }
         }

@@ -244,6 +244,8 @@ fun rememberMultipleUriImportTaskBuilder(
                                 context.copyLocalFile(uri, outputFile)
                                 //成功复制，如调用者有额外操作，可使用回调运行
                                 cOnFileCopied(task, outputFile)
+                            } catch (e: CancellationException) {
+                                throw e
                             } catch (e: Exception) {
                                 val eString = e.getMessageOrToString()
                                 val messageString = if (cErrorMessage != null) {

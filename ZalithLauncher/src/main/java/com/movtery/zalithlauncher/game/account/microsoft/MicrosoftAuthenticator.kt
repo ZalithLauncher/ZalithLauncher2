@@ -20,19 +20,11 @@ package com.movtery.zalithlauncher.game.account.microsoft
 
 import com.movtery.zalithlauncher.BuildKeys
 import com.movtery.zalithlauncher.game.account.Account
+import com.movtery.zalithlauncher.game.account.AccountLoginException
 import com.movtery.zalithlauncher.game.account.AccountType
 import com.movtery.zalithlauncher.game.account.AccountsManager
-import com.movtery.zalithlauncher.game.account.CredentialsExpiredException
-import com.movtery.zalithlauncher.game.account.microsoft.MinecraftProfileException.ExceptionStatus.BLOCKED_IP
-import com.movtery.zalithlauncher.game.account.microsoft.MinecraftProfileException.ExceptionStatus.FREQUENT
-import com.movtery.zalithlauncher.game.account.microsoft.XboxLoginException.ExceptionStatus.BANNED
-import com.movtery.zalithlauncher.game.account.microsoft.XboxLoginException.ExceptionStatus.BLOCKED_REGION
-import com.movtery.zalithlauncher.game.account.microsoft.XboxLoginException.ExceptionStatus.NOT_ACCEPTED_SERVICE
-import com.movtery.zalithlauncher.game.account.microsoft.XboxLoginException.ExceptionStatus.REACHED_PLAYTIME_LIMIT
-import com.movtery.zalithlauncher.game.account.microsoft.XboxLoginException.ExceptionStatus.REQUIRES_PROOF_OF_AGE
-import com.movtery.zalithlauncher.game.account.microsoft.XboxLoginException.ExceptionStatus.RESTRICTED
-import com.movtery.zalithlauncher.game.account.microsoft.XboxLoginException.ExceptionStatus.UNDERAGE
-import com.movtery.zalithlauncher.game.account.microsoft.XboxLoginException.ExceptionStatus.UNREGISTERED
+import com.movtery.zalithlauncher.game.account.LoginError
+import com.movtery.zalithlauncher.game.account.LoginStage
 import com.movtery.zalithlauncher.game.account.microsoft.models.DeviceCodeResponse
 import com.movtery.zalithlauncher.game.account.microsoft.models.MinecraftAuthResponse
 import com.movtery.zalithlauncher.game.account.microsoft.models.TokenResponse
@@ -41,6 +33,8 @@ import com.movtery.zalithlauncher.game.account.microsoft.models.XBLRequest
 import com.movtery.zalithlauncher.game.account.microsoft.models.XSTSAuthResult
 import com.movtery.zalithlauncher.game.account.microsoft.models.XSTSProperties
 import com.movtery.zalithlauncher.game.account.microsoft.models.XSTSRequest
+import com.movtery.zalithlauncher.game.account.parseLoginApiError
+import com.movtery.zalithlauncher.game.account.toAccountLoginException
 import com.movtery.zalithlauncher.game.account.wardrobe.SkinModelType
 import com.movtery.zalithlauncher.game.account.yggdrasil.findUsing
 import com.movtery.zalithlauncher.game.account.yggdrasil.getPlayerProfile
@@ -53,19 +47,9 @@ import com.movtery.zalithlauncher.utils.network.safeBodyAsJson
 import com.movtery.zalithlauncher.utils.network.safeBodyAsText
 import com.movtery.zalithlauncher.utils.network.submitForm
 import com.movtery.zalithlauncher.utils.string.toUuidStr
-import io.ktor.client.plugins.ClientRequestException
-import io.ktor.client.plugins.HttpRequestTimeoutException
-import io.ktor.client.plugins.ResponseException
-import io.ktor.client.plugins.ServerResponseException
-import io.ktor.client.plugins.expectSuccess
-import io.ktor.client.request.get
-import io.ktor.client.request.header
-import io.ktor.client.request.post
-import io.ktor.client.request.setBody
-import io.ktor.http.ContentType
-import io.ktor.http.HttpHeaders
-import io.ktor.http.Parameters
-import io.ktor.http.contentType
+import io.ktor.client.plugins.*
+import io.ktor.client.request.*
+import io.ktor.http.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -79,6 +63,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.coroutines.CoroutineContext
 import kotlin.time.Duration.Companion.milliseconds
+import com.movtery.zalithlauncher.utils.network.withRetry as withNetworkRetry
 import io.ktor.client.request.forms.submitForm as submitFormRequest
 
 private const val TAG = "MicrosoftAuth"
@@ -103,15 +88,19 @@ const val MINECRAFT_SERVICES_URL = "https://api.minecraftservices.com"
  * 设备代码用于在单独的设备或浏览器上授权用户
  */
 suspend fun fetchDeviceCodeResponse(context: CoroutineContext): DeviceCodeResponse = coroutineScope {
-    withRetry {
-        submitForm(
-            url = "$MICROSOFT_AUTH_URL$TENANT/oauth2/v2.0/devicecode",
-            parameters = Parameters.build {
-                append("client_id", BuildKeys.OAUTH_CLIENT_ID)
-                append("scope", SCOPES.joinToString(" "))
-            },
-            context = context
-        )
+    try {
+        withRetry {
+            submitForm(
+                url = "$MICROSOFT_AUTH_URL$TENANT/oauth2/v2.0/devicecode",
+                parameters = Parameters.build {
+                    append("client_id", BuildKeys.OAUTH_CLIENT_ID)
+                    append("scope", SCOPES.joinToString(" "))
+                },
+                context = context
+            )
+        }
+    } catch (e: ResponseException) {
+        throw e.toAccountLoginException(LoginStage.MICROSOFT_DEVICE_CODE)
     }
 }
 
@@ -178,7 +167,13 @@ suspend fun getTokenResponse(
                     }
                     when (httpResponse.status.value) {
                         in 400..499 -> {
-                            val exception = ClientRequestException(httpResponse, responseBody)
+                            val exception = AccountLoginException(
+                                LoginError.Api(
+                                    stage = LoginStage.MICROSOFT_TOKEN,
+                                    httpStatus = httpResponse.status.value,
+                                    response = parseLoginApiError(responseBody)
+                                )
+                            )
                             Logger.error(TAG, "Token endpoint rejected the polling request: error = $error", exception)
                             throw exception
                         }
@@ -187,8 +182,10 @@ suspend fun getTokenResponse(
                     Logger.warning(TAG, "Token endpoint responded without a Bearer token, continuing to poll")
                 }
             }
-        } catch (e: ClientRequestException) {
+        } catch (e: AccountLoginException) {
             throw e
+        } catch (e: ClientRequestException) {
+            throw e.toAccountLoginException(LoginStage.MICROSOFT_TOKEN)
         } catch (e: CancellationException) {
             Logger.debug(TAG, "Authentication cancelled")
             throw e
@@ -200,6 +197,9 @@ suspend fun getTokenResponse(
                 System.currentTimeMillis() + pollingInterval >= expireTime
             ) {
                 Logger.error(TAG, "Polling failed $consecutiveFailures time(s) in a row, giving up", e)
+                if (e is ResponseException) {
+                    throw e.toAccountLoginException(LoginStage.MICROSOFT_TOKEN)
+                }
                 throw e
             }
             Logger.warning(TAG, "Polling failed, will retry in ${pollingInterval}ms: ${e::class.simpleName}: ${e.message}")
@@ -216,15 +216,6 @@ suspend fun getTokenResponse(
     }
     Logger.warning(TAG, "Device code expired before the user completed authorization")
     throw HttpRequestTimeoutException("Authentication timed out!", expireTime)
-}
-
-/**
- * 从 OAuth 错误响应中解析 error 字段
- */
-private suspend fun ClientRequestException.errorCode(): String? {
-    return runCatching {
-        response.safeBodyAsJson<JsonObject>()["error"]?.jsonPrimitive?.content
-    }.getOrNull()
 }
 
 /**
@@ -268,8 +259,13 @@ suspend fun microsoftAuthAsync(
 suspend fun validateAccessToken(account: Account): Boolean = try {
     getPlayerProfile(MINECRAFT_SERVICES_URL, account.accessToken)
     true
-} catch (e: MinecraftProfileException) {
-    false
+} catch (e: AccountLoginException) {
+    val apiError = e.error as? LoginError.Api
+    if (apiError?.stage == LoginStage.MINECRAFT_PROFILE && apiError.httpStatus in listOf(401, 403, 404)) {
+        false
+    } else {
+        throw e
+    }
 } catch (e: ResponseException) {
     when (e.response.status.value) {
         401, 403 -> false
@@ -299,10 +295,18 @@ private suspend fun refreshAccessToken(
                 response["access_token"].text(),
                 response["refresh_token"]?.jsonPrimitive?.content ?: refreshToken
             )
-        } catch (e: ClientRequestException) {
-            //刷新令牌已被撤销或失效，无法自动恢复
-            if (e.errorCode() == "invalid_grant") throw CredentialsExpiredException()
-            throw e
+        } catch (e: ResponseException) {
+            val apiError = e.toAccountLoginException(LoginStage.MICROSOFT_TOKEN).error as LoginError.Api
+            if (apiError.response.code == "invalid_grant") {
+                throw AccountLoginException(
+                    LoginError.CredentialsExpired(
+                        stage = LoginStage.MICROSOFT_TOKEN,
+                        response = apiError.response
+                    ),
+                    e
+                )
+            }
+            throw AccountLoginException(apiError, e)
         }
     }
 }
@@ -336,17 +340,21 @@ private suspend fun authenticateXBL(accessToken: String, update: (AsyncStatus) -
         return Pair(response["Token"].text(), uhs)
     }
 
-    return withRetry {
-        try {
-            requestXblToken("d=$accessToken")
-        } catch (e: ClientRequestException) {
-            // 参考 Wiki：RpsTicket 如遇 400 Bad Request，可尝试去掉 "d=" 前缀重新请求
-            // https://zh.minecraft.wiki/w/Tutorial:%E7%BC%96%E5%86%99%E5%90%AF%E5%8A%A8%E5%99%A8#Xbox_Live%E8%BA%AB%E4%BB%BD%E9%AA%8C%E8%AF%81
-            if (e.response.status.value == 400) {
-                Logger.warning(TAG, "XBL authentication rejected the d= prefixed RpsTicket, retrying without the prefix")
-                requestXblToken(accessToken)
-            } else throw e
+    return try {
+        withRetry {
+            try {
+                requestXblToken("d=$accessToken")
+            } catch (e: ClientRequestException) {
+                // 参考 Wiki：RpsTicket 如遇 400 Bad Request，可尝试去掉 "d=" 前缀重新请求
+                // https://zh.minecraft.wiki/w/Tutorial:%E7%BC%96%E5%86%99%E5%90%AF%E5%8A%A8%E5%99%A8#Xbox_Live%E8%BA%AB%E4%BB%BD%E9%AA%8C%E8%AF%81
+                if (e.response.status.value == 400) {
+                    Logger.warning(TAG, "XBL authentication rejected the d= prefixed RpsTicket, retrying without the prefix")
+                    requestXblToken(accessToken)
+                } else throw e
+            }
         }
+    } catch (e: ResponseException) {
+        throw e.toAccountLoginException(LoginStage.XBOX_LIVE)
     }
 }
 
@@ -374,28 +382,14 @@ private suspend fun authenticateXSTS(
             )
 
             XSTSAuthResult(token = response["Token"].text(), uhs = uhs)
-        } catch (e: ClientRequestException) {
-            // XSTS 对账号类问题统一返回 4xx 及 XErr 错误码，expectSuccess 会提前抛出异常
-            // 因此必须从异常响应体中解析 XErr，才能向用户展示真实的失败原因
-            val errorBody = runCatching { e.response.safeBodyAsJson<JsonObject>() }.getOrNull()
-            when (val xErr = errorBody?.get("XErr").text()) {
-                //Reference : https://github.com/PrismarineJS/prismarine-auth/blob/1aef6e1/src/common/Constants.js#L50-L59
-                "2148916227" -> throw XboxLoginException(BANNED)
-                "2148916229" -> throw XboxLoginException(RESTRICTED)
-                "2148916233" -> throw XboxLoginException(UNREGISTERED)
-                "2148916234" -> throw XboxLoginException(NOT_ACCEPTED_SERVICE)
-                "2148916235" -> throw XboxLoginException(BLOCKED_REGION)
-                "2148916236" -> throw XboxLoginException(REQUIRES_PROOF_OF_AGE)
-                "2148916237" -> throw XboxLoginException(REACHED_PLAYTIME_LIMIT)
-                "2148916238" -> throw XboxLoginException(UNDERAGE)
-                else -> {
-                    Logger.error(
-                        TAG,
-                        "XSTS authentication failed: status = ${e.response.status}, XErr = $xErr, message = ${errorBody?.get("Message").text()}"
-                    )
-                    throw e
-                }
-            }
+        } catch (e: ResponseException) {
+            val exception = e.toAccountLoginException(LoginStage.XBOX_SECURITY_TOKEN)
+            val apiError = exception.error as LoginError.Api
+            Logger.error(
+                TAG,
+                "XSTS authentication failed: status = ${apiError.httpStatus}, XErr = ${apiError.response.code}, message = ${apiError.response.message}"
+            )
+            throw exception
         }
     }
 }
@@ -408,32 +402,31 @@ private suspend fun authenticateMinecraft(
     update(AsyncStatus.AUTHENTICATE_MINECRAFT)
 
     return withRetry {
-        runCatching {
+        try {
             httpPostJson<MinecraftAuthResponse>(
                 url = "$MINECRAFT_SERVICES_URL/authentication/login_with_xbox",
                 body = mapOf("identityToken" to "XBL3.0 x=${xstsResult.uhs};${xstsResult.token}"),
                 context = context
             )
-        }.onFailure { e ->
-            if (e is ResponseException) {
-                when (e.response.status.value) {
-                    429 -> throw MinecraftProfileException(FREQUENT)
-                    403 -> throw MinecraftProfileException(BLOCKED_IP)
-                }
-            }
-        }.getOrThrow()
+        } catch (e: ResponseException) {
+            throw e.toAccountLoginException(LoginStage.MINECRAFT_LOGIN)
+        }
     }
 }
 
 private suspend fun verifyGameOwnership(accessToken: String, update: (AsyncStatus) -> Unit) {
     update(AsyncStatus.VERIFY_GAME_OWNERSHIP)
-    withRetry {
-        val response = GLOBAL_CLIENT.get("$MINECRAFT_SERVICES_URL/entitlements/mcstore") {
-            header(HttpHeaders.Authorization, "Bearer $accessToken")
+    try {
+        withRetry {
+            val response = GLOBAL_CLIENT.get("$MINECRAFT_SERVICES_URL/entitlements/mcstore") {
+                header(HttpHeaders.Authorization, "Bearer $accessToken")
+            }
+            if (response.safeBodyAsJson<JsonObject>()["items"]?.jsonArray?.isEmpty() != false) {
+                throw AccountLoginException(LoginError.GameNotOwned())
+            }
         }
-        if (response.safeBodyAsJson<JsonObject>()["items"]?.jsonArray?.isEmpty() != false) {
-            throw NotPurchasedMinecraftException()
-        }
+    } catch (e: ResponseException) {
+        throw e.toAccountLoginException(LoginStage.MINECRAFT_ENTITLEMENTS)
     }
 }
 
@@ -474,6 +467,6 @@ private suspend fun <T> withRetry(
     initialDelay: Long = 1000,
     maxDelay: Long = 10_000,
     block: suspend () -> T
-): T = com.movtery.zalithlauncher.utils.network.withRetry(
+): T = withNetworkRetry(
     "MicrosoftAuthenticator", maxRetries, initialDelay, maxDelay, block
 )

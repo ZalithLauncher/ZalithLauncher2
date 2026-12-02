@@ -99,7 +99,6 @@ import com.movtery.zalithlauncher.ui.screens.content.elements.OtherLoginOperatio
 import com.movtery.zalithlauncher.ui.screens.content.elements.OtherServerLoginDialog
 import com.movtery.zalithlauncher.ui.screens.content.elements.ServerOperation
 import com.movtery.zalithlauncher.utils.copyText
-import com.movtery.zalithlauncher.utils.string.getMessageOrToString
 import com.movtery.zalithlauncher.viewmodel.AccountManageEffect
 import com.movtery.zalithlauncher.viewmodel.AccountManageIntent
 import com.movtery.zalithlauncher.viewmodel.AccountManageViewModel
@@ -644,7 +643,7 @@ private fun ServerTypeOperation(
                 actions.submitError(
                     ErrorViewModel.ThrowableMessage(
                         title = androidText(R.string.account_other_login_adding_failure),
-                        message = androidText(operation.throwable.getMessageOrToString())
+                        message = actions.formatError(operation.throwable)
                     )
                 )
                 actions.onIntent(AccountManageIntent.UpdateServerOp(ServerOperation.None))

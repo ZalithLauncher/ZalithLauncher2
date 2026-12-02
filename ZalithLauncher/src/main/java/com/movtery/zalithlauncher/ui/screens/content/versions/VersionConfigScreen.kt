@@ -88,6 +88,7 @@ import com.movtery.zalithlauncher.ui.screens.content.settings.layouts.TextInputS
 import com.movtery.zalithlauncher.ui.screens.content.versions.elements.StatefulVersionConfig
 import com.movtery.zalithlauncher.ui.screens.content.versions.layouts.StatefulDropdownMenuFollowGlobal
 import com.movtery.zalithlauncher.ui.screens.content.versions.layouts.ToggleableIntSliderSettingsCard
+import com.movtery.zalithlauncher.utils.device.checkVulkanSupport
 import com.movtery.zalithlauncher.utils.logging.Logger
 import com.movtery.zalithlauncher.utils.platform.getMaxMemoryForSettings
 import com.movtery.zalithlauncher.utils.string.getMessageOrToString
@@ -306,6 +307,21 @@ private fun VersionConfigs(
             summary = stringResource(R.string.renderer_config_sfpew_relaxed_context_desc)
         )
 
+        val preferSystemDriver = when (stateful.zinkPreferSystemDriver) {
+            SettingState.FOLLOW_GLOBAL -> RendererSettings.zinkPreferSystemDriver.state
+            SettingState.ENABLE -> true
+            SettingState.DISABLE -> false
+        }
+        StatefulDropdownMenuFollowGlobal(
+            modifier = Modifier.fillMaxWidth(),
+            position = CardPosition.Middle,
+            currentValue = stateful.zinkPreferSystemDriver,
+            enabled = checkVulkanSupport(LocalContext.current.packageManager),
+            onValueChange = { stateful.zinkPreferSystemDriver = it },
+            title = stringResource(R.string.settings_renderer_vulkan_driver_system_title),
+            summary = stringResource(R.string.settings_renderer_vulkan_driver_system_summary)
+        )
+
         val drivers = DriverPluginManager.getDriverList()
         val driversIdList = getIDList(drivers) { IDItem(it.id, it.name) }
         ListSettingsCard(
@@ -314,6 +330,7 @@ private fun VersionConfigs(
             items = driversIdList,
             currentId = stateful.driver,
             defaultId = "",
+            enabled = !preferSystemDriver,
             title = stringResource(R.string.versions_config_vulkan_driver),
             getItemText = { it.title },
             getItemId = { it.id },

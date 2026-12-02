@@ -327,7 +327,6 @@
     <string name="account_logging_in">%s ile giriş yapılıyor</string>
     <string name="account_logging_in_failed">Giriş Başarısız</string>
     <string name="account_logging_in_saving">Oyuncu skin’i alınıyor, hesap bilgileri kaydediliyor</string>
-    <string name="account_logging_time_out">Ağ zaman aşımı. Bağlantıyı kontrol et.</string>
     <string name="account_logging_not_purchased_minecraft">Minecraft\'ın sahipliği doğrulanmadı. Lütfen Minecraft\'ın resmi web sitesinden satın alın.</string>
     <string name="account_type_microsoft">Microsoft</string>
     <string name="account_type_local">Çevrimdışı</string>
@@ -727,10 +726,8 @@
     <string name="account_logging_xbox_not_accepted_service">Hesabınız Xbox Hizmet Şartlarını kabul etmedi.</string>
     <string name="account_logging_xbox_blocked_region">Hesabınızın bulunduğu bölge Xbox hizmetlerini kullanmaya yetkili değil. Giriş denemesi engellendi.</string>
     <string name="account_logging_xbox_requires_proof_of_age">Hesabınız için yaşınızı doğrulamanız gerekmektedir. Gerekli bilgileri sağlamak için lütfen https://login.live.com/login.srf adresinden giriş yapın.</string>
-    <string name="account_logging_xbox_reached_playtime_limit">Hesabınızın oyun süresi sınırı doldu ve giriş yapmanız engellendi.</string>
     <string name="account_logging_xbox_underage">Hesapta yer alan doğum tarihi, kullanıcının 18 yaşından küçük olduğunu gösteriyor. Hesabı kullanmaya devam etmek için velinin bu hesabı bir aile grubuna eklemesi gerekiyor.</string>
     <string name="account_logging_frequent">Giriş denemeleri çok sık yapılıyor. Lütfen daha sonra tekrar deneyin.</string>
-    <string name="account_logging_blocked_ip">Mevcut IP adresinden giriş yapılması engellendi.</string>
     <string name="account_logging_profile_not_exists">Lütfen önce bir Minecraft oyuncu profili oluşturun, ardından tekrar giriş yapmayı deneyin!</string>
     <string name="account_change_skin_failed_to_import">Hedef dosya önbelleğe alınamadı</string>
     <string name="account_change_skin_invalid">Geçersiz cilt piksel boyutu, 64x32 piksel veya 64x64 piksel olmalıdır</string>

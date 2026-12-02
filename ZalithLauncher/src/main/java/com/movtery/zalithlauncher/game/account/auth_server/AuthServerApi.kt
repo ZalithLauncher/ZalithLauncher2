@@ -23,33 +23,25 @@ import com.google.gson.Gson
 import com.movtery.zalithlauncher.BuildKeys
 import com.movtery.zalithlauncher.R
 import com.movtery.zalithlauncher.game.account.Account
+import com.movtery.zalithlauncher.game.account.AccountLoginException
+import com.movtery.zalithlauncher.game.account.LoginError
+import com.movtery.zalithlauncher.game.account.LoginStage
 import com.movtery.zalithlauncher.game.account.auth_server.models.AuthRequest
 import com.movtery.zalithlauncher.game.account.auth_server.models.AuthResult
 import com.movtery.zalithlauncher.game.account.auth_server.models.Refresh
+import com.movtery.zalithlauncher.game.account.parseLoginApiError
 import com.movtery.zalithlauncher.path.GLOBAL_CLIENT
-import com.movtery.zalithlauncher.utils.logging.Logger
 import com.movtery.zalithlauncher.utils.network.safeBodyAsJson
 import com.movtery.zalithlauncher.utils.network.safeBodyAsText
-import com.movtery.zalithlauncher.utils.string.decodeUnicode
 import com.movtery.zalithlauncher.utils.string.toUuidStr
-import io.ktor.client.plugins.ClientRequestException
-import io.ktor.client.request.get
-import io.ktor.client.request.post
-import io.ktor.client.request.setBody
-import io.ktor.client.statement.HttpResponse
-import io.ktor.http.ContentType
-import io.ktor.http.HttpStatusCode
-import io.ktor.http.contentType
-import io.ktor.http.isSuccess
+import io.ktor.client.plugins.*
+import io.ktor.client.request.*
+import io.ktor.http.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import java.io.IOException
-import java.util.Objects
-
-private const val TAG = "AuthServerApi"
+import java.util.*
 
 class AuthServerApi(private var baseUrl: String) {
     fun formatUrl(baseUrl: String): String {
@@ -79,7 +71,11 @@ class AuthServerApi(private var baseUrl: String) {
             clientToken = BuildKeys.LAUNCHER_NAME.toUuidStr().replace("-", "")
         )
 
-        return requestAuth(Gson().toJson(authRequest), "/authserver/authenticate")
+        return requestAuth(
+            data = Gson().toJson(authRequest),
+            url = "/authserver/authenticate",
+            stage = LoginStage.AUTH_SERVER_AUTHENTICATE
+        )
     }
 
     @Throws(IOException::class)
@@ -115,7 +111,11 @@ class AuthServerApi(private var baseUrl: String) {
             )
         }
 
-        return requestAuth(Gson().toJson(refresh), "/authserver/refresh")
+        return requestAuth(
+            data = Gson().toJson(refresh),
+            url = "/authserver/refresh",
+            stage = LoginStage.AUTH_SERVER_REFRESH
+        )
     }
 
     @Throws(IOException::class)
@@ -144,22 +144,28 @@ class AuthServerApi(private var baseUrl: String) {
         requireBaseUrl(context)
 
         return withContext(Dispatchers.IO) {
-            try {
-                val response = GLOBAL_CLIENT.post("$baseUrl/authserver/validate") {
-                    contentType(ContentType.Application.Json)
-                    setBody(
-                        Gson().toJson(
-                            Refresh(
-                                clientToken = account.clientToken,
-                                accessToken = account.accessToken
-                            )
+            val response = GLOBAL_CLIENT.post("$baseUrl/authserver/validate") {
+                contentType(ContentType.Application.Json)
+                expectSuccess = false
+                setBody(
+                    Gson().toJson(
+                        Refresh(
+                            clientToken = account.clientToken,
+                            accessToken = account.accessToken
                         )
                     )
-                }
-                response.status.isSuccess()
-            } catch (e: ClientRequestException) {
-                if (e.response.status.value == 403) false
-                else throw ResponseException(e.response.getErrorMessage(), e.response.status.value)
+                )
+            }
+            when {
+                response.status.isSuccess() -> true
+                response.status.value == 403 -> false
+                else -> throw AccountLoginException(
+                    LoginError.Api(
+                        stage = LoginStage.AUTH_SERVER_VALIDATE,
+                        httpStatus = response.status.value,
+                        response = parseLoginApiError(response.safeBodyAsText())
+                    )
+                )
             }
         }
     }
@@ -170,38 +176,26 @@ class AuthServerApi(private var baseUrl: String) {
         }
     }
 
-    private suspend fun requestAuth(data: String, url: String): AuthResult = withContext(Dispatchers.IO) {
-        try {
-            val response = GLOBAL_CLIENT.post(baseUrl + url) {
-                contentType(ContentType.Application.Json)
-                setBody(data)
-            }
-            if (response.status.isSuccess()) response.safeBodyAsJson()
-            else throw ResponseException(response.getErrorMessage(), response.status.value)
-        } catch (e: ClientRequestException) {
-            throw ResponseException(e.response.getErrorMessage(), e.response.status.value)
+    private suspend fun requestAuth(
+        data: String,
+        url: String,
+        stage: LoginStage
+    ): AuthResult = withContext(Dispatchers.IO) {
+        val response = GLOBAL_CLIENT.post(baseUrl + url) {
+            contentType(ContentType.Application.Json)
+            expectSuccess = false
+            setBody(data)
         }
-    }
-
-    private suspend fun HttpResponse.getErrorMessage(): String {
-        return "(${status.value}) ${parseError(this)}"
-    }
-
-    private suspend fun parseError(response: HttpResponse): String {
-        return try {
-            val json = response.safeBodyAsJson<JsonObject>()
-            var message = when {
-                "errorMessage" in json -> json["errorMessage"]?.jsonPrimitive?.content ?: "Unknown error"
-                "message" in json -> json["message"]?.jsonPrimitive?.content ?: "Unknown error"
-                else -> "Unknown error"
-            }
-            if (message.contains("\\u")) {
-                message = decodeUnicode(message.replace("\\\\u", "\\u"))
-            }
-            message
-        } catch (e: Exception) {
-            Logger.error(TAG, "Failed to parse error", e)
-            "Unknown error"
+        if (response.status.isSuccess()) {
+            response.safeBodyAsJson()
+        } else {
+            throw AccountLoginException(
+                LoginError.Api(
+                    stage = stage,
+                    httpStatus = response.status.value,
+                    response = parseLoginApiError(response.safeBodyAsText())
+                )
+            )
         }
     }
 }

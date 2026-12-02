@@ -31,6 +31,7 @@ import com.movtery.zalithlauncher.game.path.GamePathManager
 import com.movtery.zalithlauncher.game.path.getGameHome
 import com.movtery.zalithlauncher.path.PathManager
 import com.movtery.zalithlauncher.setting.GameSettings
+import com.movtery.zalithlauncher.setting.RendererSettings
 import com.movtery.zalithlauncher.ui.activities.runJar
 import com.movtery.zalithlauncher.ui.theme.showThemed
 import com.movtery.zalithlauncher.utils.logging.Logger
@@ -80,6 +81,12 @@ open class JvmLauncher(
             screenSize = screenSize,
             useLocalLanguage = false
         )
+    }
+
+    override fun initEnv(screenSize: IntSize): MutableMap<String, String> {
+        val envMap = super.initEnv(screenSize)
+        envMap["POJAV_ZINK_PREFER_SYSTEM_DRIVER"] = if (RendererSettings.zinkPreferSystemDriver.getValue()) "1" else "0"
+        return envMap
     }
 
     override fun chdir(): String {

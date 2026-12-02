@@ -382,7 +382,6 @@
     <string name="game_saponsorship_finished_game">게임을 성공적으로 %s회 실행했습니다! 이 앱이 유용했다면 개발자를 후원해 주시는 건 어떨까요? :)</string>
     <string name="renderer_version_support">MC 버전 지원:</string>
     <string name="renderer_version_unsupported_warning">현재 렌더러 %s은(는) 이 게임 버전을 지원하지 않습니다. 계속 사용할 경우 그래픽 오류나 튕김 현상이 발생할 수 있습니다! 정말 진행하시겠습니까?</string>
-    <string name="account_logging_time_out">네트워크 응답 시간 초과. 연결 상태를 확인해 주세요.</string>
     <string name="account_logging_xbox_banned">Xbox 커뮤니티 표준 위반으로 인해 계정이 차단되었으며, 더 이상 사용할 수 없습니다!</string>
     <string name="account_logging_xbox_restricted">현재 귀하의 계정이 제한되었습니다. 온라인 게임 플레이를 위한 보호자의 승인을 받지 못했습니다.</string>
     <string name="account_logging_xbox_unregistered">아직 Xbox 프로필이 생성되지 않은 계정입니다. https://signup.live.com/signup 에 접속하여 등록해 주세요.</string>
@@ -397,10 +396,8 @@
     <string name="account_logging_in_saving">스킨 데이터 및 계정 정보 동기화 중</string>
     <string name="account_logging_xbox_blocked_region">귀하의 계정 지역은 Xbox 서비스를 이용할 권한이 없습니다. 로그인 시도가 차단되었습니다.</string>
     <string name="account_logging_xbox_requires_proof_of_age">연령 인증이 필요한 계정입니다. https://login.live.com/login.srf 에 로그인하여 본인 인증을 완료해 주세요.</string>
-    <string name="account_logging_xbox_reached_playtime_limit">계정의 게임 이용 시간 제한에 도달하여 로그인이 차단되었습니다.</string>
     <string name="account_logging_xbox_underage">만 18세 미만 미성년자 계정입니다. 게임을 계속하려면 보호자의 계정과 가족 그룹으로 연결되어야 합니다.</string>
     <string name="account_logging_frequent">너무 여러 번 로그인을 시도했습니다. 잠시만 기다렸다가 다시 시도해 주시기 바랍니다.</string>
-    <string name="account_logging_blocked_ip">현재 IP 주소에서의 로그인 시도가 차단되었습니다.</string>
     <string name="account_logging_profile_not_exists">먼저 마인크래프트 플레이어 프로필을 생성한 후, 다시 로그인을 시도해 주세요!</string>
     <string name="account_logging_not_purchased_minecraft">이 계정으로는 마인크래프트를 플레이할 수 없습니다. 정품 구매 여부를 확인하거나 공식 홈페이지에서 구매해 주세요.</string>
     <string name="account_type_microsoft">마이크로소프트</string>

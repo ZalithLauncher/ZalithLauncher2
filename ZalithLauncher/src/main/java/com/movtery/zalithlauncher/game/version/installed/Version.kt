@@ -229,6 +229,8 @@ class Version(
 
     fun isSfpewRelaxedContextEnabled(): Boolean = versionConfig.isSfpewRelaxedContextEnabled()
 
+    fun isZinkPreferSystemDriverEnabled(): Boolean = versionConfig.isZinkPreferSystemDriverEnabled()
+
     fun getDriver(): String = versionConfig.driver.getValueOrDefault(RendererSettings.vulkanDriver.getValue())
 
     fun getGraphicsApi(): GraphicsApi = versionConfig.graphicsApi ?: RendererSettings.graphicsApi.getValue()

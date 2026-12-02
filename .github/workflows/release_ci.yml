@@ -26,6 +26,9 @@ jobs:
     if: success()
 
     steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
       - name: Download Files
         uses: actions/download-artifact@v8
         with:
@@ -55,9 +58,6 @@ jobs:
           done
 
           echo "Found $(ls ./mappings/ | wc -l) mapping file(s)"
-
-      - name: Checkout
-        uses: actions/checkout@v6
 
       - name: Verify legal documents in release APKs
         run: |

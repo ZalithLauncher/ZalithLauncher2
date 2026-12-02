@@ -370,17 +370,14 @@
     <string name="account_logging_in">جارِ تسجيل الدخول كـ %s</string>
     <string name="account_logging_in_failed">فشل تسجيل الدخول</string>
     <string name="account_logging_in_saving">جارِ جلب المظهر وحفظ معلومات الحساب</string>
-    <string name="account_logging_time_out">انتهت مهلة الشبكة. تحقق من اتصالك.</string>
     <string name="account_logging_xbox_banned">تم حظر حسابك لانتهاك معايير مجتمع Xbox، ولا يمكن استخدامه بعد الآن!</string>
     <string name="account_logging_xbox_restricted">حسابك مقيد حالياً. لم يمنحك ولي الأمر الإذن للعب الألعاب عبر الإنترنت.</string>
     <string name="account_logging_xbox_unregistered">لم ينشئ حسابك ملفاً تعريفياً لـ Xbox بعد. يرجى الانتقال إلى https://signup.live.com/signup للتسجيل.</string>
     <string name="account_logging_xbox_not_accepted_service">حسابك لم يوافق على شروط خدمة Xbox بعد.</string>
     <string name="account_logging_xbox_blocked_region">منطقة حسابك غير مصرح لها باستخدام خدمات Xbox. تم حظر محاولة تسجيل الدخول.</string>
     <string name="account_logging_xbox_requires_proof_of_age">يتطلب حسابك إثباتاً للعمر. يرجى تسجيل الدخول عبر https://login.live.com/login.srf لتقديم المعلومات اللازمة.</string>
-    <string name="account_logging_xbox_reached_playtime_limit">بلغ حسابك الحد الأقصى لوقت اللعب، وقد تم حظره من تسجيل الدخول.</string>
     <string name="account_logging_xbox_underage">يشير تاريخ الميلاد المسجل في الحساب إلى أن المستخدم أقل من 18 عاماً. يجب على ولي الأمر إضافة هذا الحساب إلى مجموعة عائلية لمتابعة استخدامه.</string>
     <string name="account_logging_frequent">محاولات تسجيل الدخول متكررة جداً. يرجى المحاولة مرة أخرى لاحقاً.</string>
-    <string name="account_logging_blocked_ip">تم حظر عنوان IP الحالي من تسجيل الدخول.</string>
     <string name="account_logging_profile_not_exists">يرجى إنشاء ملف تعريف لاعب Minecraft أولاً، ثم حاول تسجيل الدخول مرة أخرى!</string>
     <string name="account_logging_not_purchased_minecraft">لم يتم التحقق من ملكية Minecraft. يرجى شراؤها من موقع Mojang الرسمي.</string>
     <string name="account_type_microsoft">مايكروسوفت</string>

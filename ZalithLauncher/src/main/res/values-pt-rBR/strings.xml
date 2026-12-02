@@ -394,17 +394,14 @@
     <string name="account_logging_in">Fazendo login como %s</string>
     <string name="account_logging_in_failed">Falha no Login</string>
     <string name="account_logging_in_saving">Buscando informações de skin e salvando a conta</string>
-    <string name="account_logging_time_out">Tempo limite de rede. Verifique sua conexão.</string>
     <string name="account_logging_xbox_banned">Sua conta foi banida por violar os Padrões da Comunidade Xbox e não pode mais ser usada!</string>
     <string name="account_logging_xbox_restricted">Sua conta está atualmente restrita. Um responsável não autorizou você a jogar jogos online.</string>
     <string name="account_logging_xbox_unregistered">Sua conta ainda não criou um perfil do Xbox. Acesse https://signup.live.com/signup para se registrar.</string>
     <string name="account_logging_xbox_not_accepted_service">Sua conta não aceitou os Termos de Serviço do Xbox.</string>
     <string name="account_logging_xbox_blocked_region">A região da sua conta não está autorizada a usar os serviços do Xbox. A tentativa de login foi bloqueada.</string>
     <string name="account_logging_xbox_requires_proof_of_age">Sua conta requer comprovação de idade. Faça login em https://login.live.com/login.srf para fornecer as informações necessárias.</string>
-    <string name="account_logging_xbox_reached_playtime_limit">Sua conta atingiu o limite de tempo de jogo e foi bloqueada para login.</string>
     <string name="account_logging_xbox_underage">A data de nascimento na conta indica que o usuário tem menos de 18 anos. Um responsável deve adicionar esta conta a um grupo familiar para continuar usando-a.</string>
     <string name="account_logging_frequent">As tentativas de login são muito frequentes. Por favor, tente novamente mais tarde.</string>
-    <string name="account_logging_blocked_ip">O endereço IP atual foi bloqueado para login.</string>
     <string name="account_logging_profile_not_exists">Crie um perfil de jogador do Minecraft primeiro e tente fazer login novamente!</string>
     <string name="account_logging_not_purchased_minecraft">Propriedade do Minecraft não verificada. Compre no site oficial do Minecraft.</string>
     <string name="account_type_microsoft">Conta Microsoft (Original)</string>
@@ -1543,8 +1540,6 @@
     <string name="sponsors_empty">Nenhum dado disponível</string>
     <string name="sponsors_last_month_title">Patrocinadores do mês passado</string>
     <string name="sponsors_last_month_summary">Aqui estão os patrocinadores que apoiaram %s no mês passado. Obrigado por todo o seu apoio!</string>
-    <string name="generic_move_up">Mover para cima</string>
-    <string name="generic_move_down">Deslizar para baixo</string>
     <string name="renderer_config_mg_multidraw_order_title">Ordem da estratégia MultiDraw</string>
     <string name="renderer_config_mg_multidraw_order_desc">Estratégias superiores são preferidas; estratégias com falha recorrem a esta ordem</string>
     <string name="renderer_config_mg_multidraw_exception_desc">Habilitar para usar uma ordem de estratégia independente em vez da ordem global</string>

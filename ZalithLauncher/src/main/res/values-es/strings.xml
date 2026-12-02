@@ -386,17 +386,14 @@
     <string name="account_logging_in">Iniciando sesión como %s</string>
     <string name="account_logging_in_failed">Inicio de sesión fallido</string>
     <string name="account_logging_in_saving">Obteniendo skin y guardando información de la cuenta</string>
-    <string name="account_logging_time_out">Tiempo de espera de red. Comprueba tu conexión.</string>
     <string name="account_logging_xbox_banned">¡Tu cuenta ha sido prohibida por violar los Estándares de la Comunidad de Xbox y ya no se puede usar!</string>
     <string name="account_logging_xbox_restricted">Tu cuenta está restringida actualmente. Un tutor no ha autorizado el jugar juegos en línea.</string>
     <string name="account_logging_xbox_unregistered">Tu cuenta aún no ha creado un perfil de Xbox. Por favor, ve a https://signup.live.com/signup para registrarte.</string>
     <string name="account_logging_xbox_not_accepted_service">Tu cuenta no ha aceptado los Términos de Servicio de Xbox.</string>
     <string name="account_logging_xbox_blocked_region">La región de tu cuenta no está autorizada para usar los servicios de Xbox. El intento de inicio de sesión ha sido bloqueado.</string>
     <string name="account_logging_xbox_requires_proof_of_age">Tu cuenta requiere verificación de edad. Por favor, inicia sesión en https://login.live.com/login.srf para proporcionar la información necesaria.</string>
-    <string name="account_logging_xbox_reached_playtime_limit">Tu cuenta ha alcanzado el límite de tiempo de juego y se ha bloqueado el inicio de sesión.</string>
     <string name="account_logging_xbox_underage">La fecha de nacimiento en la cuenta indica que el usuario es menor de 18 años. Un tutor debe agregar esta cuenta a un grupo familiar para continuar usándola.</string>
     <string name="account_logging_frequent">Los intentos de inicio de sesión son muy frecuentes. Por favor, inténtalo de nuevo más tarde.</string>
-    <string name="account_logging_blocked_ip">La dirección IP actual ha sido bloqueada para iniciar sesión.</string>
     <string name="account_logging_profile_not_exists">¡Por favor, crea primero un perfil de jugador de Minecraft, luego intenta iniciar sesión de nuevo!</string>
     <string name="account_logging_not_purchased_minecraft">Propiedad de Minecraft no verificada. Cómpralo en el sitio oficial de Mojang.</string>
     <string name="account_type_microsoft">Microsoft</string>
@@ -1059,8 +1056,6 @@
     <string name="guide_joystick_events_events_text1">Los eventos activables son los mismos que los de los botones normales, así que hay mucha libertad</string>
     <string name="guide_joystick_events_events_text2">Si solo quieres controlar el juego, edita las asignaciones de teclas reales en la sección “Tecla”</string>
     <string name="generic_retry">Reintentar</string>
-    <string name="generic_move_up">Subir</string>
-    <string name="generic_move_down">Bajar</string>
     <string name="generic_plugin">Complemento</string>
     <string name="page_title_version_list">Lista de versiones</string>
     <string name="page_title_account_list">Lista de cuentas</string>

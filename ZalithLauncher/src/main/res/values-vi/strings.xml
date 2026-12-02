@@ -311,17 +311,14 @@
     <string name="account_logging_in">Đang đăng nhập %s</string>
     <string name="account_logging_in_failed">Đăng nhập thất bại</string>
     <string name="account_logging_in_saving">Đang lấy skin và lưu tài khoản</string>
-    <string name="account_logging_time_out">Kết nối quá giờ, kiểm tra mạng đi.</string>
     <string name="account_logging_xbox_banned">Tài khoản Xbox bị ban, không dùng được!</string>
     <string name="account_logging_xbox_restricted">Tài khoản bị khóa, người giám hộ chưa cho phép.</string>
     <string name="account_logging_xbox_unregistered">Chưa có hồ sơ Xbox, đăng ký tại https://signup.live.com/signup</string>
     <string name="account_logging_xbox_not_accepted_service">Chưa chấp nhận điều khoản Xbox.</string>
     <string name="account_logging_xbox_blocked_region">Khu vực tài khoản bị Xbox chặn.</string>
     <string name="account_logging_xbox_requires_proof_of_age">Cần xác minh tuổi, vào https://login.live.com/login.srf</string>
-    <string name="account_logging_xbox_reached_playtime_limit">Hết giờ chơi, bị chặn.</string>
     <string name="account_logging_xbox_underage">Dưới 18 tuổi, cần người lớn thêm vào gia đình.</string>
     <string name="account_logging_frequent">Đăng nhập quá nhiều, thư giãn tí rồi thử.</string>
-    <string name="account_logging_blocked_ip">IP này bị chặn.</string>
     <string name="account_logging_profile_not_exists">Tạo hồ sơ Minecraft trước rồi đăng nhập nhé!</string>
     <string name="account_logging_not_purchased_minecraft">Chưa mua Minecraft, ra web chính thức mua đi.</string>
     <string name="account_type_microsoft">Microsoft</string>
@@ -1261,8 +1258,6 @@
     <string name="favorite_added">Được yêu thích</string>
     <string name="favorites_empty">Bạn chưa yêu thích. Hãy đi tìm và yêu thích những tài nguyên bạn thích!</string>
     <string name="generic_retry">Thử lại</string>
-    <string name="generic_move_up">Tiến lên</string>
-    <string name="generic_move_down">Di chuyển xuống</string>
     <string name="welcome_screen_subtitle">Hãy đến và trải nghiệm điều mới mẻ.</string>
     <string name="welcome_screen_intro_primary">Chào mừng đến với %1$s, một trình khởi chạy Minecraft: Java Edition của bên thứ ba được thiết kế cho các thiết bị Android.</string>
     <string name="welcome_screen_intro_core">Được hỗ trợ bởi PojavLauncher, cung cấp trải nghiệm khởi chạy và quản lý trò chơi hiện đại.</string>

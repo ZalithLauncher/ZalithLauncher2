@@ -67,6 +67,7 @@ fun PlayerProfile.Cape.capeLocalRes(): Int? {
         "Twisted" -> R.string.cape_name_twisted
         "Hero" -> R.string.cape_name_hero
         "Aurora" -> R.string.cape_name_aurora
+        "Snow Golem" -> R.string.cape_name_snow_golem
         else -> null
     }
 

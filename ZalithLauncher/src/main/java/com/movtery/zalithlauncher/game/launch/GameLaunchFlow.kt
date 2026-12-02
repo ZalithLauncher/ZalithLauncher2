@@ -61,7 +61,6 @@ import com.movtery.zalithlauncher.viewmodel.ErrorViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.StateFlow
 
 /** 账号凭据已被服务端拒绝 */
@@ -279,7 +278,7 @@ class GameLaunchFlow(scope: CoroutineScope) {
     private suspend fun checkMicrosoftAccount(task: Task, account: Account) {
         val expired = System.currentTimeMillis() > account.expiresAt - 5 * 60 * 1000
         if (expired || !validateAccessToken(account)) {
-            account.refreshMicrosoft(task, currentCoroutineContext())
+            account.refreshMicrosoft(task)
         }
     }
 

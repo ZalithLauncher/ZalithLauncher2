@@ -49,10 +49,7 @@ import kotlinx.coroutines.withContext
 import okhttp3.Request
 import okhttp3.Response
 import org.json.JSONObject
-import java.util.Locale
-import java.util.Objects
-import java.util.UUID
-import kotlin.coroutines.CoroutineContext
+import java.util.*
 
 private const val TAG = "AccountUtils"
 
@@ -151,7 +148,6 @@ fun microsoftLogin(
                 AuthType.Access,
                 tokenResponse.refreshToken,
                 tokenResponse.accessToken,
-                coroutineContext = coroutineContext,
                 updateProgress = task::updateProgress,
                 updateMessage = task::updateMessage,
             )
@@ -185,11 +181,10 @@ private suspend fun microsoftAuth(
     authType: AuthType,
     refreshToken: String,
     accessToken: String = "NULL",
-    coroutineContext: CoroutineContext,
     updateProgress: (Float) -> Unit,
     updateMessage: (AndroidStringText?) -> Unit,
 ): Account {
-    return microsoftAuthAsync(authType, refreshToken, accessToken, coroutineContext) { asyncStatus ->
+    return microsoftAuthAsync(authType, refreshToken, accessToken) { asyncStatus ->
         when (asyncStatus) {
             AsyncStatus.GETTING_ACCESS_TOKEN -> {
                 updateProgress(0.25f)
@@ -231,7 +226,7 @@ fun microsoftRefresh(
         id = account.profileId,
         dispatcher = Dispatchers.IO,
         task = { task ->
-            account.refreshMicrosoft(task, coroutineContext)
+            account.refreshMicrosoft(task)
             onSuccess(account, task)
         },
         onError = { e ->
@@ -242,15 +237,11 @@ fun microsoftRefresh(
     )
 }
 
-suspend fun Account.refreshMicrosoft(
-    task: Task,
-    coroutineContext: CoroutineContext = Dispatchers.IO
-) {
+suspend fun Account.refreshMicrosoft(task: Task) {
     val newAcc = microsoftAuth(
         AuthType.Refresh,
         refreshToken,
         accessToken,
-        coroutineContext = coroutineContext,
         updateProgress = task::updateProgress,
         updateMessage = task::updateMessage,
     )

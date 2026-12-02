@@ -232,20 +232,19 @@ suspend fun microsoftAuthAsync(
     authType: AuthType,
     refreshToken: String,
     accessToken: String = "NULL",
-    context: CoroutineContext,
     statusUpdate: (AsyncStatus) -> Unit,
 ): Account = coroutineScope {
     val (finalAccessToken, newRefreshToken) = when (authType) {
-        AuthType.Refresh -> refreshAccessToken(refreshToken, statusUpdate, context)
+        AuthType.Refresh -> refreshAccessToken(refreshToken, statusUpdate)
         else -> Pair(accessToken, refreshToken)
     }
 
     Logger.debug(TAG, "Authenticating with Xbox Live (XBL)")
     val xblToken = authenticateXBL(finalAccessToken, statusUpdate)
     Logger.debug(TAG, "Authenticating with Xbox Secure Token Service (XSTS)")
-    val xstsToken = authenticateXSTS(xblToken.first, xblToken.second, statusUpdate, context)
+    val xstsToken = authenticateXSTS(xblToken.first, xblToken.second, statusUpdate)
     Logger.debug(TAG, "Authenticating with Minecraft services")
-    val authResponse = authenticateMinecraft(xstsToken, statusUpdate, context)
+    val authResponse = authenticateMinecraft(xstsToken, statusUpdate)
     Logger.debug(TAG, "Verifying Minecraft ownership")
     verifyGameOwnership(authResponse.accessToken, statusUpdate)
 
@@ -275,8 +274,7 @@ suspend fun validateAccessToken(account: Account): Boolean = try {
 
 private suspend fun refreshAccessToken(
     refreshToken: String,
-    update: (AsyncStatus) -> Unit,
-    context: CoroutineContext
+    update: (AsyncStatus) -> Unit
 ): Pair<String, String> {
     update(AsyncStatus.GETTING_ACCESS_TOKEN)
 
@@ -289,7 +287,6 @@ private suspend fun refreshAccessToken(
                     append("refresh_token", refreshToken)
                     append("grant_type", "refresh_token")
                 },
-                context = context
             )
             Pair(
                 response["access_token"].text(),
@@ -362,7 +359,6 @@ private suspend fun authenticateXSTS(
     xblToken: String,
     uhs: String,
     update: (AsyncStatus) -> Unit,
-    context: CoroutineContext
 ): XSTSAuthResult {
     update(AsyncStatus.GETTING_XSTS_TOKEN)
 
@@ -378,7 +374,6 @@ private suspend fun authenticateXSTS(
                     relyingParty = "rp://api.minecraftservices.com/",
                     tokenType = "JWT"
                 ),
-                context = context
             )
 
             XSTSAuthResult(token = response["Token"].text(), uhs = uhs)
@@ -397,7 +392,6 @@ private suspend fun authenticateXSTS(
 private suspend fun authenticateMinecraft(
     xstsResult: XSTSAuthResult,
     update: (AsyncStatus) -> Unit,
-    context: CoroutineContext
 ): MinecraftAuthResponse {
     update(AsyncStatus.AUTHENTICATE_MINECRAFT)
 
@@ -406,7 +400,6 @@ private suspend fun authenticateMinecraft(
             httpPostJson<MinecraftAuthResponse>(
                 url = "$MINECRAFT_SERVICES_URL/authentication/login_with_xbox",
                 body = mapOf("identityToken" to "XBL3.0 x=${xstsResult.uhs};${xstsResult.token}"),
-                context = context
             )
         } catch (e: ResponseException) {
             throw e.toAccountLoginException(LoginStage.MINECRAFT_LOGIN)

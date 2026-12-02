@@ -507,7 +507,7 @@ class AccountManageViewModel @AssistedInject constructor(
                         task.updateMessage(androidText(R.string.account_change_skin_uploading))
                         uploadSkin(MINECRAFT_SERVICES_URL, account.accessToken, skinFile, skinModel)
                     }, onRefreshRequest = {
-                        account.refreshMicrosoft(task = task, coroutineContext = coroutineContext)
+                        account.refreshMicrosoft(task)
                         AccountsManager.suspendSaveAccount(account)
                     })
 
@@ -593,7 +593,7 @@ class AccountManageViewModel @AssistedInject constructor(
                         _accountCapeOpMap.update { it + (account.uniqueUUID to profile.capes) }
                         AccountsManager.refreshWardrobe()
                     }, onRefreshRequest = {
-                        account.refreshMicrosoft(task = task, coroutineContext = coroutineContext)
+                        account.refreshMicrosoft(task)
                         AccountsManager.suspendSaveAccount(account)
                     })
                 },
@@ -635,7 +635,7 @@ class AccountManageViewModel @AssistedInject constructor(
                             capeId
                         )
                     }, onRefreshRequest = {
-                        account.refreshMicrosoft(task = task, coroutineContext = coroutineContext)
+                        account.refreshMicrosoft(task)
                         AccountsManager.suspendSaveAccount(account)
                     })
 

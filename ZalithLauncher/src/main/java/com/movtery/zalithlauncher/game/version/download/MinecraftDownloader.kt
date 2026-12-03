@@ -20,6 +20,7 @@ package com.movtery.zalithlauncher.game.version.download
 
 import android.content.Context
 import com.movtery.zalithlauncher.R
+import com.movtery.zalithlauncher.components.jre.ensureJnaNative
 import com.movtery.zalithlauncher.coroutine.Task
 import com.movtery.zalithlauncher.game.path.getGameHome
 import com.movtery.zalithlauncher.game.versioninfo.models.GameManifest
@@ -54,9 +55,11 @@ class MinecraftDownloader(
     private val onCompletion: suspend (Task) -> Unit = {},
     private val onError: (message: String) -> Unit = {},
     private val onThrowable: ((throwable: Throwable) -> Unit)? = null,
-    private val maxDownloadThreads: Int = DEFAULT_DOWNLOAD_THREADS
+    private val maxDownloadThreads: Int = DEFAULT_DOWNLOAD_THREADS,
+    private val jnaManifestProvider: (() -> GameManifest)? = null
 ) {
     private var allDownloadTasks = mutableListOf<DownloadTask>()
+    private val gameManifests = mutableListOf<GameManifest>()
 
     private fun <R> getTaskMessage(
         download: R,
@@ -105,6 +108,15 @@ class MinecraftDownloader(
                             ))
                         }
                     )
+                }
+                task.updateMessage(androidText(R.string.launch_check_environment))
+                val jnaManifests = jnaManifestProvider?.invoke()?.let(::listOf) ?: gameManifests
+                try {
+                    ensureJnaNative(jnaManifests)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Logger.warning(TAG, "Failed to prepare JNA native, continuing without it", e)
                 }
                 //清除任务信息
                 task.updateProgress(1f)
@@ -204,6 +216,7 @@ class MinecraftDownloader(
         downloader.loadLibraryDownloads(gameManifest) { urls, hash, targetFile, size, isDownloadable ->
             scheduleDownload(urls, hash, targetFile, size, isDownloadable)
         }
+        gameManifests += gameManifest
     }
 
     /**

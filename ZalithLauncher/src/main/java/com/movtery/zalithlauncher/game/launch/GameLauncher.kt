@@ -30,12 +30,14 @@ import com.movtery.zalithlauncher.ZLApplication
 import com.movtery.zalithlauncher.bridge.LoggerBridge.appendInfo
 import com.movtery.zalithlauncher.bridge.LoggerBridge.appendTitle
 import com.movtery.zalithlauncher.bridge.ZLBridge
+import com.movtery.zalithlauncher.components.jre.findJnaLibraryVersion
+import com.movtery.zalithlauncher.components.jre.findJnaNativeDir
+import com.movtery.zalithlauncher.components.jre.resolveJnaNativeVersion
 import com.movtery.zalithlauncher.context.readAssetFile
 import com.movtery.zalithlauncher.game.account.Account
 import com.movtery.zalithlauncher.game.account.AccountType
 import com.movtery.zalithlauncher.game.account.offline.OfflineYggdrasilServer
 import com.movtery.zalithlauncher.game.addons.modloader.ModLoader
-import com.movtery.zalithlauncher.game.download.game.parseLibraryComponents
 import com.movtery.zalithlauncher.game.multirt.Runtime
 import com.movtery.zalithlauncher.game.multirt.RuntimesManager
 import com.movtery.zalithlauncher.game.plugin.Plugin
@@ -140,13 +142,19 @@ class GameLauncher(
             .build()
 
         //jna
-        jnaDir = gameManifest.libraries?.find { library ->
-            library.name.startsWith("net.java.dev.jna:jna:")
-        }?.let { library ->
-            parseLibraryComponents(library.name).version
-        }?.let { jnaVersion ->
-            File(LibPath.JNA, jnaVersion)
-        }?.takeIf { it.exists() }
+        jnaDir = findJnaLibraryVersion(gameManifest)?.let { jnaVersion ->
+            val abi = Architecture.archAsStringAndroid(Architecture.getDeviceArchitecture())
+            val nativeVersion = resolveJnaNativeVersion(jnaVersion)
+            val downloadRoot = File(LibPath.JNA_DOWNLOADS, abi)
+            val dir = findJnaNativeDir(LibPath.JNA, jnaVersion)
+                ?: findJnaNativeDir(downloadRoot, jnaVersion)
+            if (dir != null) {
+                Logger.info(TAG, "JNA native resolved: $jnaVersion -> ${dir.name} (${dir.absolutePath})")
+            } else {
+                Logger.warning(TAG, "JNA native unavailable: $jnaVersion -> $nativeVersion ($abi), using launcher default")
+            }
+            dir
+        }
 
         CallbackBridge.nativeSetUseInputStackQueue(gameManifest.arguments != null)
 

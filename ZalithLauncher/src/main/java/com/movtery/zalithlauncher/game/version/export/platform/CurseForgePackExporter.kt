@@ -221,7 +221,4 @@ class CurseForgePackExporter: AbstractExporter(
             }
         }
     }
-
-    override val fileSuffix: String
-        get() = "zip"
 }

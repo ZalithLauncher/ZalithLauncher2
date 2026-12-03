@@ -637,8 +637,8 @@
     <string name="versions_export_pack_also_pack_curseforge">­</string>
     <string name="versions_export_pack_select_files">파일 선택</string>
     <string name="versions_export_pack_select_output">다른 이름으로 내보내기</string>
-    <string name="versions_export_pack_select_folder_title">내보낼 폴더 선택</string>
-    <string name="versions_export_pack_select_folder_message">최종 모드팩 파일이 생성될 폴더를 선택해 주세요</string>
+    <string name="versions_export_pack_select_folder_title">저장 위치 선택</string>
+    <string name="versions_export_pack_select_folder_message">내보낸 모드팩 파일을 저장할 위치를 선택해 주세요</string>
     <string name="versions_export_pack_files">패키지 구성 요소</string>
     <string name="versions_export_pack_dir_empty">이 폴더가 비어 있습니다!</string>
     <string name="versions_export_task_fetch_remote">원격 데이터 가져오는 중</string>

@@ -97,7 +97,7 @@ class PackExporter(
     ) = withContext(Dispatchers.IO) {
         val exportCachePath = PathManager.DIR_CACHE_MODPACK_EXPORTER
         val tempPath = File(exportCachePath, "temp")
-        val pack = File(exportCachePath, "${exportInfo.name}.${exporter.fileSuffix}")
+        val pack = File(exportCachePath, "${exportInfo.name}.${exportInfo.packType.fileSuffix}")
 
         listOf(
             buildPhase {
@@ -133,8 +133,7 @@ class PackExporter(
 
                     context.writeLocalFile(
                         inputFile = pack,
-                        outputUri = outputUri,
-                        mimeType = "application/*"
+                        outputUri = outputUri
                     )
                 }
 

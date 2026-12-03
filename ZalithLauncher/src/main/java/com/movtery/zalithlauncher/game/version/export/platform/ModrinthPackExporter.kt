@@ -141,9 +141,6 @@ class ModrinthPackExporter: AbstractExporter(
         }
     }
 
-    override val fileSuffix: String
-        get() = "mrpack"
-
     private suspend fun packRemote(
         packCurseForge: Boolean,
         gamePath: File,

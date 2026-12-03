@@ -19,7 +19,6 @@
 package com.movtery.zalithlauncher.ui.screens.content
 
 import android.content.Context
-import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -181,7 +180,7 @@ private class ExportModpackViewModel(
     }
 
     private val _selectingFolder = MutableStateFlow(false)
-    /** 用户是否正在选择导出目录 */
+    /** 用户是否正在选择整合包保存位置 */
     val selectingFolder = _selectingFolder.asStateFlow()
     fun updateSelecting(value: Boolean) {
         _selectingFolder.update { value }
@@ -555,17 +554,10 @@ private fun NavigationUI(
 
                     val context = LocalContext.current
 
+                    val exportInfo by viewModel.exportInfo.collectAsStateWithLifecycle()
                     val safLauncher = rememberLauncherForActivityResult(
-                        ActivityResultContracts.StartActivityForResult()
-                    ) { result ->
-                        val uri = result.data?.data?.let { uri ->
-                            //获取永久读写uri
-                            context.contentResolver.takePersistableUriPermission(
-                                uri,
-                                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-                            )
-                            uri
-                        }
+                        ActivityResultContracts.CreateDocument("application/zip")
+                    ) { uri ->
                         if (uri != null) {
                             viewModel.startExport(
                                 context = context,
@@ -598,11 +590,9 @@ private fun NavigationUI(
                             },
                             onConfirm = {
                                 showSelectTip = false
-                                //开始选择目录
+                                //开始选择保存位置
                                 viewModel.updateSelecting(true)
-                                safLauncher.launch(
-                                    Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
-                                )
+                                safLauncher.launch("${exportInfo.name}.${exportInfo.packType.fileSuffix}")
                             }
                         )
                     }

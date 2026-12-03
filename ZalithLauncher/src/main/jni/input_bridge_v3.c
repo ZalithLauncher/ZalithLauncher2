@@ -19,6 +19,8 @@
 #include <stdatomic.h>
 #include <stdbool.h>
 #include <stdint.h>
+#include <stdio.h>
+#include <unistd.h>
 #include <math.h>
 
 #include "logger/logger.h"
@@ -34,6 +36,47 @@
 #define EVENT_TYPE_SCROLL 1007
 
 static void registerFunctions(JNIEnv *env);
+
+static const char *pojavexec_library_path(void) {
+    Dl_info info;
+    if (dladdr((const void *) &JNI_OnLoad, &info) != 0 && info.dli_fname != NULL) {
+        return info.dli_fname;
+    }
+    return "<unknown>";
+}
+
+static void log_game_library_load(JavaVM *vm) {
+    const char *utf = NULL;
+    jstring name = NULL;
+    JNIEnv *env = NULL;
+    (*vm)->GetEnv(vm, (void **) &env, JNI_VERSION_1_4);
+    if (env != NULL) {
+        jclass thread_class = (*env)->FindClass(env, "java/lang/Thread");
+        if (thread_class != NULL) {
+            jmethodID current_thread = (*env)->GetStaticMethodID(env, thread_class, "currentThread", "()Ljava/lang/Thread;");
+            jmethodID get_name = (*env)->GetMethodID(env, thread_class, "getName", "()Ljava/lang/String;");
+            jobject thread = (*env)->CallStaticObjectMethod(env, thread_class, current_thread);
+            name = thread != NULL ? (*env)->CallObjectMethod(env, thread, get_name) : NULL;
+            if (name != NULL) {
+                utf = (*env)->GetStringUTFChars(env, name, NULL);
+            }
+            if (thread != NULL) (*env)->DeleteLocalRef(env, thread);
+            (*env)->DeleteLocalRef(env, thread_class);
+        }
+        // 线程名取不到不阻塞路径输出
+        if ((*env)->ExceptionCheck(env)) (*env)->ExceptionClear(env);
+    }
+    printf("[PojavExec] loaded %s (thread: %s, native tid: %d)\n",
+           pojavexec_library_path(), utf != NULL ? utf : "<unknown>", gettid());
+    fflush(stdout);
+    if (utf != NULL) (*env)->ReleaseStringUTFChars(env, name, utf);
+    if (name != NULL) (*env)->DeleteLocalRef(env, name);
+}
+
+JNIEXPORT jstring JNICALL Java_org_lwjgl_glfw_GLFW_nativeGetPojavexecLibraryPath(
+        JNIEnv *env, __attribute__((unused)) jclass clazz) {
+    return (*env)->NewStringUTF(env, pojavexec_library_path());
+}
 
 
 JNIEXPORT jboolean JNICALL Java_org_lwjgl_glfw_CallbackBridge_nativeNotifyLauncher(JNIEnv* env, __attribute__((unused)) jclass clazz, jint type, jintArray action) {
@@ -69,6 +112,7 @@ jint JNI_OnLoad(JavaVM* vm, __attribute__((unused)) void* reserved) {
         hookExec();
         installLwjglDlopenHook();
         installEMUIIteratorMititgation();
+        log_game_library_load(vm);
     }
 
     if(pojav_environ->dalvikJavaVMPtr == vm) {

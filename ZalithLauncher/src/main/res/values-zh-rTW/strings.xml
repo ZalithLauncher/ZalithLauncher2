@@ -750,8 +750,8 @@
     <string name="versions_export_pack_also_pack_curseforge">一併打包 CurseForge 的遠端資源</string>
     <string name="versions_export_pack_select_files">選擇檔案</string>
     <string name="versions_export_pack_select_output">匯出為</string>
-    <string name="versions_export_pack_select_folder_title">選擇匯出目錄</string>
-    <string name="versions_export_pack_select_folder_message">請選擇一個目錄用於啟動器產生最終的模組包檔案</string>
+    <string name="versions_export_pack_select_folder_title">選擇儲存位置</string>
+    <string name="versions_export_pack_select_folder_message">請選擇模組包檔案的儲存位置</string>
     <string name="versions_export_pack_files">要打包的內容</string>
     <string name="versions_export_pack_dir_empty">此目錄是空的！</string>
     <string name="versions_export_task_fetch_remote">取得遠端資料</string>

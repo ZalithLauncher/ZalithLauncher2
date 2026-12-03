@@ -1062,8 +1062,8 @@
     <string name="versions_export_pack_also_pack_curseforge">CurseForge のリモートリソースをまとめてパッケージ化する</string>
     <string name="versions_export_pack_select_files">ファイルを選択</string>
     <string name="versions_export_pack_select_output">エクスポート形式</string>
-    <string name="versions_export_pack_select_folder_title">エクスポートディレクトリを選択</string>
-    <string name="versions_export_pack_select_folder_message">ランチャーが最終的なモッドパックファイルを生成するディレクトリを選択</string>
+    <string name="versions_export_pack_select_folder_title">保存先を選択</string>
+    <string name="versions_export_pack_select_folder_message">エクスポートしたモッドパックファイルの保存先を選択してください</string>
     <string name="versions_export_pack_files">コンテンツをパッケージ化</string>
     <string name="versions_export_pack_dir_empty">このディレクトリを空です！</string>
     <string name="versions_export_task_fetch_remote">リモートデータを取得する</string>

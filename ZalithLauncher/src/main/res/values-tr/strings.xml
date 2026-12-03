@@ -1047,8 +1047,8 @@
     <string name="versions_export_pack_also_pack_curseforge">CurseForge uzak kaynaklarını pakete dahil edin.</string>
     <string name="versions_export_pack_select_files">Dosyaları Seç</string>
     <string name="versions_export_pack_select_output">Dışarı çıkart:</string>
-    <string name="versions_export_pack_select_folder_title">Dışa Aktarma Dizini Seçin</string>
-    <string name="versions_export_pack_select_folder_message">Lütfen başlatıcının nihai mod paketi dosyasını oluşturacağı bir dizin seçin.</string>
+    <string name="versions_export_pack_select_folder_title">Kaydetme Konumunu Seçin</string>
+    <string name="versions_export_pack_select_folder_message">Dışa aktarılan mod paketi dosyasını kaydetmek için bir konum seçin</string>
     <string name="versions_export_pack_files">Paketlenecek İçerik</string>
     <string name="versions_export_pack_dir_empty">Bu dizin boş!</string>
     <string name="versions_export_task_fetch_remote">Uzaktan Veri Alma</string>

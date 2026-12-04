@@ -959,8 +959,8 @@
     <string name="versions_export_pack_also_pack_curseforge">Incluir recursos remotos do CurseForge no pacote</string>
     <string name="versions_export_pack_select_files">Selecionar Ficheiros</string>
     <string name="versions_export_pack_select_output">Exportar como</string>
-    <string name="versions_export_pack_select_folder_title">Selecionar Diretório de Exportação</string>
-    <string name="versions_export_pack_select_folder_message">Selecione um diretório para o Launcher gerar o ficheiro modpack final</string>
+    <string name="versions_export_pack_select_folder_title">Selecionar Local para Guardar</string>
+    <string name="versions_export_pack_select_folder_message">Selecione onde guardar o ficheiro modpack exportado</string>
     <string name="versions_export_pack_files">Conteúdo para o Pacote</string>
     <string name="versions_export_pack_dir_empty">Este diretório está vazio!</string>
     <string name="versions_export_task_fetch_remote">A buscar dados remotos</string>

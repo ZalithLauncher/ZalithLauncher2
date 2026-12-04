@@ -1531,12 +1531,12 @@
     <string name="versions_export_pack_also_pack_curseforge">Include CurseForge remote resources in the package</string>
     <!-- Button on the modpack info screen to continue to the file selection step -->
     <string name="versions_export_pack_select_files">Select Files</string>
-    <!-- Button on the export file picker to choose the output directory for the modpack -->
+    <!-- Button on the export file picker to choose where to save the modpack -->
     <string name="versions_export_pack_select_output">Export As</string>
     <!-- Title of the dialog asking where to save the exported modpack file -->
-    <string name="versions_export_pack_select_folder_title">Select Export Directory</string>
+    <string name="versions_export_pack_select_folder_title">Select Save Location</string>
     <!-- Body text of the dialog asking where to save the exported modpack file -->
-    <string name="versions_export_pack_select_folder_message">Please select a directory for the launcher to generate the final modpack file</string>
+    <string name="versions_export_pack_select_folder_message">Choose where to save the exported modpack file</string>
     <!-- Heading above the file list on the modpack export file picker -->
     <string name="versions_export_pack_files">Content to Package</string>
     <!-- Shown for an empty folder in the modpack export file picker -->

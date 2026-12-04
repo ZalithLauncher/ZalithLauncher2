@@ -30,6 +30,7 @@ import com.movtery.zalithlauncher.ZLApplication
 import com.movtery.zalithlauncher.bridge.LoggerBridge.appendInfo
 import com.movtery.zalithlauncher.bridge.LoggerBridge.appendTitle
 import com.movtery.zalithlauncher.bridge.ZLBridge
+import com.movtery.zalithlauncher.components.jre.Jre
 import com.movtery.zalithlauncher.components.jre.findJnaLibraryVersion
 import com.movtery.zalithlauncher.components.jre.findJnaNativeDir
 import com.movtery.zalithlauncher.components.jre.resolveJnaNativeVersion
@@ -258,6 +259,9 @@ class GameLauncher(
         javaRuntime: String,
         customArgs: String
     ): Int {
+        if (!RuntimesManager.isRuntimeExists(javaRuntime)) {
+            throw RuntimeException("Selected runtime is broken!")
+        }
         val runtime = RuntimesManager.forceReload(javaRuntime)
 
         val gameDirPath = version.getGameDir()
@@ -348,16 +352,21 @@ class GameLauncher(
 
     /**
      * 获取Java运行环境名称，
-     * 如果版本独立设置了运行环境，则直接选定它；
-     * 如果版本未设置，则根据全局设置或自动选择
+     * 如果版本独立设置了有效的运行环境，则直接选定它；
+     * 如果版本未设置或环境失效，则根据全局设置、内置环境或自动选择
      */
     private fun getRuntime(): String {
-        val versionRuntime = version.getJavaRuntime().takeIf { it.isNotEmpty() } ?: ""
-        if (versionRuntime.isNotEmpty()) return versionRuntime
+        val versionRuntime = version.getJavaRuntime()
+        var runtime = versionRuntime.ifEmpty { GameSettings.javaRuntime.getValue() }
 
-        val runtime = GameSettings.javaRuntime.getValue()
-        val pickedRuntime = RuntimesManager.loadRuntime(runtime)
+        if (!RuntimesManager.isRuntimeExists(runtime)) {
+            // 全局或版本设置中的环境不存在、已损坏时，回退到内置 Internal-8，并沿用下面的自动选择逻辑
+            runtime = Jre.JRE_8.jreName
+        } else if (versionRuntime.isNotEmpty()) {
+            return runtime
+        }
 
+        val pickedRuntime = RuntimesManager.forceReload(runtime)
         if (GameSettings.autoPickJavaRuntime.getValue()) {
             val loaderInfo = version.getVersionInfo()?.primaryLoader
             //开启了自动选择，根据游戏需求的版本做选择

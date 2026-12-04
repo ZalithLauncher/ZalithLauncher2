@@ -36,11 +36,6 @@ abstract class AbstractExporter(
         tempPath: File
     )
 
-    /**
-     * 整合包文件后缀
-     */
-    abstract val fileSuffix: String
-
     protected fun generateTargetRoot(
         file: File,
         rootPath: String,

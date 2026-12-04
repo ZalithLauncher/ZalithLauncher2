@@ -305,17 +305,14 @@
     <string name="account_logging_in">Masuk sebagai %s</string>
     <string name="account_logging_in_failed">Gagal Login</string>
     <string name="account_logging_in_saving">Dapatkan skin dan simpan info akun</string>
-    <string name="account_logging_time_out">Waktu jaringan habis. Periksa koneksi internet mu.</string>
     <string name="account_logging_xbox_banned">Akunmu telah diblokir karena melanggar Standar Komunitas Xbox dan tidak dapat digunakan lagi!</string>
     <string name="account_logging_xbox_restricted">Akunmu dibatasi. Orang tuamu tidak mengizinkanmu bermain game online.</string>
     <string name="account_logging_xbox_unregistered">Akunmu belum membuat profil Xbox. Silakan kunjungi https://signup.live.com/signup untuk mendaftar.</string>
     <string name="account_logging_xbox_not_accepted_service">Akunmu belum menerima Persyaratan Layanan Xbox.</string>
     <string name="account_logging_xbox_blocked_region">Akunmu berada di wilayah yang tidak diizinkan untuk menggunakan layanan Xbox. Upaya masuk ini telah diblokir.</string>
     <string name="account_logging_xbox_requires_proof_of_age">Akunmu memerlukan bukti usia. Silakan masuk ke https://login.live.com/login.srf untuk memberikan informasi yang relevan.</string>
-    <string name="account_logging_xbox_reached_playtime_limit">Akunmu telah mencapai batas waktu bermain dan telah diblokir untuk masuk.</string>
     <string name="account_logging_xbox_underage">Tanggal lahir akun menunjukkan bahwa Anda berusia di bawah 18 tahun. Akun ini perlu ditambahkan ke grup keluarga.</string>
     <string name="account_logging_frequent">Upaya masuk terlalu sering. Coba lagi nanti.</string>
-    <string name="account_logging_blocked_ip">Alamat IP saat ini telah diblokir untuk masuk.</string>
     <string name="account_logging_profile_not_exists">Silakan buat profil pemain Minecraft terlebih dahulu, lalu coba masuk lagi!</string>
     <string name="account_logging_not_purchased_minecraft">Kepemilikan Minecraft tidak terverifikasi. Silakan beli dari situs web resmi Minecraft.</string>
     <string name="account_type_microsoft">Microsoft</string>
@@ -1063,8 +1060,8 @@
     <string name="versions_export_pack_also_pack_curseforge">Sertakan resource CurseForge online dalam paket</string>
     <string name="versions_export_pack_select_files">Pilih File</string>
     <string name="versions_export_pack_select_output">Ekspor Sebagai</string>
-    <string name="versions_export_pack_select_folder_title">Pilih Folder Ekspor</string>
-    <string name="versions_export_pack_select_folder_message">Silakan pilih folder agar launcher dapat membuat file modpack akhir</string>
+    <string name="versions_export_pack_select_folder_title">Pilih Lokasi Penyimpanan</string>
+    <string name="versions_export_pack_select_folder_message">Pilih lokasi untuk menyimpan file modpack yang diekspor</string>
     <string name="versions_export_pack_files">Konten untuk Paket</string>
     <string name="versions_export_pack_dir_empty">Folder ini kosong!</string>
     <string name="versions_export_task_fetch_remote">Memuat Data Online</string>
@@ -1446,7 +1443,7 @@
     <string name="guide_joystick_events_events_text2">Jika hanya ingin mengontrol game, cukup edit pengikatan tombol sebenarnya di bagian “Input”</string>
     <string name="festivals_halloween">Selamat Halloween!</string>
     <string name="festivals_valentines">Selamat Hari Valentine!</string>
-    <string name="launch_check_mods">Mengecek Mod</string>
+    <string name="launch_check_environment">Mengecek lingkungan game</string>
     <string name="cape_name_twisted">Twisted</string>
     <string name="cape_name_hero">Hero</string>
     <string name="cape_name_aurora">Aurora</string>

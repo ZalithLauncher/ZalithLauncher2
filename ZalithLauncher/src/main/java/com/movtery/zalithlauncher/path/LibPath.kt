@@ -32,6 +32,7 @@ class LibPath {
         @JvmField val CACIO_17_AGENT = File(CACIO_17, "cacio-agent.jar")
 
         @JvmField val JNA = File(DIR_JNA, "jna")
+        @JvmField val JNA_DOWNLOADS = File(DIR_JNA, "downloads")
 
         @JvmField val MIO_LIB_PATCHER = File(LAUNCHER_COMPONENTS, "MioLibPatcher.jar")
         @JvmField val MIO_LAUNCH_WRAPPER = File(LAUNCHER_COMPONENTS, "MioLaunchWrapper.jar")

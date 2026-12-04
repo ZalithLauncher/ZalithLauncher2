@@ -22,22 +22,23 @@ kotlin = "2.4.21"
 kspPlugin = "2.3.12"
 coreKtx = "1.19.1"
 kotlinxCoroutinesAndroid = "1.11.0"
-ktor = "3.6.1"
-lifecycleRuntimeKtx = "2.11.0"
+ktor = "3.6.2"
+lifecycleRuntimeKtx = "2.11.1"
 activityCompose = "1.13.0"
-composeBom = "2026.09.00"
+composeBom = "2026.11.01"
 lunarcalendar = "4.0.7"
 material = "1.14.0"
-material3 = "1.5.0-beta02"
+material3 = "1.5.0"
 materialKolor = "5.0.1"
-mavenArtifact = "3.10.0"
+mavenArtifact = "3.10.2"
 media3Exoplayer = "1.11.1"
 minidnsHla = "1.1.3"
 #noinspection GradleDependency,NewerVersionAvailable
 mmkv = "1.3.14"
 compose-richtext = "1.0.0-alpha05"
-navigation3 = "1.2.0"
-navigation3Lifecycle = "2.11.0"
+navigation3 = "1.2.2"
+navigation3Lifecycle = "2.11.1"
+noteweaver = "1.2.0"
 okhttp = "5.5.1"
 okio = "3.18.2"
 processPhoenix = "3.0.0"
@@ -60,6 +61,9 @@ webkit = "1.18.0"
 androidx-media3-exoplayer = { module = "androidx.media3:media3-exoplayer", version.ref = "media3Exoplayer" }
 androidx-media3-ui = { module = "androidx.media3:media3-ui", version.ref = "media3Exoplayer" }
 buildkeys = { module = "com.github.MovTery.BuildKeys:core", version.ref = "buildKeys" }
+noteweaver-android = { module = "com.github.MovTery.noteweaver-lib:noteweaver-android", version.ref = "noteweaver" }
+noteweaver-core = { module = "com.github.MovTery.noteweaver-lib:noteweaver-core", version.ref = "noteweaver" }
+noteweaver-provider-minecraft = { module = "com.github.MovTery.noteweaver-lib:noteweaver-provider-minecraft", version.ref = "noteweaver" }
 desugar-jdk-libs = { module = "com.android.tools:desugar_jdk_libs", version.ref = "desugarJdkLibs" }
 editor = { module = "io.github.rosemoe:editor" }
 editor-bom = { module = "io.github.rosemoe:editor-bom", version.ref = "editorBom" }

@@ -84,6 +84,9 @@ class VersionConfig(
     @SerializedName("sfpewRelaxedContext")
     var sfpewRelaxedContext: SettingState = SettingState.FOLLOW_GLOBAL
         get() = getSettingStateNotNull(field)
+    @SerializedName("zinkPreferSystemDriver")
+    var zinkPreferSystemDriver: SettingState = SettingState.FOLLOW_GLOBAL
+        get() = getSettingStateNotNull(field)
     @SerializedName("driver")
     var driver: String = ""
         get() = getStringNotNull(field)
@@ -121,6 +124,7 @@ class VersionConfig(
         renderer: String = "",
         sfpewPluginLayer: SettingState = SettingState.FOLLOW_GLOBAL,
         sfpewRelaxedContext: SettingState = SettingState.FOLLOW_GLOBAL,
+        zinkPreferSystemDriver: SettingState = SettingState.FOLLOW_GLOBAL,
         driver: String = "",
         graphicsApi: GraphicsApi? = null,
         control: String = "",
@@ -140,6 +144,7 @@ class VersionConfig(
         this.renderer = renderer
         this.sfpewPluginLayer = sfpewPluginLayer
         this.sfpewRelaxedContext = sfpewRelaxedContext
+        this.zinkPreferSystemDriver = zinkPreferSystemDriver
         this.driver = driver
         this.graphicsApi = graphicsApi
         this.control = control
@@ -162,6 +167,7 @@ class VersionConfig(
         getStringNotNull(renderer),
         getSettingStateNotNull(sfpewPluginLayer),
         getSettingStateNotNull(sfpewRelaxedContext),
+        getSettingStateNotNull(zinkPreferSystemDriver),
         getStringNotNull(driver),
         graphicsApi,
         getStringNotNull(control),
@@ -186,6 +192,7 @@ class VersionConfig(
                 getStringNotNull(renderer) != getStringNotNull(other.renderer) ||
                 getSettingStateNotNull(sfpewPluginLayer) != getSettingStateNotNull(other.sfpewPluginLayer) ||
                 getSettingStateNotNull(sfpewRelaxedContext) != getSettingStateNotNull(other.sfpewRelaxedContext) ||
+                getSettingStateNotNull(zinkPreferSystemDriver) != getSettingStateNotNull(other.zinkPreferSystemDriver) ||
                 getStringNotNull(driver) != getStringNotNull(other.driver) ||
                 graphicsApi != other.graphicsApi ||
                 getStringNotNull(control) != getStringNotNull(other.control) ||
@@ -233,6 +240,8 @@ class VersionConfig(
 
     fun isSfpewRelaxedContextEnabled(): Boolean = sfpewRelaxedContext.toBoolean(RendererSettings.sfpewRelaxedContext.getValue())
 
+    fun isZinkPreferSystemDriverEnabled(): Boolean = zinkPreferSystemDriver.toBoolean(RendererSettings.zinkPreferSystemDriver.getValue())
+
     private fun SettingState.toBoolean(global: Boolean) = when(getSettingStateNotNull(this)) {
         SettingState.FOLLOW_GLOBAL -> global
         SettingState.ENABLE -> true
@@ -252,6 +261,7 @@ class VersionConfig(
             writeString(getStringNotNull(renderer))
             writeInt(getSettingStateNotNull(sfpewPluginLayer).ordinal)
             writeInt(getSettingStateNotNull(sfpewRelaxedContext).ordinal)
+            writeInt(getSettingStateNotNull(zinkPreferSystemDriver).ordinal)
             writeString(getStringNotNull(driver))
             writeInt(graphicsApi?.ordinal ?: -1)
             writeString(getStringNotNull(control))
@@ -276,6 +286,7 @@ class VersionConfig(
             val renderer = parcel.readString().orEmpty()
             val sfpewPluginLayer = SettingState.entries.getOrNull(parcel.readInt()) ?: SettingState.FOLLOW_GLOBAL
             val sfpewRelaxedContext = SettingState.entries.getOrNull(parcel.readInt()) ?: SettingState.FOLLOW_GLOBAL
+            val zinkPreferSystemDriver = SettingState.entries.getOrNull(parcel.readInt()) ?: SettingState.FOLLOW_GLOBAL
             val driver = parcel.readString().orEmpty()
             val graphicsApi = GraphicsApi.entries.getOrNull(parcel.readInt())
             val control = parcel.readString().orEmpty()
@@ -297,6 +308,7 @@ class VersionConfig(
                 renderer,
                 sfpewPluginLayer,
                 sfpewRelaxedContext,
+                zinkPreferSystemDriver,
                 driver,
                 graphicsApi,
                 control,

@@ -422,6 +422,7 @@ abstract class Launcher(
         val path = listOfNotNull(
             // per-version LWJGL natives 优先，避免 APK 内旧版 native 抢占
             lwjglNativesDir,
+            FFmpegPluginManager.takeIf { it.isAvailable }?.libraryPath,
             "/system/$libDirName",
             "/vendor/$libDirName",
             "/vendor/$libDirName/hw",
@@ -485,7 +486,11 @@ abstract class Launcher(
         screenSize: IntSize,
         envMap: () -> MutableMap<String, String>
     ) {
-        val path = listOfNotNull("$runtimeHome/bin", Os.getenv("PATH"))
+        val path = listOfNotNull(
+            FFmpegPluginManager.binPath,
+            "$runtimeHome/bin",
+            Os.getenv("PATH")
+        )
 
         envMap().let { map ->
             map["POJAV_NATIVEDIR"] = PathManager.DIR_NATIVE_LIB
@@ -502,7 +507,6 @@ abstract class Launcher(
             map["ALSOFT_DRIVERS"] = "opensl"
 
             if (RendererSettings.dumpShaders.getValue()) map["LIBGL_VGPU_DUMP"] = "1"
-            if (RendererSettings.zinkPreferSystemDriver.getValue()) map["POJAV_ZINK_PREFER_SYSTEM_DRIVER"] = "1"
             if (RendererSettings.vsyncInZink.getValue()) map["POJAV_VSYNC_IN_ZINK"] = "1"
 
             if (FFmpegPluginManager.isAvailable) map["POJAV_FFMPEG_PATH"] = FFmpegPluginManager.executablePath!!

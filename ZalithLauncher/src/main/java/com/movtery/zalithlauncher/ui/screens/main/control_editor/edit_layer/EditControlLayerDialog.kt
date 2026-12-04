@@ -48,11 +48,11 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.movtery.layer_controller.data.VisibilityType
 import com.movtery.layer_controller.observable.ObservableControlLayer
 import com.movtery.zalithlauncher.R
+import com.movtery.zalithlauncher.ui.components.AppDialog
 import com.movtery.zalithlauncher.ui.components.ImePanContainer
 import com.movtery.zalithlauncher.ui.components.MarqueeText
 import com.movtery.zalithlauncher.ui.components.OwnOutlinedTextField
@@ -66,6 +66,7 @@ import com.movtery.zalithlauncher.ui.screens.main.control_editor.InfoLayoutTextI
 import com.movtery.zalithlauncher.ui.screens.main.control_editor.getVisibilityText
 import com.movtery.zalithlauncher.ui.theme.cardColor
 import com.movtery.zalithlauncher.ui.theme.onCardColor
+import kotlinx.coroutines.CancellationException
 
 @Composable
 fun EditControlLayerDialog(
@@ -76,7 +77,7 @@ fun EditControlLayerDialog(
     onCopy: () -> Unit,
     onHideChange: (Boolean) -> Unit,
 ) {
-    Dialog(
+    AppDialog(
         onDismissRequest = onDismissRequest,
         properties = DialogProperties(
             dismissOnClickOutside = false,
@@ -117,6 +118,8 @@ fun EditControlLayerDialog(
                             runCatching {
                                 scrollState.scrollTo(0)
                                 scrollToTop = false
+                            }.onFailure {
+                                if (it is CancellationException) throw it
                             }
                         }
                     }

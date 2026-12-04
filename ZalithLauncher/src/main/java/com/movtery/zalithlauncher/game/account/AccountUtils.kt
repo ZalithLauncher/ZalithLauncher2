@@ -27,18 +27,13 @@ import com.movtery.zalithlauncher.context.COPY_LABEL_DEVICE_CODE
 import com.movtery.zalithlauncher.coroutine.Task
 import com.movtery.zalithlauncher.coroutine.TaskSystem
 import com.movtery.zalithlauncher.game.account.auth_server.AuthServerHelper
-import com.movtery.zalithlauncher.game.account.auth_server.ResponseException
 import com.movtery.zalithlauncher.game.account.auth_server.data.AuthServer
 import com.movtery.zalithlauncher.game.account.auth_server.getAuthServeInfo
 import com.movtery.zalithlauncher.game.account.microsoft.AsyncStatus
 import com.movtery.zalithlauncher.game.account.microsoft.AuthType
-import com.movtery.zalithlauncher.game.account.microsoft.MinecraftProfileException
-import com.movtery.zalithlauncher.game.account.microsoft.NotPurchasedMinecraftException
-import com.movtery.zalithlauncher.game.account.microsoft.XboxLoginException
 import com.movtery.zalithlauncher.game.account.microsoft.fetchDeviceCodeResponse
 import com.movtery.zalithlauncher.game.account.microsoft.getTokenResponse
 import com.movtery.zalithlauncher.game.account.microsoft.microsoftAuthAsync
-import com.movtery.zalithlauncher.game.account.microsoft.toLocal
 import com.movtery.zalithlauncher.path.DOWNLOAD_OKHTTP_CLIENT
 import com.movtery.zalithlauncher.path.URL_USER_AGENT
 import com.movtery.zalithlauncher.ui.AndroidStringText
@@ -46,9 +41,7 @@ import com.movtery.zalithlauncher.ui.androidText
 import com.movtery.zalithlauncher.ui.screens.content.elements.MicrosoftLoginOperation
 import com.movtery.zalithlauncher.utils.copyText
 import com.movtery.zalithlauncher.utils.logging.Logger
-import com.movtery.zalithlauncher.utils.network.toLocal
 import com.movtery.zalithlauncher.viewmodel.ErrorViewModel
-import io.ktor.client.plugins.HttpRequestTimeoutException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
@@ -56,14 +49,7 @@ import kotlinx.coroutines.withContext
 import okhttp3.Request
 import okhttp3.Response
 import org.json.JSONObject
-import java.net.ConnectException
-import java.net.UnknownHostException
-import java.nio.channels.UnresolvedAddressException
-import java.util.Locale
-import java.util.Objects
-import java.util.UUID
-import kotlin.coroutines.CoroutineContext
-import io.ktor.client.plugins.ResponseException as KtorResponseException
+import java.util.*
 
 private const val TAG = "AccountUtils"
 
@@ -162,7 +148,6 @@ fun microsoftLogin(
                 AuthType.Access,
                 tokenResponse.refreshToken,
                 tokenResponse.accessToken,
-                coroutineContext = coroutineContext,
                 updateProgress = task::updateProgress,
                 updateMessage = task::updateMessage,
             )
@@ -176,26 +161,10 @@ fun microsoftLogin(
         onError = { th ->
             if (th !is CancellationException) {
                 Logger.error(TAG, "Microsoft account login failed", th)
-            }
-            when (th) {
-                is HttpRequestTimeoutException -> androidText(R.string.account_logging_time_out)
-                is NotPurchasedMinecraftException -> toLocal()
-                is MinecraftProfileException -> th.toLocal()
-                is XboxLoginException -> th.toLocal()
-                is UnknownHostException, is UnresolvedAddressException -> androidText(R.string.error_network_unreachable)
-                is ConnectException -> androidText(R.string.error_connection_failed)
-                is KtorResponseException -> th.toLocal()
-                is CancellationException -> { null }
-                else -> {
-                    androidText(
-                        th.localizedMessage ?: th.message ?: th::class.qualifiedName ?: "Unknown error"
-                    )
-                }
-            }?.let { message ->
                 submitError(
                     ErrorViewModel.ThrowableMessage(
                         title = androidText(R.string.account_logging_in_failed),
-                        message = message
+                        message = accountErrorText(th)
                     )
                 )
             }
@@ -212,11 +181,10 @@ private suspend fun microsoftAuth(
     authType: AuthType,
     refreshToken: String,
     accessToken: String = "NULL",
-    coroutineContext: CoroutineContext,
     updateProgress: (Float) -> Unit,
     updateMessage: (AndroidStringText?) -> Unit,
 ): Account {
-    return microsoftAuthAsync(authType, refreshToken, accessToken, coroutineContext) { asyncStatus ->
+    return microsoftAuthAsync(authType, refreshToken, accessToken) { asyncStatus ->
         when (asyncStatus) {
             AsyncStatus.GETTING_ACCESS_TOKEN -> {
                 updateProgress(0.25f)
@@ -258,7 +226,7 @@ fun microsoftRefresh(
         id = account.profileId,
         dispatcher = Dispatchers.IO,
         task = { task ->
-            account.refreshMicrosoft(task, coroutineContext)
+            account.refreshMicrosoft(task)
             onSuccess(account, task)
         },
         onError = { e ->
@@ -269,15 +237,11 @@ fun microsoftRefresh(
     )
 }
 
-suspend fun Account.refreshMicrosoft(
-    task: Task,
-    coroutineContext: CoroutineContext = Dispatchers.IO
-) {
+suspend fun Account.refreshMicrosoft(task: Task) {
     val newAcc = microsoftAuth(
         AuthType.Refresh,
         refreshToken,
         accessToken,
-        coroutineContext = coroutineContext,
         updateProgress = task::updateProgress,
         updateMessage = task::updateMessage,
     )
@@ -315,25 +279,11 @@ fun otherLogin(
  * 该异常代表本地存储的凭据已被服务端拒绝，无法通过刷新恢复，需要重新登录账号
  */
 fun Throwable.isReloginRequired(): Boolean {
-    return this is CredentialsExpiredException ||
-            (this is ResponseException && statusCode == 403)
-}
-
-fun accountErrorText(th: Throwable): AndroidStringText = when (th) {
-    is NotPurchasedMinecraftException -> toLocal()
-    is MinecraftProfileException -> th.toLocal()
-    is XboxLoginException -> th.toLocal()
-    is HttpRequestTimeoutException -> androidText(R.string.error_timeout)
-    is UnknownHostException, is UnresolvedAddressException -> androidText(R.string.error_network_unreachable)
-    is ConnectException -> androidText(R.string.error_connection_failed)
-    is KtorResponseException -> th.toLocal()
-    is ResponseException -> androidText(th.responseMessage)
-    else -> {
-        Logger.error(TAG, "An unknown exception was caught!", th)
-        androidText(
-            th.localizedMessage ?: th.message ?: th::class.qualifiedName ?: "Unknown error"
-        )
-    }
+    val error = (this as? AccountLoginException)?.error ?: return false
+    return error is LoginError.CredentialsExpired ||
+            (error is LoginError.Api &&
+                    error.stage == LoginStage.AUTH_SERVER_REFRESH &&
+                    error.httpStatus == 403)
 }
 
 /**
@@ -491,6 +441,13 @@ private fun addHttpsIfMissing(baseUrl: String): String {
     return if (!baseUrl.startsWith("http://", true) && !baseUrl.startsWith("https://")) {
         "https://$baseUrl".lowercase(Locale.ROOT)
     } else baseUrl.lowercase(Locale.ROOT)
+}
+
+/**
+ * 从统一通行证服务器URL中截取服务器ID
+ */
+fun getPassportServerId(url: String): String {
+    return url.replace("https://auth.mc-user.com:233/", "").trimEnd('/')
 }
 
 /**

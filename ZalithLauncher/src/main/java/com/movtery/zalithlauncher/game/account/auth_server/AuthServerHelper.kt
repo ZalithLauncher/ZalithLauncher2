@@ -23,13 +23,16 @@ import com.movtery.zalithlauncher.R
 import com.movtery.zalithlauncher.coroutine.Task
 import com.movtery.zalithlauncher.coroutine.TaskSystem
 import com.movtery.zalithlauncher.game.account.Account
+import com.movtery.zalithlauncher.game.account.AccountLoginException
 import com.movtery.zalithlauncher.game.account.AccountsManager
+import com.movtery.zalithlauncher.game.account.LoginError
+import com.movtery.zalithlauncher.game.account.LoginStage
 import com.movtery.zalithlauncher.game.account.auth_server.data.AuthServer
 import com.movtery.zalithlauncher.game.account.auth_server.models.AuthResult
 import com.movtery.zalithlauncher.ui.androidText
 import com.movtery.zalithlauncher.utils.logging.Logger
 import kotlinx.coroutines.Dispatchers
-import java.util.Objects
+import java.util.*
 
 private const val TAG = "AuthServerHelper"
 
@@ -120,8 +123,13 @@ class AuthServerHelper(
             val authResult = apiServer.refreshToken(context, account, select = true)
             account.accessToken = authResult.accessToken
             true
-        } catch (e: ResponseException) {
-            if (e.statusCode == 403) false else throw e
+        } catch (e: AccountLoginException) {
+            val apiError = e.error as? LoginError.Api
+            if (apiError?.stage == LoginStage.AUTH_SERVER_REFRESH && apiError.httpStatus == 403) {
+                false
+            } else {
+                throw e
+            }
         }
     }
 

@@ -20,6 +20,7 @@ package com.movtery.zalithlauncher.game.version.multiplayer
 
 import com.movtery.zalithlauncher.utils.logging.Logger
 import com.movtery.zalithlauncher.utils.network.ServerAddress
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.minidns.hla.DnssecResolverApi
@@ -54,6 +55,7 @@ suspend fun lookupRedirect(original: ServerAddress): ServerAddress? {
             selected.port
         )
     } catch (e: Exception) {
+        if (e is CancellationException) throw e
         Logger.warning(TAG, "Unable to redirect server $original", e)
         null
     }

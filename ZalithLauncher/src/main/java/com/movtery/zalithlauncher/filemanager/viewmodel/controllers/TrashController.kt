@@ -35,6 +35,7 @@ import com.movtery.zalithlauncher.filemanager.viewmodel.TrashListView
 import com.movtery.zalithlauncher.filemanager.viewmodel.TrashSortConfig
 import com.movtery.zalithlauncher.filemanager.viewmodel.TrashViewState
 import com.movtery.zalithlauncher.filemanager.viewmodel.persist
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -146,6 +147,8 @@ class TrashController(
         coroutineScope.launch(Dispatchers.IO) {
             val conflicts = runCatching {
                 logic.trashRestoreConflicts(items)
+            }.onFailure {
+                if (it is CancellationException) throw it
             }.getOrDefault(emptyList())
 
             if (conflicts.isEmpty()) {

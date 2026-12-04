@@ -18,9 +18,8 @@
 
 package com.movtery.zalithlauncher.game.account.yggdrasil
 
-import com.movtery.zalithlauncher.game.account.microsoft.MinecraftProfileException
-import com.movtery.zalithlauncher.game.account.microsoft.MinecraftProfileException.ExceptionStatus.FREQUENT
-import com.movtery.zalithlauncher.game.account.microsoft.MinecraftProfileException.ExceptionStatus.PROFILE_NOT_EXISTS
+import com.movtery.zalithlauncher.game.account.LoginStage
+import com.movtery.zalithlauncher.game.account.toAccountLoginException
 import com.movtery.zalithlauncher.game.account.wardrobe.SkinModelType
 import com.movtery.zalithlauncher.game.download.engine.BatchDownloader
 import com.movtery.zalithlauncher.game.version.download.DownloadTask
@@ -29,18 +28,10 @@ import com.movtery.zalithlauncher.path.PathManager
 import com.movtery.zalithlauncher.utils.logging.Logger
 import com.movtery.zalithlauncher.utils.network.safeBodyAsJson
 import com.movtery.zalithlauncher.utils.network.withRetry
-import io.ktor.client.plugins.ResponseException
-import io.ktor.client.request.forms.formData
-import io.ktor.client.request.forms.submitFormWithBinaryData
-import io.ktor.client.request.get
-import io.ktor.client.request.header
-import io.ktor.client.request.headers
-import io.ktor.client.request.request
-import io.ktor.client.request.setBody
-import io.ktor.http.Headers
-import io.ktor.http.HttpHeaders
-import io.ktor.http.HttpMethod
-import io.ktor.http.HttpStatusCode
+import io.ktor.client.plugins.*
+import io.ktor.client.request.*
+import io.ktor.client.request.forms.*
+import io.ktor.http.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
@@ -135,10 +126,7 @@ suspend fun getPlayerProfile(
     }.safeBodyAsJson<PlayerProfile>()
 }.onFailure { e ->
     if (e is ResponseException) {
-        when (e.response.status.value) {
-            429 -> throw MinecraftProfileException(FREQUENT)
-            404 -> throw MinecraftProfileException(PROFILE_NOT_EXISTS)
-        }
+        throw e.toAccountLoginException(LoginStage.MINECRAFT_PROFILE)
     }
 }.getOrThrow()
 
@@ -177,10 +165,7 @@ suspend fun cacheAllCapes(
     }
 }.onFailure { e ->
     if (e is ResponseException) {
-        when (e.response.status.value) {
-            429 -> throw MinecraftProfileException(FREQUENT)
-            404 -> throw MinecraftProfileException(PROFILE_NOT_EXISTS)
-        }
+        throw e.toAccountLoginException(LoginStage.MINECRAFT_PROFILE)
     }
 }.getOrThrow()
 

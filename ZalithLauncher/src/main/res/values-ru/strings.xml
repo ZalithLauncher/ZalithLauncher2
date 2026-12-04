@@ -158,7 +158,6 @@
     <string name="account_logging_in">Вход в систему как %s</string>
     <string name="account_logging_in_failed">Ошибка входа</string>
     <string name="account_logging_in_saving">Получение скина и сохранение информации об аккаунте</string>
-    <string name="account_logging_time_out">Сеть недоступна. Проверьте соединение.</string>
     <string name="account_logging_not_purchased_minecraft">Владение Minecraft не подтверждено. Купите игру на официальном сайте Mojang.</string>
     <string name="account_type_microsoft">Microsoft</string>
     <string name="account_type_local">Оффлайн</string>
@@ -603,10 +602,8 @@
     <string name="account_logging_xbox_not_accepted_service">Ваша учётная запись не приняла Условия предоставления услуг Xbox.</string>
     <string name="account_logging_xbox_blocked_region">Регион вашей учётной записи не авторизован для использования услуг Xbox. Попытка входа была отклонена.</string>
     <string name="account_logging_xbox_requires_proof_of_age">Для вашей учётной записи требуется подтверждение возраста. Пожалуйста, войдите на сайт https://login.live.com/login.srf, чтобы предоставить необходимую информацию.</string>
-    <string name="account_logging_xbox_reached_playtime_limit">Для вашей учётной записи достигнут лимит игрового времени, и вход в систему заблокирован.</string>
     <string name="account_logging_xbox_underage">Дата рождения в учётной записи указывает на то, что пользователю меньше 18 лет. Для дальнейшего использования опекун должен добавить эту учётную запись в семейную группу.</string>
     <string name="account_logging_frequent">Слишком частые попытки входа. Пожалуйста, повторите попытку позже.</string>
-    <string name="account_logging_blocked_ip">Текущий IP-адрес заблокирован для входа в систему.</string>
     <string name="account_logging_profile_not_exists">Сначала создайте профиль игрока Minecraft, а затем повторите попытку входа!</string>
     <string name="account_change_skin_failed_to_import">Не удалось сохранить файл для обработки</string>
     <string name="account_change_skin_invalid">Неверный размер скина. Доступные размеры: 64x32 или 64x64 пкс.</string>
@@ -1102,8 +1099,8 @@
     <string name="versions_export_pack_also_pack_curseforge">Включить удалённые ресурсы CurseForge в сборку</string>
     <string name="versions_export_pack_select_files">Выбрать файлы</string>
     <string name="versions_export_pack_select_output">Экспортировать в</string>
-    <string name="versions_export_pack_select_folder_title">Выбрать директорию экспорта</string>
-    <string name="versions_export_pack_select_folder_message">Выберите директорию, в которой лаунчер создаст итоговый файл сборки</string>
+    <string name="versions_export_pack_select_folder_title">Выбрать место сохранения</string>
+    <string name="versions_export_pack_select_folder_message">Выберите место для сохранения экспортированного файла сборки</string>
     <string name="versions_export_pack_files">Содержимое для упаковки</string>
     <string name="versions_export_pack_dir_empty">Эта директория пустая!</string>
     <string name="versions_export_task_fetch_remote">Получение удалённых данных</string>

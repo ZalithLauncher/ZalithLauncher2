@@ -565,13 +565,17 @@ public class GLFW
 
     public static long mainContext = 0;
 
-    private static native void nativeInitializeGLFWNativeBridge();
+    private static native String nativeGetPojavexecLibraryPath();
+
     static {
         try {
             // Mods like LWJGL3ify have more of a chance of overriding the other classes so
             // lets just load it here again just to be safe.
             System.loadLibrary("pojavexec");
-            nativeInitializeGLFWNativeBridge();
+            // Record which copy of the bridge was actually bound, with the loading thread;
+            // stdout reaches both the game log and the launcher's captured game log.
+            System.out.println("GLFW: libpojavexec.so at " + nativeGetPojavexecLibraryPath() +
+                    " (thread: " + Thread.currentThread().getName() + ")");
         } catch (UnsatisfiedLinkError e) {
             e.printStackTrace();
         }
@@ -619,16 +623,6 @@ public class GLFW
 		 */
     }
 
-    private static native long nglfwSetCharCallback(long window, long ptr);
-    private static native long nglfwSetCharModsCallback(long window, long ptr);
-    private static native long nglfwSetCursorEnterCallback(long window, long ptr);
-    private static native long nglfwSetCursorPosCallback(long window, long ptr);
-    private static native long nglfwSetKeyCallback(long window, long ptr);
-    private static native long nglfwSetMouseButtonCallback(long window, long ptr);
-    private static native long nglfwSetScrollCallback(long window, long ptr);
-    // private static native void nglfwSetInputReady();
-    private static native void nglfwSetShowingWindow(long window);
-
     /*
      private static void priGlfwSetError(int error) {
      mGLFW_currentError = error;
@@ -665,8 +659,35 @@ public class GLFW
         SwapInterval = apiGetFunctionAddress(GLFW, "pojavSwapInterval"),
         PumpEvents = apiGetFunctionAddress(GLFW, "pojavPumpEvents"),
         StopPumping = apiGetFunctionAddress(GLFW, "pojavStopPumping"),
-        StartPumping = apiGetFunctionAddress(GLFW, "pojavStartPumping");
+        StartPumping = apiGetFunctionAddress(GLFW, "pojavStartPumping"),
+        SetCharCallback = apiGetFunctionAddress(GLFW, "pojavSetCharCallback"),
+        SetCharModsCallback = apiGetFunctionAddress(GLFW, "pojavSetCharModsCallback"),
+        SetCursorEnterCallback = apiGetFunctionAddress(GLFW, "pojavSetCursorEnterCallback"),
+        SetCursorPosCallback = apiGetFunctionAddress(GLFW, "pojavSetCursorPosCallback"),
+        SetKeyCallback = apiGetFunctionAddress(GLFW, "pojavSetKeyCallback"),
+        SetMouseButtonCallback = apiGetFunctionAddress(GLFW, "pojavSetMouseButtonCallback"),
+        SetScrollCallback = apiGetFunctionAddress(GLFW, "pojavSetScrollCallback"),
+        SetShowingWindow = apiGetFunctionAddress(GLFW, "pojavSetShowingWindow"),
+        GetGamepadDataPointer = apiGetFunctionAddress(GLFW, "pojavGetGamepadDataPointer"),
+
+        // Optional: bridge builds that predate the blocking event wait do not export these.
+        ResetEventWait = apiGetFunctionAddressOptional(GLFW, "pojavResetEventWait"),
+        StopEventWait = apiGetFunctionAddressOptional(GLFW, "pojavStopEventWait"),
+        WaitEvents = apiGetFunctionAddressOptional(GLFW, "pojavWaitEvents"),
+        PostEmptyEvent = apiGetFunctionAddressOptional(GLFW, "pojavPostEmptyEvent");
     }
+
+    private static native void nativeInitializeGLFWNativeBridge(Class<?> glfwClass);
+
+    static {
+        // Resolve the GLFW members the bridge calls back into. Must run on the thread that
+        // initializes GLFW, once the bridge is loaded and before any other thread can trigger
+        // GLFW callbacks. The class crosses as a jclass: FindClass from a function-pointer
+        // call cannot see the class loader that loaded GLFW.
+        nativeInitializeGLFWNativeBridge(GLFW.class);
+    }
+
+    private static native int nativeInvokeDI(double d, int i, long functionAddress);
 
     public static SharedLibrary getLibrary() {
         return GLFW;
@@ -693,7 +714,7 @@ public class GLFW
     public static GLFWCharCallback glfwSetCharCallback(@NativeType("GLFWwindow *") long window, @Nullable @NativeType("GLFWcharfun") GLFWCharCallbackI cbfun) {
         GLFWCharCallback lastCallback = mGLFWCharCallback;
         if (cbfun == null) mGLFWCharCallback = null;
-        else mGLFWCharCallback = GLFWCharCallback.createSafe(nglfwSetCharCallback(window, memAddressSafe(cbfun)));
+        else mGLFWCharCallback = GLFWCharCallback.createSafe(invokePP(memAddressSafe(cbfun), Functions.SetCharCallback));
 
         return lastCallback;
     }
@@ -701,7 +722,7 @@ public class GLFW
     public static GLFWCharModsCallback glfwSetCharModsCallback(@NativeType("GLFWwindow *") long window, @Nullable @NativeType("GLFWcharmodsfun") GLFWCharModsCallbackI cbfun) {
         GLFWCharModsCallback lastCallback = mGLFWCharModsCallback;
         if (cbfun == null) mGLFWCharModsCallback = null;
-        else mGLFWCharModsCallback = GLFWCharModsCallback.createSafe(nglfwSetCharModsCallback(window, memAddressSafe(cbfun)));
+        else mGLFWCharModsCallback = GLFWCharModsCallback.createSafe(invokePP(memAddressSafe(cbfun), Functions.SetCharModsCallback));
 
         return lastCallback;
     }
@@ -709,7 +730,7 @@ public class GLFW
     public static GLFWCursorEnterCallback glfwSetCursorEnterCallback(@NativeType("GLFWwindow *") long window, @Nullable @NativeType("GLFWcursorenterfun") GLFWCursorEnterCallbackI cbfun) {
         GLFWCursorEnterCallback lastCallback = mGLFWCursorEnterCallback;
         if (cbfun == null) mGLFWCursorEnterCallback = null;
-        else mGLFWCursorEnterCallback = GLFWCursorEnterCallback.createSafe(nglfwSetCursorEnterCallback(window, memAddressSafe(cbfun)));
+        else mGLFWCursorEnterCallback = GLFWCursorEnterCallback.createSafe(invokePP(memAddressSafe(cbfun), Functions.SetCursorEnterCallback));
 
         return lastCallback;
     }
@@ -717,7 +738,7 @@ public class GLFW
     public static GLFWCursorPosCallback glfwSetCursorPosCallback(@NativeType("GLFWwindow *") long window, @Nullable @NativeType("GLFWcursorposfun") GLFWCursorPosCallbackI cbfun) {
         GLFWCursorPosCallback lastCallback = mGLFWCursorPosCallback;
         if (cbfun == null) mGLFWCursorPosCallback = null;
-        else mGLFWCursorPosCallback = GLFWCursorPosCallback.createSafe(nglfwSetCursorPosCallback(window, memAddressSafe(cbfun)));
+        else mGLFWCursorPosCallback = GLFWCursorPosCallback.createSafe(invokePP(memAddressSafe(cbfun), Functions.SetCursorPosCallback));
 
         return lastCallback;
     }
@@ -758,7 +779,7 @@ public class GLFW
     public static GLFWKeyCallback glfwSetKeyCallback(@NativeType("GLFWwindow *") long window, @Nullable @NativeType("GLFWkeyfun") GLFWKeyCallbackI cbfun) {
         GLFWKeyCallback lastCallback = mGLFWKeyCallback;
         if (cbfun == null) mGLFWKeyCallback = null;
-        else mGLFWKeyCallback = GLFWKeyCallback.createSafe(nglfwSetKeyCallback(window, memAddressSafe(cbfun)));
+        else mGLFWKeyCallback = GLFWKeyCallback.createSafe(invokePP(memAddressSafe(cbfun), Functions.SetKeyCallback));
 
         return lastCallback;
     }
@@ -774,7 +795,7 @@ public class GLFW
     public static GLFWMouseButtonCallback glfwSetMouseButtonCallback(@NativeType("GLFWwindow *") long window, @Nullable @NativeType("GLFWmousebuttonfun") GLFWMouseButtonCallbackI cbfun) {
         GLFWMouseButtonCallback lastCallback = mGLFWMouseButtonCallback;
         if (cbfun == null) mGLFWMouseButtonCallback = null;
-        else mGLFWMouseButtonCallback = GLFWMouseButtonCallback.createSafe(nglfwSetMouseButtonCallback(window, memAddressSafe(cbfun)));
+        else mGLFWMouseButtonCallback = GLFWMouseButtonCallback.createSafe(invokePP(memAddressSafe(cbfun), Functions.SetMouseButtonCallback));
 
         return lastCallback;
     }
@@ -782,7 +803,7 @@ public class GLFW
     public static GLFWScrollCallback glfwSetScrollCallback(@NativeType("GLFWwindow *") long window, @Nullable @NativeType("GLFWscrollfun") GLFWScrollCallbackI cbfun) {
         GLFWScrollCallback lastCallback = mGLFWScrollCallback;
         if (cbfun == null) mGLFWScrollCallback = null;
-        else mGLFWScrollCallback = GLFWScrollCallback.createSafe(nglfwSetScrollCallback(window, memAddressSafe(cbfun)));
+        else mGLFWScrollCallback = GLFWScrollCallback.createSafe(invokePP(memAddressSafe(cbfun), Functions.SetScrollCallback));
 
         return lastCallback;
     }
@@ -873,18 +894,71 @@ public class GLFW
         return previousCallback;
     }
 
-    static boolean isGLFWReady;
+    static volatile boolean isGLFWReady;
+    private static volatile Thread eventThread;
+    private static final class EventWaitError {
+        int code;
+        ByteBuffer description;
+    }
+    private static final ThreadLocal<EventWaitError> eventWaitError =
+        ThreadLocal.withInitial(EventWaitError::new);
+
+    private static final boolean eventWaitAvailable =
+        Functions.ResetEventWait != NULL && Functions.StopEventWait != NULL &&
+        Functions.WaitEvents != NULL && Functions.PostEmptyEvent != NULL;
+
+    private static void eventError(int code, String text) {
+        EventWaitError error = eventWaitError.get();
+        error.description = ByteBuffer.allocateDirect(text.length() + 1);
+        for (int i = 0; i < text.length(); i++) error.description.put((byte)text.charAt(i));
+        error.description.put((byte)0).flip();
+        error.code = code;
+        GLFWErrorCallback callback = mGLFWErrorCallback;
+        if (callback != null) callback.invoke(code, memAddress(error.description));
+    }
+
+    private static void waitEvents(double timeout, boolean timed) {
+        if (!eventWaitAvailable) return;
+        if (!isGLFWReady) {
+            eventError(GLFW_NOT_INITIALIZED, "GLFW event wait requires initialization");
+            return;
+        }
+        if (timed && (!(timeout > 0.0) || Double.isInfinite(timeout))) {
+            eventError(GLFW_INVALID_VALUE, "GLFW timeout must be positive and finite");
+            return;
+        }
+        if (Thread.currentThread() != eventThread || mGLFWInputPumping) {
+            eventError(GLFW_PLATFORM_ERROR, "GLFW event wait requires the event thread outside callbacks");
+            return;
+        }
+        if (!mGLFWIsInputReady) {
+            mGLFWIsInputReady = true;
+            CallbackBridge.nativeSetInputReady(true);
+        }
+        int result = nativeInvokeDI(timeout, timed ? 1 : 0, Functions.WaitEvents);
+        if (result == GLFW_NO_ERROR) glfwPollEvents();
+        else eventError(result, "GLFW native event wait failed");
+    }
+
     public static boolean glfwInit() {
         if (!isGLFWReady) {
             //CallbackBridge.nativeAttachThreadToOther(false, false);
             mGLFWInitialTime = (double) System.nanoTime();
             long __functionAddress = Functions.Init;
             isGLFWReady = invokeI(__functionAddress) != 0;
+            if (isGLFWReady) {
+                if (eventWaitAvailable) invokeV(Functions.ResetEventWait);
+                else System.err.println("GLFW: The loaded libpojavexec.so lacks the event wait functions, event wait falls back to the legacy no-op");
+                eventThread = Thread.currentThread();
+            }
         }
         return isGLFWReady;
     }
 
     public static void glfwTerminate() {
+        if (eventWaitAvailable) invokeV(Functions.StopEventWait);
+        isGLFWReady = false;
+        eventThread = null;
         mGLFWIsInputReady = false;
         CallbackBridge.nativeSetInputReady(false);
 
@@ -1040,7 +1114,12 @@ public class GLFW
     }
 
     public static int glfwGetError(@Nullable PointerBuffer description) {
-        return GLFW_NO_ERROR;
+        EventWaitError error = eventWaitError.get();
+        int code = error.code;
+        if (description != null) description.put(description.position(),
+            code == GLFW_NO_ERROR ? NULL : memAddress(error.description));
+        error.code = GLFW_NO_ERROR;
+        return code;
     }
 
 
@@ -1227,7 +1306,7 @@ public class GLFW
             System.out.println("GLFW: Warning: failed to remove window " + window);
             e.printStackTrace();
         }
-        nglfwSetShowingWindow(mGLFWWindowMap.size() == 0 ? 0 : mGLFWWindowMap.keyAt(mGLFWWindowMap.size() - 1));
+        invokePV(mGLFWWindowMap.size() == 0 ? 0 : mGLFWWindowMap.keyAt(mGLFWWindowMap.size() - 1), Functions.SetShowingWindow);
     }
 
     public static String glfwGetWindowTitle(long window) {
@@ -1281,7 +1360,7 @@ public class GLFW
         GLFWWindowProperties win = internalGetWindow(window);
         win.windowAttribs.put(GLFW_HOVERED, 1);
         win.windowAttribs.put(GLFW_VISIBLE, 1);
-        nglfwSetShowingWindow(window);
+        invokePV(window, Functions.SetShowingWindow);
     }
 
     public static void glfwHideWindow(long window) {
@@ -1333,10 +1412,16 @@ public class GLFW
         // Prevent these with this code.
         if(mGLFWInputPumping) return;
         mGLFWInputPumping = true;
-        callV(Functions.StartPumping);
-        for (Long ptr : mGLFWWindowMap.keySet()) callJV(ptr, Functions.PumpEvents);
-        callV(Functions.StopPumping);
-        mGLFWInputPumping = false;
+        try {
+            callV(Functions.StartPumping);
+            for (Long ptr : mGLFWWindowMap.keySet()) callJV(ptr, Functions.PumpEvents);
+        } finally {
+            try {
+                callV(Functions.StopPumping);
+            } finally {
+                mGLFWInputPumping = false;
+            }
+        }
     }
     @SuppressWarnings("unused") // Used by pojavexec
     public static void internalWindowSizeChanged(long window) {
@@ -1356,22 +1441,19 @@ public class GLFW
         }
     }
 
-    public static void glfwWaitEvents() {}
-
-    public static void glfwWaitEventsTimeout(double timeout) {
-        // Boardwalk: this isn't how you do a frame limiter, but oh well
-        // System.out.println("Frame limiter");
-    /*
-        try {
-            Thread.sleep((long)(timeout * 1000));
-        } catch (InterruptedException ie) {
-        }
-    */
-        // System.out.println("Out of the frame limiter");
-
+    public static void glfwWaitEvents() {
+        waitEvents(0.0, false);
     }
 
-    public static void glfwPostEmptyEvent() {}
+    public static void glfwWaitEventsTimeout(double timeout) {
+        waitEvents(timeout, true);
+    }
+
+    public static void glfwPostEmptyEvent() {
+        if (!eventWaitAvailable) return;
+        int result = invokeI(Functions.PostEmptyEvent);
+        if (result != GLFW_NO_ERROR) eventError(result, "GLFW empty event requires initialization");
+    }
 
     public static int glfwGetInputMode(@NativeType("GLFWwindow *") long window, int mode) {
         return internalGetWindow(window).inputModes.get(mode);
@@ -1463,11 +1545,9 @@ public class GLFW
     public static void glfwRequestWindowAttention(@NativeType("GLFWwindow *") long window) {
     }
 
-    private static native long internalGetGamepadDataPointer();
-
     private static void ensureGamepadBuffers() {
         if (gamepadDataPointer == 0L) {
-            gamepadDataPointer = internalGetGamepadDataPointer();
+            gamepadDataPointer = invokeP(Functions.GetGamepadDataPointer);
             gamepadButtonData = CallbackBridge.nativeCreateGamepadButtonBuffer();
             gamepadAxisData = CallbackBridge.nativeCreateGamepadAxisBuffer().order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer();
             CallbackBridge.enableGamepadDirectInput();

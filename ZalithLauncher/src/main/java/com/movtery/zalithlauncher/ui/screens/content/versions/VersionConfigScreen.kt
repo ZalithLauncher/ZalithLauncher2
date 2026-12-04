@@ -32,6 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -47,7 +48,10 @@ import com.movtery.zalithlauncher.game.multirt.RuntimesManager
 import com.movtery.zalithlauncher.game.plugin.Plugin
 import com.movtery.zalithlauncher.game.plugin.driver.DriverPluginManager
 import com.movtery.zalithlauncher.game.renderer.ConfigurableRenderer
+import com.movtery.zalithlauncher.game.renderer.LoadedRenderer
 import com.movtery.zalithlauncher.game.renderer.Renderers
+import com.movtery.zalithlauncher.game.renderer.config.RendererConfigChanges
+import com.movtery.zalithlauncher.game.renderer.loadRenderer
 import com.movtery.zalithlauncher.game.support.touch_controller.VibrationHandler
 import com.movtery.zalithlauncher.game.version.installed.GraphicsApi
 import com.movtery.zalithlauncher.game.version.installed.SettingState
@@ -84,6 +88,7 @@ import com.movtery.zalithlauncher.ui.screens.content.settings.layouts.TextInputS
 import com.movtery.zalithlauncher.ui.screens.content.versions.elements.StatefulVersionConfig
 import com.movtery.zalithlauncher.ui.screens.content.versions.layouts.StatefulDropdownMenuFollowGlobal
 import com.movtery.zalithlauncher.ui.screens.content.versions.layouts.ToggleableIntSliderSettingsCard
+import com.movtery.zalithlauncher.utils.device.checkVulkanSupport
 import com.movtery.zalithlauncher.utils.logging.Logger
 import com.movtery.zalithlauncher.utils.platform.getMaxMemoryForSettings
 import com.movtery.zalithlauncher.utils.string.getMessageOrToString
@@ -91,6 +96,7 @@ import com.movtery.zalithlauncher.utils.string.isNotEmptyOrBlank
 import com.movtery.zalithlauncher.viewmodel.ErrorViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
@@ -222,6 +228,20 @@ private fun VersionConfigs(
         }
         var showConfigDialog by remember { mutableStateOf(false) }
 
+        //配置变更后重新解析各渲染器（含该版本的独立覆盖），支持版本区间随 SFPEW 兼容层等开关动态变化
+        val configRevision = RendererConfigChanges.revision
+        val loadedRenderers by produceState(
+            initialValue = emptyMap(),
+            key1 = configRevision,
+            key2 = stateful.versionPath
+        ) {
+            value = withContext(Dispatchers.IO) {
+                renderers.associateBy({ it.getUniqueIdentifier() }) { renderer ->
+                    loadRenderer(renderer, stateful.versionPath)
+                }
+            }
+        }
+
         ListSettingsCard(
             modifier = Modifier.fillMaxWidth(),
             position = CardPosition.Middle,
@@ -232,7 +252,7 @@ private fun VersionConfigs(
             getItemText = { it.title },
             getItemId = { it.id },
             getItemSummary = { item ->
-                renderers.find { it.getUniqueIdentifier() == item.id }?.let { renderer ->
+                loadedRenderers[item.id]?.let { renderer ->
                     RendererSummaryLayout(renderer)
                 }
             },
@@ -287,6 +307,21 @@ private fun VersionConfigs(
             summary = stringResource(R.string.renderer_config_sfpew_relaxed_context_desc)
         )
 
+        val preferSystemDriver = when (stateful.zinkPreferSystemDriver) {
+            SettingState.FOLLOW_GLOBAL -> RendererSettings.zinkPreferSystemDriver.state
+            SettingState.ENABLE -> true
+            SettingState.DISABLE -> false
+        }
+        StatefulDropdownMenuFollowGlobal(
+            modifier = Modifier.fillMaxWidth(),
+            position = CardPosition.Middle,
+            currentValue = stateful.zinkPreferSystemDriver,
+            enabled = checkVulkanSupport(LocalContext.current.packageManager),
+            onValueChange = { stateful.zinkPreferSystemDriver = it },
+            title = stringResource(R.string.settings_renderer_vulkan_driver_system_title),
+            summary = stringResource(R.string.settings_renderer_vulkan_driver_system_summary)
+        )
+
         val drivers = DriverPluginManager.getDriverList()
         val driversIdList = getIDList(drivers) { IDItem(it.id, it.name) }
         ListSettingsCard(
@@ -295,6 +330,7 @@ private fun VersionConfigs(
             items = driversIdList,
             currentId = stateful.driver,
             defaultId = "",
+            enabled = !preferSystemDriver,
             title = stringResource(R.string.versions_config_vulkan_driver),
             getItemText = { it.title },
             getItemId = { it.id },

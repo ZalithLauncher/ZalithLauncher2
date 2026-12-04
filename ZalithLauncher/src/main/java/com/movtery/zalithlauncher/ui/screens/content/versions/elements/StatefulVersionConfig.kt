@@ -36,6 +36,7 @@ class StatefulVersionConfig(private val config: VersionConfig) {
     var renderer by mutableStateOf(config.renderer)
     var sfpewPluginLayer by mutableStateOf(config.sfpewPluginLayer)
     var sfpewRelaxedContext by mutableStateOf(config.sfpewRelaxedContext)
+    var zinkPreferSystemDriver by mutableStateOf(config.zinkPreferSystemDriver)
     var driver by mutableStateOf(config.driver)
     var graphicsApi by mutableStateOf(config.graphicsApi)
     var control by mutableStateOf(config.control)
@@ -66,6 +67,7 @@ class StatefulVersionConfig(private val config: VersionConfig) {
         target.renderer = renderer
         target.sfpewPluginLayer = sfpewPluginLayer
         target.sfpewRelaxedContext = sfpewRelaxedContext
+        target.zinkPreferSystemDriver = zinkPreferSystemDriver
         target.driver = driver
         target.graphicsApi = graphicsApi
         target.control = control

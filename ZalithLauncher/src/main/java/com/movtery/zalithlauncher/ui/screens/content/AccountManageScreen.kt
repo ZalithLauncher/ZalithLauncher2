@@ -99,8 +99,6 @@ import com.movtery.zalithlauncher.ui.screens.content.elements.OtherLoginOperatio
 import com.movtery.zalithlauncher.ui.screens.content.elements.OtherServerLoginDialog
 import com.movtery.zalithlauncher.ui.screens.content.elements.ServerOperation
 import com.movtery.zalithlauncher.utils.copyText
-import com.movtery.zalithlauncher.utils.string.getMessageOrToString
-import com.movtery.zalithlauncher.viewmodel.AccountManageEffect
 import com.movtery.zalithlauncher.viewmodel.AccountManageIntent
 import com.movtery.zalithlauncher.viewmodel.AccountManageViewModel
 import com.movtery.zalithlauncher.viewmodel.ErrorViewModel
@@ -161,7 +159,7 @@ fun AccountManageScreen(
     eventViewModel: EventViewModel
 ) {
     val viewModel: AccountManageViewModel = hiltViewModel { factory: AccountManageViewModel.Factory ->
-        factory.create(eventViewModel)
+        factory.create(eventViewModel, submitError)
     }
 
     val loginUiState by viewModel.loginUiState.collectAsStateWithLifecycle()
@@ -194,14 +192,6 @@ fun AccountManageScreen(
             }
             FirstLoginMenu.NORMAL -> {
                 actions.onIntent(AccountManageIntent.UpdateLoginMenuOp(LoginMenuOperation.Login))
-            }
-        }
-
-        viewModel.effect.collect { effect ->
-            when (effect) {
-                is AccountManageEffect.ShowError -> {
-                    submitError(ErrorViewModel.ThrowableMessage(effect.title, effect.message))
-                }
             }
         }
     }
@@ -644,7 +634,7 @@ private fun ServerTypeOperation(
                 actions.submitError(
                     ErrorViewModel.ThrowableMessage(
                         title = androidText(R.string.account_other_login_adding_failure),
-                        message = androidText(operation.throwable.getMessageOrToString())
+                        message = actions.formatError(operation.throwable)
                     )
                 )
                 actions.onIntent(AccountManageIntent.UpdateServerOp(ServerOperation.None))

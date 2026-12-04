@@ -30,12 +30,15 @@ import com.movtery.zalithlauncher.ZLApplication
 import com.movtery.zalithlauncher.bridge.LoggerBridge.appendInfo
 import com.movtery.zalithlauncher.bridge.LoggerBridge.appendTitle
 import com.movtery.zalithlauncher.bridge.ZLBridge
+import com.movtery.zalithlauncher.components.jre.Jre
+import com.movtery.zalithlauncher.components.jre.findJnaLibraryVersion
+import com.movtery.zalithlauncher.components.jre.findJnaNativeDir
+import com.movtery.zalithlauncher.components.jre.resolveJnaNativeVersion
 import com.movtery.zalithlauncher.context.readAssetFile
 import com.movtery.zalithlauncher.game.account.Account
 import com.movtery.zalithlauncher.game.account.AccountType
 import com.movtery.zalithlauncher.game.account.offline.OfflineYggdrasilServer
 import com.movtery.zalithlauncher.game.addons.modloader.ModLoader
-import com.movtery.zalithlauncher.game.download.game.parseLibraryComponents
 import com.movtery.zalithlauncher.game.multirt.Runtime
 import com.movtery.zalithlauncher.game.multirt.RuntimesManager
 import com.movtery.zalithlauncher.game.plugin.Plugin
@@ -48,8 +51,10 @@ import com.movtery.zalithlauncher.game.renderer.getSfpewLibraryPath
 import com.movtery.zalithlauncher.game.renderer.isSfpewEnabledFor
 import com.movtery.zalithlauncher.game.renderer.prepareRendererLaunchConfig
 import com.movtery.zalithlauncher.game.support.touch_controller.ControllerProxy
+import com.movtery.zalithlauncher.game.version.installed.GraphicsApi
 import com.movtery.zalithlauncher.game.version.installed.Version
 import com.movtery.zalithlauncher.game.version.installed.VersionInfoParser
+import com.movtery.zalithlauncher.game.version.installed.utils.isLowerVer
 import com.movtery.zalithlauncher.game.versioninfo.models.GameManifest
 import com.movtery.zalithlauncher.path.LibPath
 import com.movtery.zalithlauncher.path.PathManager
@@ -99,10 +104,19 @@ class GameLauncher(
         config.account
     }
 
-    init {
+    /**
+     * 初始化渲染器设置、自定义配置
+     */
+    suspend fun initRendererConfig() {
         if (!Renderers.isCurrentRendererValid()) {
             val renderer = Renderers.setCurrentRenderer(version.getRenderer())
             version.setRendererInfo(renderer.getRendererName(), renderer is Plugin)
+        }
+
+        configuredRenderer = withContext(Dispatchers.IO) {
+            (Renderers.getCurrentRenderer() as? ConfigurableRenderer)?.let { renderer ->
+                prepareRendererLaunchConfig(renderer, version)
+            }
         }
     }
 
@@ -111,12 +125,6 @@ class GameLauncher(
     }
 
     override suspend fun launch(screenSize: IntSize): Int {
-        configuredRenderer = withContext(Dispatchers.IO) {
-            (Renderers.getCurrentRenderer() as? ConfigurableRenderer)?.let { renderer ->
-                prepareRendererLaunchConfig(renderer, version)
-            }
-        }
-
         val manifest = GSON.fromJson(File(version.getVersionPath(), "${version.getVersionName()}.json").readText(), GameManifest::class.java)
         val clientJar = manifest.inheritsFrom?.let { inheritsFrom ->
             //FIXME: 依赖的是一个原版ID的版本，但这个版本可能是用户自行安装的，只是版本名称与ID一致，不保证客户端真的是对应版本
@@ -135,13 +143,19 @@ class GameLauncher(
             .build()
 
         //jna
-        jnaDir = gameManifest.libraries?.find { library ->
-            library.name.startsWith("net.java.dev.jna:jna:")
-        }?.let { library ->
-            parseLibraryComponents(library.name).version
-        }?.let { jnaVersion ->
-            File(LibPath.JNA, jnaVersion)
-        }?.takeIf { it.exists() }
+        jnaDir = findJnaLibraryVersion(gameManifest)?.let { jnaVersion ->
+            val abi = Architecture.archAsStringAndroid(Architecture.getDeviceArchitecture())
+            val nativeVersion = resolveJnaNativeVersion(jnaVersion)
+            val downloadRoot = File(LibPath.JNA_DOWNLOADS, abi)
+            val dir = findJnaNativeDir(LibPath.JNA, jnaVersion)
+                ?: findJnaNativeDir(downloadRoot, jnaVersion)
+            if (dir != null) {
+                Logger.info(TAG, "JNA native resolved: $jnaVersion -> ${dir.name} (${dir.absolutePath})")
+            } else {
+                Logger.warning(TAG, "JNA native unavailable: $jnaVersion -> $nativeVersion ($abi), using launcher default")
+            }
+            dir
+        }
 
         CallbackBridge.nativeSetUseInputStackQueue(gameManifest.arguments != null)
 
@@ -191,6 +205,7 @@ class GameLauncher(
         val envMap = super.initEnv(screenSize)
 
         envMap["DRIVER_PATH"] = DriverPluginManager.getDriver(version.getDriver()).path
+        envMap["POJAV_ZINK_PREFER_SYSTEM_DRIVER"] = if (version.isZinkPreferSystemDriverEnabled()) "1" else "0"
 
         checkAndUsedJSPH(envMap, runtime)
         version.getVersionInfo()?.loaderInfos?.forEach { info ->
@@ -244,15 +259,24 @@ class GameLauncher(
         javaRuntime: String,
         customArgs: String
     ): Int {
+        if (!RuntimesManager.isRuntimeExists(javaRuntime)) {
+            throw RuntimeException("Selected runtime is broken!")
+        }
         val runtime = RuntimesManager.forceReload(javaRuntime)
 
         val gameDirPath = version.getGameDir()
 
         disableSplash(gameDirPath)
 
-        if (version.getVersionInfo()?.hasLoader(ModLoader.NEOFORGE) == true) {
-            // 关闭NeoForge 12早期加载屏动画
-            disableFmlEarlyWindow(gameDirPath)
+        version.getVersionInfo()?.let { versionInfo ->
+            if (
+                versionInfo.hasLoader(ModLoader.NEOFORGE) &&
+                !versionInfo.minecraftVersion.isLowerVer("26.2") &&
+                version.getGraphicsApi() != GraphicsApi.OPENGL
+            ) {
+                // Vulkan 与 FML 早期窗口的交接尚不兼容
+                disableFmlEarlyWindow(gameDirPath)
+            }
         }
 
         //初始化运行环境
@@ -328,16 +352,21 @@ class GameLauncher(
 
     /**
      * 获取Java运行环境名称，
-     * 如果版本独立设置了运行环境，则直接选定它；
-     * 如果版本未设置，则根据全局设置或自动选择
+     * 如果版本独立设置了有效的运行环境，则直接选定它；
+     * 如果版本未设置或环境失效，则根据全局设置、内置环境或自动选择
      */
     private fun getRuntime(): String {
-        val versionRuntime = version.getJavaRuntime().takeIf { it.isNotEmpty() } ?: ""
-        if (versionRuntime.isNotEmpty()) return versionRuntime
+        val versionRuntime = version.getJavaRuntime()
+        var runtime = versionRuntime.ifEmpty { GameSettings.javaRuntime.getValue() }
 
-        val runtime = GameSettings.javaRuntime.getValue()
-        val pickedRuntime = RuntimesManager.loadRuntime(runtime)
+        if (!RuntimesManager.isRuntimeExists(runtime)) {
+            // 全局或版本设置中的环境不存在、已损坏时，回退到内置 Internal-8，并沿用下面的自动选择逻辑
+            runtime = Jre.JRE_8.jreName
+        } else if (versionRuntime.isNotEmpty()) {
+            return runtime
+        }
 
+        val pickedRuntime = RuntimesManager.forceReload(runtime)
         if (GameSettings.autoPickJavaRuntime.getValue()) {
             val loaderInfo = version.getVersionInfo()?.primaryLoader
             //开启了自动选择，根据游戏需求的版本做选择
@@ -387,11 +416,7 @@ class GameLauncher(
     }
 
     /**
-     * 关闭 FML 的早期加载屏
-     *
-     * NeoForge 12（MC 26.3+）移除了 -Dfml.earlyprogresswindow 属性通道，仅读取 config/fml.toml
-     * 早期加载屏的渲染会在启动扫描期反复分配 gralloc 缓冲，与启动器 UI 互相阻塞导致界面冻结直至无响应，
-     * 写入 earlyWindowControl = false 关闭
+     * 在可能使用 Vulkan 后端时关闭 FML 的早期加载窗口
      */
     private fun disableFmlEarlyWindow(dir: File) {
         File(dir, "config").let { configDir ->

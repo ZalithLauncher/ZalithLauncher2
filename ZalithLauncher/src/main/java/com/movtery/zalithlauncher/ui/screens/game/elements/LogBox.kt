@@ -157,6 +157,8 @@ fun LogBox(
                             if (animated) scrollState.animateScrollToItem(targetIndex)
                             else scrollState.scrollToItem(targetIndex)
                         }
+                    }.onFailure {
+                        if (it is CancellationException) throw it
                     }
                 }
             }

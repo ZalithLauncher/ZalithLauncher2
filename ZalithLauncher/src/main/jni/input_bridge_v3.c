@@ -19,10 +19,13 @@
 #include <stdatomic.h>
 #include <stdbool.h>
 #include <stdint.h>
+#include <stdio.h>
+#include <unistd.h>
 #include <math.h>
 
 #include "logger/logger.h"
 #include "utils.h"
+#include "glfw/glfw_event_wait.h"
 #include "environ/environ.h"
 
 #define EVENT_TYPE_CHAR 1000
@@ -33,6 +36,47 @@
 #define EVENT_TYPE_SCROLL 1007
 
 static void registerFunctions(JNIEnv *env);
+
+static const char *pojavexec_library_path(void) {
+    Dl_info info;
+    if (dladdr((const void *) &JNI_OnLoad, &info) != 0 && info.dli_fname != NULL) {
+        return info.dli_fname;
+    }
+    return "<unknown>";
+}
+
+static void log_game_library_load(JavaVM *vm) {
+    const char *utf = NULL;
+    jstring name = NULL;
+    JNIEnv *env = NULL;
+    (*vm)->GetEnv(vm, (void **) &env, JNI_VERSION_1_4);
+    if (env != NULL) {
+        jclass thread_class = (*env)->FindClass(env, "java/lang/Thread");
+        if (thread_class != NULL) {
+            jmethodID current_thread = (*env)->GetStaticMethodID(env, thread_class, "currentThread", "()Ljava/lang/Thread;");
+            jmethodID get_name = (*env)->GetMethodID(env, thread_class, "getName", "()Ljava/lang/String;");
+            jobject thread = (*env)->CallStaticObjectMethod(env, thread_class, current_thread);
+            name = thread != NULL ? (*env)->CallObjectMethod(env, thread, get_name) : NULL;
+            if (name != NULL) {
+                utf = (*env)->GetStringUTFChars(env, name, NULL);
+            }
+            if (thread != NULL) (*env)->DeleteLocalRef(env, thread);
+            (*env)->DeleteLocalRef(env, thread_class);
+        }
+        // 线程名取不到不阻塞路径输出
+        if ((*env)->ExceptionCheck(env)) (*env)->ExceptionClear(env);
+    }
+    printf("[PojavExec] loaded %s (thread: %s, native tid: %d)\n",
+           pojavexec_library_path(), utf != NULL ? utf : "<unknown>", gettid());
+    fflush(stdout);
+    if (utf != NULL) (*env)->ReleaseStringUTFChars(env, name, utf);
+    if (name != NULL) (*env)->DeleteLocalRef(env, name);
+}
+
+JNIEXPORT jstring JNICALL Java_org_lwjgl_glfw_GLFW_nativeGetPojavexecLibraryPath(
+        JNIEnv *env, __attribute__((unused)) jclass clazz) {
+    return (*env)->NewStringUTF(env, pojavexec_library_path());
+}
 
 
 JNIEXPORT jboolean JNICALL Java_org_lwjgl_glfw_CallbackBridge_nativeNotifyLauncher(JNIEnv* env, __attribute__((unused)) jclass clazz, jint type, jintArray action) {
@@ -68,6 +112,7 @@ jint JNI_OnLoad(JavaVM* vm, __attribute__((unused)) void* reserved) {
         hookExec();
         installLwjglDlopenHook();
         installEMUIIteratorMititgation();
+        log_game_library_load(vm);
     }
 
     if(pojav_environ->dalvikJavaVMPtr == vm) {
@@ -85,15 +130,17 @@ jint JNI_OnLoad(JavaVM* vm, __attribute__((unused)) void* reserved) {
  * 解析 GLFW 桥所需的类、方法 ID 与按键缓冲，供 GLFW.<clinit> 与渲染线程按需调用。
  *
  * 必须在 libpojavexec 完成加载后运行，不能放进 JNI_OnLoad：此时 GLFW 类尚未初始化，
- * FindClass 会触发其 <clinit>，进而再次 System.loadLibrary("pojavexec")，重入尚未返回的
+ * 查找类会触发其 <clinit>，进而再次 System.loadLibrary("pojavexec")，重入尚未返回的
  * JNI_OnLoad 导致崩溃。
+ * 类优先由 Java 侧以 jclass 直接传入：函数指针调用中的 FindClass 无法确定加载 GLFW
+ * 的类加载器，只有拿不到 jclass 的渲染线程兜底路径才使用 FindClass。
  * 只能使用调用线程自己的 JNIEnv（传入的 env，必要时经 GetEnv 获取）：缓存下来的
  * runtimeJNIEnvPtr_JRE 属于最先加载 pojavexec 的线程，模组可能在其它线程上更早触发
  * GLFW 类初始化，跨线程复用该指针属于未定义行为，会导致 FindClass 失败。
  * 可安全重复调用：已初始化时直接返回；单次尝试内任一成员解析失败都不会写入全局状态，
  * 留待下次在有效线程上重试。
  */
-jboolean ensureGlfwNativeBridgeInitialized(JNIEnv *env) {
+jboolean ensureGlfwNativeBridgeInitialized(JNIEnv *env, jclass glfwClass) {
     if (pojav_environ->vmGlfwClass != NULL) {
         return JNI_TRUE;
     }
@@ -102,15 +149,20 @@ jboolean ensureGlfwNativeBridgeInitialized(JNIEnv *env) {
                 pojav_environ->runtimeJavaVMPtr, (void **) &env, JNI_VERSION_1_4);
     }
     if (env == NULL) {
-        LOG_TO_E("<%s> %s", "Native", "nativeInitializeGLFWNativeBridge: no game JVM environ available!");
+        LOG_TO_E("<%s> %s", "Native", "ensureGlfwNativeBridgeInitialized: no game JVM environ available!");
         return JNI_FALSE;
     }
 
-    jclass glfwClass = (*env)->FindClass(env, "org/lwjgl/glfw/GLFW");
+    // 兜底路径自行查找的类才需要释放局部引用，传入的 jclass 归调用方所有
+    jclass foundClass = NULL;
     if (glfwClass == NULL) {
-        if ((*env)->ExceptionCheck(env)) (*env)->ExceptionClear(env);
-        LOG_TO_E("<%s> %s", "Native", "nativeInitializeGLFWNativeBridge: failed to find org.lwjgl.glfw.GLFW");
-        return JNI_FALSE;
+        foundClass = (*env)->FindClass(env, "org/lwjgl/glfw/GLFW");
+        if (foundClass == NULL) {
+            if ((*env)->ExceptionCheck(env)) (*env)->ExceptionClear(env);
+            LOG_TO_E("<%s> %s", "Native", "ensureGlfwNativeBridgeInitialized: failed to find org.lwjgl.glfw.GLFW");
+            return JNI_FALSE;
+        }
+        glfwClass = foundClass;
     }
 
     jmethodID method_glftSetWindowAttrib = (*env)->GetStaticMethodID(env, glfwClass, "glfwSetWindowAttrib", "(JII)V");
@@ -119,9 +171,9 @@ jboolean ensureGlfwNativeBridgeInitialized(JNIEnv *env) {
     jfieldID field_keyDownBuffer = (*env)->GetStaticFieldID(env, glfwClass, "keyDownBuffer", "Ljava/nio/ByteBuffer;");
     jfieldID field_mouseDownBuffer = (*env)->GetStaticFieldID(env, glfwClass, "mouseDownBuffer", "Ljava/nio/ByteBuffer;");
     if ((*env)->ExceptionCheck(env)) {
-        LOG_TO_E("<%s> %s", "Native", "nativeInitializeGLFWNativeBridge: failed to resolve GLFW bridge members");
+        LOG_TO_E("<%s> %s", "Native", "ensureGlfwNativeBridgeInitialized: failed to resolve GLFW bridge members");
         (*env)->ExceptionClear(env);
-        (*env)->DeleteLocalRef(env, glfwClass);
+        if (foundClass != NULL) (*env)->DeleteLocalRef(env, foundClass);
         return JNI_FALSE;
     }
 
@@ -134,7 +186,7 @@ jboolean ensureGlfwNativeBridgeInitialized(JNIEnv *env) {
 
     // 全部成员解析成功后才写入全局状态，避免留下半初始化的桥
     pojav_environ->vmGlfwClass = (*env)->NewGlobalRef(env, glfwClass);
-    (*env)->DeleteLocalRef(env, glfwClass);
+    if (foundClass != NULL) (*env)->DeleteLocalRef(env, foundClass);
     pojav_environ->method_glftSetWindowAttrib = method_glftSetWindowAttrib;
     pojav_environ->method_internalWindowSizeChanged = method_internalWindowSizeChanged;
     pojav_environ->method_internalChangeMonitorSize = method_internalChangeMonitorSize;
@@ -143,28 +195,36 @@ jboolean ensureGlfwNativeBridgeInitialized(JNIEnv *env) {
     return JNI_TRUE;
 }
 
-JNIEXPORT void JNICALL Java_org_lwjgl_glfw_GLFW_nativeInitializeGLFWNativeBridge(JNIEnv* env, __attribute__((unused)) jclass clazz) {
-    ensureGlfwNativeBridgeInitialized(env);
+JNIEXPORT void JNICALL Java_org_lwjgl_glfw_GLFW_nativeInitializeGLFWNativeBridge(
+        JNIEnv* env, __attribute__((unused)) jclass clazz, jclass glfwClass) {
+    ensureGlfwNativeBridgeInitialized(env, glfwClass);
 }
 
-#define ADD_CALLBACK_WWIN(NAME) \
-JNIEXPORT jlong JNICALL Java_org_lwjgl_glfw_GLFW_nglfwSet##NAME##Callback(JNIEnv * env, jclass cls, jlong window, jlong callbackptr) { \
+// LWJGL 的 invoke* 重载没有 (double, int) -> int 的形态，供 GLFW 经函数指针调用 pojavWaitEvents
+JNIEXPORT jint JNICALL Java_org_lwjgl_glfw_GLFW_nativeInvokeDI(
+        __attribute__((unused)) JNIEnv* env, __attribute__((unused)) jclass clazz,
+        jdouble d, jint i, jlong functionAddress) {
+    return ((int (*)(double, int))(intptr_t)functionAddress)(d, i);
+}
+
+#define ADD_CALLBACK(NAME) \
+void* pojavSet##NAME##Callback(void* callback) { \
     void** oldCallback = (void**) &pojav_environ->GLFW_invoke_##NAME; \
-    pojav_environ->GLFW_invoke_##NAME = (GLFW_invoke_##NAME##_func*) (uintptr_t) callbackptr; \
-    return (jlong) (uintptr_t) *oldCallback; \
+    pojav_environ->GLFW_invoke_##NAME = (GLFW_invoke_##NAME##_func*) callback; \
+    return *oldCallback; \
 }
 
-ADD_CALLBACK_WWIN(Char)
-ADD_CALLBACK_WWIN(CharMods)
-ADD_CALLBACK_WWIN(CursorEnter)
-ADD_CALLBACK_WWIN(CursorPos)
-ADD_CALLBACK_WWIN(FramebufferSize)
-ADD_CALLBACK_WWIN(Key)
-ADD_CALLBACK_WWIN(MouseButton)
-ADD_CALLBACK_WWIN(Scroll)
-ADD_CALLBACK_WWIN(WindowSize)
+ADD_CALLBACK(Char)
+ADD_CALLBACK(CharMods)
+ADD_CALLBACK(CursorEnter)
+ADD_CALLBACK(CursorPos)
+ADD_CALLBACK(FramebufferSize)
+ADD_CALLBACK(Key)
+ADD_CALLBACK(MouseButton)
+ADD_CALLBACK(Scroll)
+ADD_CALLBACK(WindowSize)
 
-#undef ADD_CALLBACK_WWIN
+#undef ADD_CALLBACK
 
 void updateMonitorSize(int width, int height) {
     if (pojav_environ->glfwThreadVmEnv == NULL || pojav_environ->vmGlfwClass == NULL) {
@@ -231,6 +291,7 @@ void pojavPumpEvents(void* window) {
 
 /** Prepare the library for sending out callbacks to all windows */
 void pojavStartPumping() {
+    gw_glfw_event_pump_begin();
     size_t counter = atomic_load_explicit(&pojav_environ->eventCounter, memory_order_acquire);
     size_t index = pojav_environ->outEventIndex;
 
@@ -271,6 +332,8 @@ void pojavStopPumping() {
         pojav_environ->shouldUpdateMonitorSize = false;
         pojav_environ->monitorSizeConsumed = false;
     }
+
+    gw_glfw_event_pump_end();
 }
 
 JNIEXPORT void JNICALL
@@ -317,7 +380,8 @@ void sendData(int type, int i1, int i2, int i3, int i4) {
     if (++pojav_environ->inEventIndex >= EVENT_WINDOW_SIZE)
         pojav_environ->inEventIndex -= EVENT_WINDOW_SIZE;
 
-    atomic_fetch_add_explicit(&pojav_environ->eventCounter, 1, memory_order_acquire);
+    atomic_fetch_add_explicit(&pojav_environ->eventCounter, 1, memory_order_release);
+    gw_glfw_event_input();
 }
 
 /**
@@ -418,9 +482,8 @@ JNIEXPORT void JNICALL Java_org_lwjgl_glfw_CallbackBridge_nativeSetGrabbing(__at
     pojav_environ->isGrabbing = grabbing;
 }
 
-JNIEXPORT jlong JNICALL
-Java_org_lwjgl_glfw_GLFW_internalGetGamepadDataPointer(__attribute__((unused)) JNIEnv* env, __attribute__((unused)) jclass clazz) {
-    return (jlong)(intptr_t)&pojav_environ->gamepadState;
+void* pojavGetGamepadDataPointer(void) {
+    return &pojav_environ->gamepadState;
 }
 
 JNIEXPORT jboolean JNICALL
@@ -561,6 +624,7 @@ jboolean critical_send_char(jchar codepoint) {
             sendData(EVENT_TYPE_CHAR, codepoint, 0, 0, 0);
         } else {
             pojav_environ->GLFW_invoke_Char((void*) pojav_environ->showingWindow, (unsigned int) codepoint);
+            gw_glfw_event_input();
         }
         return JNI_TRUE;
     }
@@ -577,6 +641,7 @@ jboolean critical_send_char_mods(jchar codepoint, jint mods) {
             sendData(EVENT_TYPE_CHAR_MODS, (int) codepoint, mods, 0, 0);
         } else {
             pojav_environ->GLFW_invoke_CharMods((void*) pojav_environ->showingWindow, codepoint, mods);
+            gw_glfw_event_input();
         }
         return JNI_TRUE;
     }
@@ -619,6 +684,7 @@ void critical_send_cursor_pos(jfloat x, jfloat y) {
             pojav_environ->cursorX = x;
             pojav_environ->cursorY = y;
         }
+        gw_glfw_event_input();
     }
 }
 
@@ -638,6 +704,7 @@ void critical_send_key(jint key, jint scancode, jint action, jint mods) {
             sendData(EVENT_TYPE_KEY, key, scancode, action, mods);
         } else {
             pojav_environ->GLFW_invoke_Key((void*) pojav_environ->showingWindow, key, scancode, action, mods);
+            gw_glfw_event_input();
         }
     }
 }
@@ -654,6 +721,7 @@ void critical_send_mouse_button(jint button, jint action, jint mods) {
             sendData(EVENT_TYPE_MOUSE_BUTTON, button, action, mods, 0);
         } else {
             pojav_environ->GLFW_invoke_MouseButton((void*) pojav_environ->showingWindow, button, action, mods);
+            gw_glfw_event_input();
         }
     }
 }
@@ -683,6 +751,7 @@ void critical_send_screen_size(jint width, jint height) {
     // So unmark the size as "consumed"
     pojav_environ->monitorSizeConsumed = false;
     pojav_environ->shouldUpdateMonitorSize = true;
+    gw_glfw_event_input();
     // Don't use the direct updates for screen dimensions.
     // This is done to ensure that we have predictable conditions to correctly call
     // updateMonitorSize() and updateWindowSize() while on the render thread with an attached
@@ -699,6 +768,7 @@ void critical_send_scroll(jdouble xoffset, jdouble yoffset) {
             sendData(EVENT_TYPE_SCROLL, (int)xoffset, (int)yoffset, 0, 0);
         } else {
             pojav_environ->GLFW_invoke_Scroll((void*) pojav_environ->showingWindow, (double) xoffset, (double) yoffset);
+            gw_glfw_event_input();
         }
     }
 }
@@ -708,7 +778,7 @@ void noncritical_send_scroll(__attribute__((unused)) JNIEnv* env, __attribute__(
 }
 
 
-JNIEXPORT void JNICALL Java_org_lwjgl_glfw_GLFW_nglfwSetShowingWindow(__attribute__((unused)) JNIEnv* env, __attribute__((unused)) jclass clazz, jlong window) {
+void pojavSetShowingWindow(int64_t window) {
     pojav_environ->showingWindow = (long) window;
 }
 
@@ -744,6 +814,8 @@ JNIEXPORT void JNICALL Java_org_lwjgl_glfw_CallbackBridge_nativeSetWindowAttrib(
             pojav_environ->method_glftSetWindowAttrib,
             (jlong) pojav_environ->showingWindow, attrib, value
     );
+
+    gw_glfw_event_input();
 
     // Attaching every time is annoying, so stick the attachment to the Android GUI thread around
 }

@@ -382,7 +382,6 @@
     <string name="game_saponsorship_finished_game">게임을 성공적으로 %s회 실행했습니다! 이 앱이 유용했다면 개발자를 후원해 주시는 건 어떨까요? :)</string>
     <string name="renderer_version_support">MC 버전 지원:</string>
     <string name="renderer_version_unsupported_warning">현재 렌더러 %s은(는) 이 게임 버전을 지원하지 않습니다. 계속 사용할 경우 그래픽 오류나 튕김 현상이 발생할 수 있습니다! 정말 진행하시겠습니까?</string>
-    <string name="account_logging_time_out">네트워크 응답 시간 초과. 연결 상태를 확인해 주세요.</string>
     <string name="account_logging_xbox_banned">Xbox 커뮤니티 표준 위반으로 인해 계정이 차단되었으며, 더 이상 사용할 수 없습니다!</string>
     <string name="account_logging_xbox_restricted">현재 귀하의 계정이 제한되었습니다. 온라인 게임 플레이를 위한 보호자의 승인을 받지 못했습니다.</string>
     <string name="account_logging_xbox_unregistered">아직 Xbox 프로필이 생성되지 않은 계정입니다. https://signup.live.com/signup 에 접속하여 등록해 주세요.</string>
@@ -397,10 +396,8 @@
     <string name="account_logging_in_saving">스킨 데이터 및 계정 정보 동기화 중</string>
     <string name="account_logging_xbox_blocked_region">귀하의 계정 지역은 Xbox 서비스를 이용할 권한이 없습니다. 로그인 시도가 차단되었습니다.</string>
     <string name="account_logging_xbox_requires_proof_of_age">연령 인증이 필요한 계정입니다. https://login.live.com/login.srf 에 로그인하여 본인 인증을 완료해 주세요.</string>
-    <string name="account_logging_xbox_reached_playtime_limit">계정의 게임 이용 시간 제한에 도달하여 로그인이 차단되었습니다.</string>
     <string name="account_logging_xbox_underage">만 18세 미만 미성년자 계정입니다. 게임을 계속하려면 보호자의 계정과 가족 그룹으로 연결되어야 합니다.</string>
     <string name="account_logging_frequent">너무 여러 번 로그인을 시도했습니다. 잠시만 기다렸다가 다시 시도해 주시기 바랍니다.</string>
-    <string name="account_logging_blocked_ip">현재 IP 주소에서의 로그인 시도가 차단되었습니다.</string>
     <string name="account_logging_profile_not_exists">먼저 마인크래프트 플레이어 프로필을 생성한 후, 다시 로그인을 시도해 주세요!</string>
     <string name="account_logging_not_purchased_minecraft">이 계정으로는 마인크래프트를 플레이할 수 없습니다. 정품 구매 여부를 확인하거나 공식 홈페이지에서 구매해 주세요.</string>
     <string name="account_type_microsoft">마이크로소프트</string>
@@ -640,8 +637,8 @@
     <string name="versions_export_pack_also_pack_curseforge">­</string>
     <string name="versions_export_pack_select_files">파일 선택</string>
     <string name="versions_export_pack_select_output">다른 이름으로 내보내기</string>
-    <string name="versions_export_pack_select_folder_title">내보낼 폴더 선택</string>
-    <string name="versions_export_pack_select_folder_message">최종 모드팩 파일이 생성될 폴더를 선택해 주세요</string>
+    <string name="versions_export_pack_select_folder_title">저장 위치 선택</string>
+    <string name="versions_export_pack_select_folder_message">내보낸 모드팩 파일을 저장할 위치를 선택해 주세요</string>
     <string name="versions_export_pack_files">패키지 구성 요소</string>
     <string name="versions_export_pack_dir_empty">이 폴더가 비어 있습니다!</string>
     <string name="versions_export_task_fetch_remote">원격 데이터 가져오는 중</string>
@@ -808,7 +805,6 @@
     <string name="settings_renderer_from_plugins">플러그인 \'%s\'에서</string>
     <string name="settings_renderer_resolution_scale_title">해상도</string>
     <string name="settings_renderer_resolution_scale_summary">낮을수록 성능이, 높을수록 그래픽 품질이 향상됩니다. 필요에 따라 조정해 주세요</string>
-
     <string name="settings_renderer_resolution_rule_title">해상도 규칙</string>
     <string name="settings_renderer_resolution_rule_summary">게임 창 해상도의 계산 방식을 선택하세요</string>
     <string name="settings_renderer_resolution_rule_percentage">백분율</string>
@@ -986,7 +982,6 @@
     <string name="about_acknowledgements_pojav_text">%s은(는) PojavLauncher의 실행 백엔드를 사용합니다</string>
     <string name="about_acknowledgements_modrinth_text">%s은(는) Modrinth의 플레이어 모델 애니메이션 프리셋을 이식합니다</string>
     <string name="vibrate_kind_one_shot">상수</string>
-
     <string name="guide_main_welcome_title">%s에 오신 것을 환영합니다!</string>
     <string name="guide_main_welcome_text">메인 화면의 기능을 간단히 살펴볼게요.</string>
     <string name="guide_main_account">여기를 눌러 계정 관리 화면을 여세요. Minecraft 계정을 추가하거나 관리할 수 있습니다</string>
@@ -1025,7 +1020,6 @@
     <string name="control_editor_style_cabinet_conflict_overwrite">기존 항목 덮어쓰기</string>
     <string name="control_editor_style_cabinet_conflict_independent">별도 사본으로 컬렉션</string>
     <string name="control_editor_style_cabinet_delete">컬렉션된 스타일 %s을(를) 삭제하시겠습니까?</string>
-
     <string name="guide_editor_style_cabinet_title">마음에 드는 스타일을 공용 컬렉션에 추가할 수도 있어요!</string>
     <string name="guide_editor_style_cabinet_text">스타일 컬렉션은 전역으로 적용되어, 어떤 컨트롤 레이아웃을 편집할 때도 이 안의 스타일을 볼 수 있어요~</string>
     <string name="guide_editor_style_cabinet_note">여기서 컬렉션된 스타일을 현재 컨트롤 레이아웃에 추가해 사용할 수 있어요~</string>
@@ -1043,4 +1037,5 @@
     <string name="guide_joystick_events_lock_text4">버튼을 탭하여 트리거 이벤트를 편집하세요</string>
     <string name="guide_joystick_events_events_text1">트리거할 수 있는 이벤트는 일반 버튼과 동일하며 자유도가 매우 높습니다</string>
     <string name="guide_joystick_events_events_text2">게임 조작만 하려는 경우라면 “키” 섹션에서 실제 키 바인딩만 편집하면 됩니다</string>
+    <string name="generic_retry">재시도</string>
 </resources>

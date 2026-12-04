@@ -86,4 +86,5 @@
     <string name="terracotta_tutorial_guest_step_join_room">- Setelah bergabung ke ruang, buka Multipemain di menu utama, muat ulang, lalu klik dua kali untuk masuk ke lobi Terracotta</string>
     <string name="terracotta_tutorial_guest_step_alternate_server">- Akun offline tidak didukung saat bergabung melalui alamat server alternatif; atasi kendala ini sendiri</string>
     <string name="terracotta_tutorial_note_title">Catatan:</string>
+    <string name="terracotta_status_host_ok_back">Ini juga akan menutup ruangan; tamu lain akan keluar dan tidak dapat bergabung kembali.</string>
 </resources>

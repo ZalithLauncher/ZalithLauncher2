@@ -202,6 +202,7 @@ class ModpackImporter(
                             val result = runCatching {
                                 parser.parse(packFolder = packDir)
                             }.onFailure { th ->
+                                if (th is CancellationException) throw th
                                 Logger.debug(TAG, "${parser.getIdentifier()} parser does not recognize this format", th)
                             }.getOrNull()
 

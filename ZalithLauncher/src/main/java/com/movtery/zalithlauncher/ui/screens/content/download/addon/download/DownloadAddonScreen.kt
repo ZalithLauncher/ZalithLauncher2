@@ -513,6 +513,8 @@ private fun Versions(
                             //自动滚动到适配的资源版本
                             scrollState.animateScrollToItem(index)
                         }
+                    }.onFailure {
+                        if (it is CancellationException) throw it
                     }
                 }
 

@@ -1098,8 +1098,8 @@
     <string name="versions_export_pack_also_pack_curseforge">Включить удалённые ресурсы CurseForge в сборку</string>
     <string name="versions_export_pack_select_files">Выбрать файлы</string>
     <string name="versions_export_pack_select_output">Экспортировать в</string>
-    <string name="versions_export_pack_select_folder_title">Выбрать директорию экспорта</string>
-    <string name="versions_export_pack_select_folder_message">Выберите директорию, в которой лаунчер создаст итоговый файл сборки</string>
+    <string name="versions_export_pack_select_folder_title">Выбрать место сохранения</string>
+    <string name="versions_export_pack_select_folder_message">Выберите место для сохранения экспортированного файла сборки</string>
     <string name="versions_export_pack_files">Содержимое для упаковки</string>
     <string name="versions_export_pack_dir_empty">Эта директория пустая!</string>
     <string name="versions_export_task_fetch_remote">Получение удалённых данных</string>

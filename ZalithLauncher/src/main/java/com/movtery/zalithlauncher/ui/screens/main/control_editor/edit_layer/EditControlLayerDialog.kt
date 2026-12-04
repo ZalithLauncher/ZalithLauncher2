@@ -66,6 +66,7 @@ import com.movtery.zalithlauncher.ui.screens.main.control_editor.InfoLayoutTextI
 import com.movtery.zalithlauncher.ui.screens.main.control_editor.getVisibilityText
 import com.movtery.zalithlauncher.ui.theme.cardColor
 import com.movtery.zalithlauncher.ui.theme.onCardColor
+import kotlinx.coroutines.CancellationException
 
 @Composable
 fun EditControlLayerDialog(
@@ -117,6 +118,8 @@ fun EditControlLayerDialog(
                             runCatching {
                                 scrollState.scrollTo(0)
                                 scrollToTop = false
+                            }.onFailure {
+                                if (it is CancellationException) throw it
                             }
                         }
                     }

@@ -224,6 +224,7 @@ object OptiFineVersions {
             }
 
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             Logger.warning(TAG, "Failed to fetch $fileName download url!", e)
             return@withContext null
         }

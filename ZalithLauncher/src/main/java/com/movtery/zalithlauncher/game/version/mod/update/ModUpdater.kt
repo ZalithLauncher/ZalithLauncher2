@@ -33,6 +33,7 @@ import com.movtery.zalithlauncher.game.version.mod.isDisabled
 import com.movtery.zalithlauncher.path.PathManager
 import com.movtery.zalithlauncher.ui.androidText
 import com.movtery.zalithlauncher.utils.logging.Logger
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -314,6 +315,7 @@ class ModUpdater(
             ))
             mod.loadRemoteFile()
         }.onFailure {
+            if (it is CancellationException) throw it
             Logger.warning(TAG, "Failed to load remote mod version", it)
         }.getOrNull() ?: return null
 
@@ -331,6 +333,7 @@ class ModUpdater(
                 slug = project.platformSlug()
             )
         }.onFailure {
+            if (it is CancellationException) throw it
             Logger.warning(TAG, "Failed to load remote project", it)
         }.getOrNull() ?: return null
 

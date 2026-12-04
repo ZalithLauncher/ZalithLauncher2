@@ -116,6 +116,7 @@ import com.movtery.zalithlauncher.viewmodel.SponsorsDialog
 import com.movtery.zalithlauncher.viewmodel.SponsorsViewModel
 import com.movtery.zalithlauncher.viewmodel.VulkanCheckerViewModel
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -616,6 +617,8 @@ class MainActivity : BaseAppCompatActivity() {
                     }
                 )
                 if (!success) throw RuntimeException()
+            } catch (e: CancellationException) {
+                throw e
             } catch (_: TooFrequentOperationException) {
                 //太频繁了
                 return@launch

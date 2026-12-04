@@ -160,7 +160,4 @@ class MCBBSPackExporter: AbstractExporter(
             curseManifestFile.writeText(curseJson)
         }
     }
-
-    override val fileSuffix: String
-        get() = "zip"
 }

@@ -1119,8 +1119,8 @@
     <string name="versions_export_pack_also_pack_curseforge">Bao gồm các tài nguyên từ xa của CurseForge trong gói</string>
     <string name="versions_export_pack_select_files">Chọn tệp</string>
     <string name="versions_export_pack_select_output">Xuất dưới dạng</string>
-    <string name="versions_export_pack_select_folder_title">Chọn thư mục xuất</string>
-    <string name="versions_export_pack_select_folder_message">Vui lòng chọn một thư mục để trình khởi chạy tạo tệp gói mod cuối cùng</string>
+    <string name="versions_export_pack_select_folder_title">Chọn vị trí lưu</string>
+    <string name="versions_export_pack_select_folder_message">Chọn vị trí để lưu tệp gói mod đã xuất</string>
     <string name="versions_export_pack_files">Nội dung cần đóng gói</string>
     <string name="versions_export_pack_dir_empty">Thư mục này trống!</string>
     <string name="versions_export_task_fetch_remote">Đang tải dữ liệu từ xa</string>

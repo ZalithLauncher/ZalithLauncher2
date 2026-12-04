@@ -45,6 +45,7 @@ import com.movtery.zalithlauncher.utils.logging.Logger
 import com.movtery.zalithlauncher.utils.network.toLocal
 import io.ktor.client.plugins.HttpRequestTimeoutException
 import io.ktor.client.plugins.ResponseException
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.SerializationException
 import java.net.ConnectException
 import java.net.UnknownHostException
@@ -297,6 +298,7 @@ suspend fun <T> ViewModel.runWithState(
         }
     }.onFailure { e ->
         val state = when (e) {
+            is CancellationException -> throw e
             is ResponseTooShortException -> {
                 //忽略，判定为不可用
                 AddonState.None

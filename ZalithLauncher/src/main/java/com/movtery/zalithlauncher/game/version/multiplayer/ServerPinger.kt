@@ -27,7 +27,9 @@ import io.ktor.utils.io.writeFully
 import io.ktor.utils.io.writeLong
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
+import java.util.concurrent.TimeoutException
+import kotlin.time.Duration.Companion.milliseconds
 
 data class ServerPingResult(
     val rawJson: String,
@@ -47,7 +49,7 @@ suspend fun pingServer(
     protocolVersion: Int = 760,
     timeoutMillis: Long = 15000
 ): ServerPingResult = withContext(Dispatchers.IO) {
-    withTimeout(timeoutMillis) {
+    withTimeoutOrNull(timeoutMillis.milliseconds) {
         SelectorManager(Dispatchers.IO).use { selector ->
             aSocket(selector)
                 .tcp()
@@ -95,5 +97,5 @@ suspend fun pingServer(
                     ServerPingResult(json, System.currentTimeMillis() - pingTime, status)
                 }
         }
-    }
+    } ?: throw TimeoutException("Server ping timed out after ${timeoutMillis}ms: ${resolved.hostName}:${resolved.port}")
 }

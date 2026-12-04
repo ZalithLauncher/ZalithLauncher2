@@ -1060,8 +1060,8 @@
     <string name="versions_export_pack_also_pack_curseforge">Sertakan resource CurseForge online dalam paket</string>
     <string name="versions_export_pack_select_files">Pilih File</string>
     <string name="versions_export_pack_select_output">Ekspor Sebagai</string>
-    <string name="versions_export_pack_select_folder_title">Pilih Folder Ekspor</string>
-    <string name="versions_export_pack_select_folder_message">Silakan pilih folder agar launcher dapat membuat file modpack akhir</string>
+    <string name="versions_export_pack_select_folder_title">Pilih Lokasi Penyimpanan</string>
+    <string name="versions_export_pack_select_folder_message">Pilih lokasi untuk menyimpan file modpack yang diekspor</string>
     <string name="versions_export_pack_files">Konten untuk Paket</string>
     <string name="versions_export_pack_dir_empty">Folder ini kosong!</string>
     <string name="versions_export_task_fetch_remote">Memuat Data Online</string>

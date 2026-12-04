@@ -27,6 +27,7 @@ import com.movtery.layer_controller.utils.loadJoystickStyle
 import com.movtery.layer_controller.utils.saveToStyleFile
 import com.movtery.zalithlauncher.path.PathManager
 import com.movtery.zalithlauncher.utils.logging.Logger
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -143,6 +144,7 @@ class StyleCabinetState {
                     is CabinetStyleItem.Joystick -> item.style.pack().saveToStyleFile(dirJoystick)
                 }
             }.onFailure { e ->
+                if (e is CancellationException) throw e
                 Logger.warning(TAG, "Failed to save style file! file = ${item.file}", e)
             }
         }

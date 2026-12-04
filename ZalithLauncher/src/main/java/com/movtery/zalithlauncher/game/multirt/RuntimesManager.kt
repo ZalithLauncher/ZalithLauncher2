@@ -83,6 +83,11 @@ object RuntimesManager {
         return getRuntimes().firstOrNull { it.javaVersion == majorVersion && it.isCompatible() }?.name
     }
 
+    /** @return 运行时是否存在 */
+    fun isRuntimeExists(name: String): Boolean {
+        return name.isNotEmpty() && RUNTIME_FOLDER.child(name).isDirectory
+    }
+
     /** @return 运行时是否可用 */
     fun isRuntimeUsable(name: String): Boolean {
         return name.isNotEmpty() && loadRuntime(name).isCompatible()

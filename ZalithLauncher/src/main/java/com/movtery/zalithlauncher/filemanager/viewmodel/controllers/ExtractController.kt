@@ -38,6 +38,7 @@ import com.movtery.zalithlauncher.filemanager.os.FmLog
 import com.movtery.zalithlauncher.filemanager.viewmodel.DialogIntent
 import com.movtery.zalithlauncher.filemanager.viewmodel.FmSnackbar
 import com.movtery.zalithlauncher.filemanager.viewmodel.FmStateStore
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -366,6 +367,8 @@ class ExtractController(
                             }
                         }
                     }
+                }.onFailure {
+                    if (it is CancellationException) throw it
                 }
             }
             is OutputTarget.SafDir -> {
@@ -390,6 +393,8 @@ class ExtractController(
                             }
                         }
                     }
+                }.onFailure {
+                    if (it is CancellationException) throw it
                 }
             }
         }

@@ -166,6 +166,8 @@ object Extractor {
                     buf.copyOf(read)
                 }
             }
+        }.onFailure {
+            if (it is CancellationException) throw it
         }.getOrNull() ?: return null
 
         fun byte(i: Int): Byte = if (i < header.size) {
@@ -316,6 +318,8 @@ object Extractor {
                 }
                 count
             }
+        }.onFailure {
+            if (it is CancellationException) throw it
         }.getOrDefault(0)
     }
 

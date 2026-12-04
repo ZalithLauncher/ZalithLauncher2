@@ -29,6 +29,7 @@ import com.movtery.zalithlauncher.utils.GSON
 import com.movtery.zalithlauncher.utils.file.extractFromZip
 import com.movtery.zalithlauncher.utils.file.readText
 import com.movtery.zalithlauncher.utils.logging.Logger
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -103,6 +104,8 @@ suspend fun <T> withZipFile(
     return withContext(Dispatchers.IO) {
         try {
             JdkZipFile(file).use { loaderJdk(it) }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Logger.warning(TAG, "JDK ZipFile failed to parse ${file.name}, fallback to Apache ZipFile.", e)
             ApacheZipFile.builder().setFile(file).get().use { loaderApache(it) }

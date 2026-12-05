@@ -37,7 +37,7 @@
     <string name="generic_search">검색</string>
     <string name="generic_loading">로딩중</string>
     <string name="generic_in_progress">진행중</string>
-    <string name="generic_anyway">항상 사용</string>
+    <string name="generic_anyway">그래도 사용</string>
     <string name="generic_got_it">이해했습니다</string>
     <string name="generic_more">더보기</string>
     <string name="generic_ignore">무시</string>
@@ -126,10 +126,10 @@
     <string name="splash_arch_mismatch_footer">아키텍처 정보는 APK 빌드 구성과 시스템 결과를 기반으로 하며 참고용입니다.</string>
     <string name="notification_title">알림 권한 확인</string>
     <string name="notification_request">권한 요청</string>
-    <string name="notification_data_jvm_service_message">원활한 설치를 위해 런처를 백그라운드에서 실행해야 합니다. 설치 안정성을 유지하기 위해 백그라운드 서비스를 시작하려 하며, 이 과정에서 알림 권한이 필요합니다. 설치가 중단되지 않도록 알림 권한을 허용해 주시겠어요? 이것은 안정적인 설치를 위해 꼭 필요한 과정입니다!</string>
-    <string name="notification_data_jvm_service_name">백그라운드 설치 서비스</string>
-    <string name="notification_data_jvm_service_running">백그라운드 서비스를 통해 게임을 설치 중입니다</string>
-    <string name="notification_data_terracotta_message">멀티플레이 세션 동안 런처는 현재 연결 상태를 표시하기 위해 백그라운드 서비스를 사용하며, 이를 위해 알림 권한이 필요합니다.</string>
+    <string name="notification_data_jvm_service_message">원활한 설치를 위해 런처는 설치 프로그램을 포그라운드에서 실행해야 합니다. 설치 안정성을 유지하기 위해 포그라운드 서비스를 시작하려 하며, 이 과정에서 알림 권한이 필요합니다. 설치가 중단되지 않도록 알림 권한을 허용해 주시겠어요? 이렇게 하면 설치가 중단되는 것을 막을 수 있습니다!</string>
+    <string name="notification_data_jvm_service_name">포그라운드 설치 서비스</string>
+    <string name="notification_data_jvm_service_running">포그라운드 서비스를 통해 게임을 설치 중입니다</string>
+    <string name="notification_data_terracotta_message">멀티플레이 세션 동안 런처는 현재 연결 상태를 표시하기 위해 포그라운드 서비스를 사용하며, 이를 위해 알림 권한이 필요합니다.</string>
     <string name="microphone_check_title">마이크 입력 확인</string>
     <string name="microphone_check_volume">음량: %d</string>
     <string name="microphone_check_no_permissions">마이크 권한이 허용되지 않았습니다</string>
@@ -175,7 +175,7 @@
     <string name="download_game_install_base_download_file">%1$s %2$s 핵심 파일 다운로드</string>
     <string name="download_game_install_base_download_file2">%s 핵심 파일 다운로드</string>
     <string name="download_game_install_base_install">%s 설치</string>
-    <string name="download_game_install_base_installing">백그라운드에서 %s 설치 중</string>
+    <string name="download_game_install_base_installing">포그라운드에서 %s 설치 중</string>
     <string name="download_game_install_optifine_fetch_download_url">OptiFine %s 다운로드 URL 가져오기</string>
     <string name="download_game_install_forgelike_analyse">%s 라이브러리 분석 중</string>
     <string name="download_game_install_forgelike_preparing_mapping_file">%s 매핑 파일 준비 중</string>
@@ -353,7 +353,7 @@
     <string name="game_launch_no_version">선택된 게임 버전이 없습니다!</string>
     <string name="game_launch_no_account">로그인된 계정이 없습니다!</string>
     <string name="game_auto_pick_runtime_failed">호환되는 런타임을 찾을 수 없습니다. 선택한 버전의 런타임을 사용합니다.</string>
-    <string name="game_button_input">입력</string>
+    <string name="game_button_input">입력 방식</string>
     <string name="game_button_force_close">강제 종료</string>
     <string name="game_button_log_output">로그 출력</string>
     <string name="game_button_mouse_left">왼쪽 클릭</string>
@@ -368,7 +368,7 @@
     <string name="game_menu_option_input_method">입력 방식 전환</string>
     <string name="game_menu_option_switch_fps">FPS 표시</string>
     <string name="game_menu_option_switch_memory">메모리 표시</string>
-    <string name="game_menu_option_menu_ball_opacity">메뉴 오버레이 투명도</string>
+    <string name="game_menu_option_menu_ball_opacity">메뉴 오버레이 불투명도</string>
     <string name="game_menu_option_send_keycode">키코드 전송</string>
     <string name="game_menu_option_replacement_control">컨트롤 배치 변경</string>
     <string name="game_menu_option_hotbar_rule">핫바 정렬 방식</string>
@@ -378,7 +378,7 @@
     <string name="game_menu_option_hotbar_height">핫바 높이</string>
     <string name="game_menu_option_show_menu">메뉴 오버레이 켜기</string>
     <string name="game_menu_option_show_menu_hided">게임 메뉴 오버레이가 비활성화되었습니다. 시스템 뒤로 가기 버튼을 사용하여 게임 메뉴를 열 수 있습니다</string>
-    <string name="game_menu_option_controls_opacity">조작 레이아웃 투명도</string>
+    <string name="game_menu_option_controls_opacity">조작 레이아웃 불투명도</string>
     <string name="game_saponsorship_finished_game">게임을 성공적으로 %s회 실행했습니다! 이 앱이 유용했다면 개발자를 후원해 주시는 건 어떨까요? :)</string>
     <string name="renderer_version_support">MC 버전 지원:</string>
     <string name="renderer_version_unsupported_warning">현재 렌더러 %s은(는) 이 게임 버전을 지원하지 않습니다. 계속 사용할 경우 그래픽 오류나 튕김 현상이 발생할 수 있습니다! 정말 진행하시겠습니까?</string>
@@ -634,7 +634,7 @@
     <string name="versions_export_pack_website">모드팩 웹사이트</string>
     <string name="versions_export_pack_min_memory">최소 할당 메모리</string>
     <string name="versions_export_pack_pack_remote">%s에서 핵심 리소스를 다운로드합니다</string>
-    <string name="versions_export_pack_also_pack_curseforge">­</string>
+    <string name="versions_export_pack_also_pack_curseforge">CurseForge의 원격 리소스도 패키지에 포함</string>
     <string name="versions_export_pack_select_files">파일 선택</string>
     <string name="versions_export_pack_select_output">다른 이름으로 내보내기</string>
     <string name="versions_export_pack_select_folder_title">저장 위치 선택</string>

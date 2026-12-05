@@ -16,10 +16,16 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/gpl-3.0.txt>.
  */
 
-package com.movtery.zalithlauncher.game.account
+package com.movtery.zalithlauncher.components.jre
 
-/**
- * 本地存储的登录凭据已被服务端拒绝
- * 无法通过刷新恢复，必须重新登录账号
- */
-class CredentialsExpiredException : RuntimeException("Login credentials have expired")
+import java.io.File
+
+internal fun resolveJnaNativeVersion(libraryVersion: String): String =
+    // FIXME: Mojang 暂时只对 Windows 平台的库打补丁，其余库暂不影响，后续可能变更命名方式或库不兼容
+    libraryVersion.removeSuffix("-mojang")
+
+internal fun findJnaNativeDir(rootDir: File, libraryVersion: String): File? {
+    val directory = File(rootDir, resolveJnaNativeVersion(libraryVersion))
+    val library = File(directory, "libjnidispatch.so")
+    return directory.takeIf { library.isFile && library.length() > 0L }
+}

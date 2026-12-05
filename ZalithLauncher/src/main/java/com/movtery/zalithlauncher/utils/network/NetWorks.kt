@@ -37,7 +37,9 @@ import io.ktor.utils.io.jvm.javaio.toInputStream
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.decodeFromStream
 import java.io.IOException
@@ -148,4 +150,34 @@ private fun canRetry(e: Exception): Boolean {
         is IOException -> true //网络错误
         else -> false
     }
+}
+
+/** 具名数据源，[fetch] 负责取回正文 */
+data class NamedTextSource(
+    val name: String,
+    val fetch: suspend () -> String
+)
+
+/**
+ * 按顺序尝试各数据源，返回首个成功取回并解析的数据
+ * 全部失败时抛出最后一次异常
+ */
+suspend fun <T> fetchJsonFromSources(
+    sources: List<NamedTextSource>,
+    deserializer: DeserializationStrategy<T>
+): T = withContext(Dispatchers.IO) {
+    var lastException: Throwable? = null
+    for ((name, fetch) in sources) {
+        ensureActive()
+        try {
+            //取回和解析任一步失败都换下一个源，避免镜像返回的错误页面卡住整条链
+            return@withContext GLOBAL_JSON.decodeFromString(deserializer, fetch())
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Logger.debug(TAG, "Source $name failed: ${e::class.simpleName}: ${e.message}")
+            lastException = e
+        }
+    }
+    throw lastException ?: IOException("Failed to retrieve information from the source!")
 }

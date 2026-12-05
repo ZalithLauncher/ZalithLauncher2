@@ -41,7 +41,6 @@ import com.movtery.zalithlauncher.setting.enums.MouseControlMode
 import com.movtery.zalithlauncher.setting.enums.MouseTouchBlockMode
 import com.movtery.zalithlauncher.ui.control.gamepad.GamepadStickCameraListener
 import com.movtery.zalithlauncher.utils.device.PhysicalMouseChecker
-import com.movtery.zalithlauncher.utils.file.ifExists
 import com.movtery.zalithlauncher.viewmodel.GamepadViewModel
 
 /**
@@ -233,7 +232,7 @@ fun SwitchableMouseLayout(
                 ),
                 cursorShape = cursorShape,
                 mouseSize = mouseSize,
-                mouseFile = getMouseFile(cursorShape).ifExists(),
+                mouseFile = getMouseFile(cursorShape),
             )
         }
 

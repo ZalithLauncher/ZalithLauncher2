@@ -91,6 +91,7 @@ import com.movtery.zalithlauncher.upgrade.UpgradePrefs
 import com.movtery.zalithlauncher.utils.compareLangTag
 import com.movtery.zalithlauncher.utils.copyText
 import com.movtery.zalithlauncher.utils.festival.getTodayFestivals
+import com.movtery.zalithlauncher.ui.components.LocalFileRevisions
 import com.movtery.zalithlauncher.utils.file.shareFile
 import com.movtery.zalithlauncher.utils.isChinese
 import com.movtery.zalithlauncher.utils.logging.Logger
@@ -116,6 +117,7 @@ import com.movtery.zalithlauncher.viewmodel.SponsorsDialog
 import com.movtery.zalithlauncher.viewmodel.SponsorsViewModel
 import com.movtery.zalithlauncher.viewmodel.VulkanCheckerViewModel
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -616,6 +618,8 @@ class MainActivity : BaseAppCompatActivity() {
                     }
                 )
                 if (!success) throw RuntimeException()
+            } catch (e: CancellationException) {
+                throw e
             } catch (_: TooFrequentOperationException) {
                 //太频繁了
                 return@launch
@@ -801,6 +805,7 @@ class MainActivity : BaseAppCompatActivity() {
     override fun onResume() {
         super.onResume()
         ControlManager.checkDefaultAndRefresh(this@MainActivity)
+        LocalFileRevisions.revalidateAll()
     }
 
     @SuppressLint("RestrictedApi")

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="generic_cancel">Ferma</string>
+    <string name="generic_cancel">Annulla</string>
     <string name="generic_confirm">Conferma</string>
     <string name="generic_error">Errore</string>
     <string name="generic_tip">Aiuto</string>
@@ -52,14 +52,14 @@
     <string name="generic_share">Condividi</string>
     <string name="generic_no_matching_items">Nessun elemento corrispondente</string>
     <string name="unit_day">giorno</string>
-    <string name="date_format">dd, MM, yyyy, h:mm:ss</string>
+    <string name="date_format">dd/MM/yyyy, HH:mm:ss</string>
     <string name="just_now">proprio adesso</string>
     <string name="minutes_ago">%d minuti fa\'</string>
     <string name="hours_ago">%d ore fa\'</string>
     <string name="days_ago">%d giorni fa\'</string>
     <string name="months_ago">%d mesi fa\'</string>
     <string name="years_ago">%d anni fa\'</string>
-    <string name="launcher_version_debug_warning">Stai utilizzando una versione di test di %s! Questa versione potrebbe essere instabile ed è principalmente intesa per testare le funzioni nuove e vecchie. Non è raccomandato per l\'utilizzo a lungo termine! Se incontri qualche problema durante il testing, per favore invia questi problemi via GitHub e noi li aggiusteremo il prima possibile.</string>
+    <string name="launcher_version_debug_warning">Stai utilizzando una versione di test di %s! Questa versione potrebbe essere instabile ed è principalmente intesa per il test delle funzionalità e l\'accesso anticipato. Non è raccomandato per l\'utilizzo a lungo termine! Se incontri qualche problema durante il testing, per favore invia questi problemi via GitHub e noi li aggiusteremo il prima possibile.</string>
     <string name="launcher_version_debug_warning_cant_close">Questo avviso non può essere ignorato</string>
     <string name="theme_color_dynamic">Dinamico (Android 12+)</string>
     <string name="theme_color_embermire">Embermire</string>
@@ -77,7 +77,7 @@
     <string name="crash_launcher_message">L\'applicazione si è chiusa inaspettatamente. Il dettaglio dell\'errore qui sotto può aiutare gli sviluppatori a migliorare l\'app.</string>
     <string name="crash_exit_message">JVM è uscito con il segnale %d.</string>
     <string name="crash_singnal_message">JVM si è interrotto a cause del segnale fatale %d.</string>
-    <string name="crash_exit_note">Per i dettagli della causa, per favore controlla il file di log. Se non puoi risolvere il problema da solo, per favore invia il file di log a qualcuno che può analizzarlo. Potrebbero aver la possibilità di aggiungere il problema. Per favore non prendere uno screenshot dello schermo attuale, perche gli screenshot potrebbero non essere abbastanza informazioni per risolvere il problema.</string>
+    <string name="crash_exit_note">Per i dettagli della causa, per favore controlla il file di log. Se non puoi risolvere il problema da solo, per favore invia il file di log a qualcuno che può analizzarlo. Potrebbero essere in grado di aiutarti a diagnosticare e risolvere il problema. Per favore non prendere uno screenshot dello schermo attuale, perche gli screenshot potrebbero non essere abbastanza informazioni per risolvere il problema.</string>
     <string name="crash_type">Tipo di Chiusura Inaspettata: %s</string>
     <string name="crash_type_launcher">Chiusura Inaspettata del Launcher</string>
     <string name="crash_type_game">Chiusura Inaspettata del Gioco</string>
@@ -93,7 +93,7 @@
     <string name="error_network_unreachable">Internet non disponibile</string>
     <string name="error_connection_failed">Impossibile connetterti al server</string>
     <string name="error_parse_failed">Impossibile analizzare i dati</string>
-    <string name="error_unauthorized">(%s) Non autorizzato</string>
+    <string name="error_unauthorized">(%s) Controlla le tue credenziali e riprova</string>
     <string name="error_notfound">(%s) Risorsa non trovata</string>
     <string name="splash_screen_unpack_desc">Il launcher deve installare questi file per garantire il corretto funzionamento di Minecraft. Sono inclusi nell\'app e devono essere estratti prima. Clicca sul pulsante qui sotto per avviare l\'estrazione e l\'aggiornamento.</string>
     <string name="splash_screen_installing">Il launcher sta estraendo questi file. Quando finito, si avvierà automaticamente la schermata principale. Si prega di attendere pazientemente.</string>

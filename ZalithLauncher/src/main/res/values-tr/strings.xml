@@ -48,7 +48,7 @@
     <string name="generic_save">Kaydet</string>
     <string name="generic_share">Paylaş</string>
     <string name="unit_day">Gün</string>
-    <string name="date_format">MMM d, yyyy, h:mm:ss a ÖÖ/ÖS</string>
+    <string name="date_format">MMM d, yyyy, HH:mm:ss</string>
     <string name="just_now">Şu anda</string>
     <string name="minutes_ago">%d dakika önce</string>
     <string name="hours_ago">%d saat önce</string>
@@ -327,7 +327,6 @@
     <string name="account_logging_in">%s ile giriş yapılıyor</string>
     <string name="account_logging_in_failed">Giriş Başarısız</string>
     <string name="account_logging_in_saving">Oyuncu skin’i alınıyor, hesap bilgileri kaydediliyor</string>
-    <string name="account_logging_time_out">Ağ zaman aşımı. Bağlantıyı kontrol et.</string>
     <string name="account_logging_not_purchased_minecraft">Minecraft\'ın sahipliği doğrulanmadı. Lütfen Minecraft\'ın resmi web sitesinden satın alın.</string>
     <string name="account_type_microsoft">Microsoft</string>
     <string name="account_type_local">Çevrimdışı</string>
@@ -445,7 +444,7 @@
     <string name="versions_overview_screenshot_folder">Ekran Görüntüleri Klasörü</string>
     <string name="versions_overview_logs_folder">Günlük Klasörü</string>
     <string name="versions_overview_crash_report_folder">Çökme Raporu Klasörü</string>
-    <string name="versions_config_version_settings">Sürüm Bağımsız Ayarlar</string>
+    <string name="versions_config_version_settings">Sürüme Özel Ayarlar</string>
     <string name="versions_config_game_settings">Oyuna Özel Ayarlar</string>
     <string name="versions_config_support_settings">Ek Destek Ayarları</string>
     <string name="versions_config_isolation_title">Sürüm Yalıtımı</string>
@@ -708,7 +707,7 @@
     <string name="game_menu_option_input_method">Klavye\'yi Aç</string>
     <string name="game_menu_option_switch_fps">Fps Göstergesi</string>
     <string name="game_menu_option_switch_memory">Ram Göstergesi</string>
-    <string name="game_menu_option_menu_ball_opacity">Menü Şeffaflığı</string>
+    <string name="game_menu_option_menu_ball_opacity">Menü Opaklığı</string>
     <string name="game_menu_option_send_keycode">Tuş Gönder</string>
     <string name="game_menu_option_replacement_control">Kontrol Düzenini Değiştir</string>
     <string name="game_menu_option_hotbar_rule">Hotbar\'ı Konumlandırma</string>
@@ -718,7 +717,7 @@
     <string name="game_menu_option_hotbar_height">Hotbar Yüksekliği</string>
     <string name="game_menu_option_show_menu">Menü Yer Paylaşımını Etkinleştir</string>
     <string name="game_menu_option_show_menu_hided">Oyun menüsü yer paylaşımı devre dışı bırakıldı. Oyun menüsünü sistem geri düğmesini kullanarak açabilirsiniz</string>
-    <string name="game_menu_option_controls_opacity">Kontrol Düzeni Şeffaflığı</string>
+    <string name="game_menu_option_controls_opacity">Kontrol Düzeni Opaklığı</string>
     <string name="renderer_version_storage_permissions">Mevcut render motoru %s, bir yapılandırma dosyası aracılığıyla yapılandırılabilir. Lütfen öncelikle başlatıcı için harici depolama iznini etkinleştirin, aksi takdirde render motorunun yapılandırmasını okuyamaz ve yükleyemez!</string>
     <string name="renderer_version_storage_permissions_sdk30">Mevcut render motoru %s, bir yapılandırma dosyası aracılığıyla yapılandırılabilir. Lütfen öncelikle başlatıcı için Tüm Dosyaları Yönet iznini etkinleştirin, aksi takdirde render motorunun yapılandırma dosyasını okuyup yükleyemez!</string>
     <string name="account_logging_xbox_banned">Hesabınız Xbox Topluluk Kurallarını ihlal ettiği için yasaklandı ve artık kullanılamaz!</string>
@@ -727,10 +726,8 @@
     <string name="account_logging_xbox_not_accepted_service">Hesabınız Xbox Hizmet Şartlarını kabul etmedi.</string>
     <string name="account_logging_xbox_blocked_region">Hesabınızın bulunduğu bölge Xbox hizmetlerini kullanmaya yetkili değil. Giriş denemesi engellendi.</string>
     <string name="account_logging_xbox_requires_proof_of_age">Hesabınız için yaşınızı doğrulamanız gerekmektedir. Gerekli bilgileri sağlamak için lütfen https://login.live.com/login.srf adresinden giriş yapın.</string>
-    <string name="account_logging_xbox_reached_playtime_limit">Hesabınızın oyun süresi sınırı doldu ve giriş yapmanız engellendi.</string>
     <string name="account_logging_xbox_underage">Hesapta yer alan doğum tarihi, kullanıcının 18 yaşından küçük olduğunu gösteriyor. Hesabı kullanmaya devam etmek için velinin bu hesabı bir aile grubuna eklemesi gerekiyor.</string>
     <string name="account_logging_frequent">Giriş denemeleri çok sık yapılıyor. Lütfen daha sonra tekrar deneyin.</string>
-    <string name="account_logging_blocked_ip">Mevcut IP adresinden giriş yapılması engellendi.</string>
     <string name="account_logging_profile_not_exists">Lütfen önce bir Minecraft oyuncu profili oluşturun, ardından tekrar giriş yapmayı deneyin!</string>
     <string name="account_change_skin_failed_to_import">Hedef dosya önbelleğe alınamadı</string>
     <string name="account_change_skin_invalid">Geçersiz cilt piksel boyutu, 64x32 piksel veya 64x64 piksel olmalıdır</string>
@@ -1050,8 +1047,8 @@
     <string name="versions_export_pack_also_pack_curseforge">CurseForge uzak kaynaklarını pakete dahil edin.</string>
     <string name="versions_export_pack_select_files">Dosyaları Seç</string>
     <string name="versions_export_pack_select_output">Dışarı çıkart:</string>
-    <string name="versions_export_pack_select_folder_title">Dışa Aktarma Dizini Seçin</string>
-    <string name="versions_export_pack_select_folder_message">Lütfen başlatıcının nihai mod paketi dosyasını oluşturacağı bir dizin seçin.</string>
+    <string name="versions_export_pack_select_folder_title">Kaydetme Konumunu Seçin</string>
+    <string name="versions_export_pack_select_folder_message">Dışa aktarılan mod paketi dosyasını kaydetmek için bir konum seçin</string>
     <string name="versions_export_pack_files">Paketlenecek İçerik</string>
     <string name="versions_export_pack_dir_empty">Bu dizin boş!</string>
     <string name="versions_export_task_fetch_remote">Uzaktan Veri Alma</string>

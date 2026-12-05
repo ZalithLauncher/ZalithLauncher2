@@ -16,14 +16,26 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/gpl-3.0.txt>.
  */
 
-package com.movtery.zalithlauncher.game.account.microsoft
+package com.movtery.zalithlauncher
 
-import com.movtery.zalithlauncher.R
-import com.movtery.zalithlauncher.ui.AndroidStringText
-import com.movtery.zalithlauncher.ui.androidText
+import junit.framework.TestCase.assertEquals
+import org.junit.Test
 
-class NotPurchasedMinecraftException : RuntimeException()
+class ProjectInfoSourcesTest {
 
-fun toLocal(): AndroidStringText {
-    return androidText(R.string.account_logging_not_purchased_minecraft)
+    @Test
+    fun mainlandTriesMirrorsBeforeGithub() {
+        assertEquals(
+            listOf("miawa", "gitee", "github"),
+            projectInfoSources("monthly_sponsors.json", mainland = true).map { it.name }
+        )
+    }
+
+    @Test
+    fun otherRegionsTryGithubBeforeMirrors() {
+        assertEquals(
+            listOf("github", "gitee", "miawa"),
+            projectInfoSources("monthly_sponsors.json", mainland = false).map { it.name }
+        )
+    }
 }

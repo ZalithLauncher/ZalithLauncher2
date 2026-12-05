@@ -38,6 +38,7 @@ import com.movtery.zalithlauncher.game.version.mod.isDisabled
 import com.movtery.zalithlauncher.ui.androidText
 import com.movtery.zalithlauncher.utils.GSON
 import com.movtery.zalithlauncher.utils.logging.Logger
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -140,9 +141,6 @@ class ModrinthPackExporter: AbstractExporter(
         }
     }
 
-    override val fileSuffix: String
-        get() = "mrpack"
-
     private suspend fun packRemote(
         packCurseForge: Boolean,
         gamePath: File,
@@ -169,6 +167,8 @@ class ModrinthPackExporter: AbstractExporter(
                                     ) { searcher ->
                                         searcher.getVersionByLocalFile(file, sha1)
                                     }
+                                }.onFailure {
+                                    if (it is CancellationException) throw it
                                 }.getOrNull() ?: return@async null
 
                                 val modrinthFile = version.files.getPrimary() ?: return@async null
@@ -182,6 +182,8 @@ class ModrinthPackExporter: AbstractExporter(
                                     ) { searcher ->
                                         searcher.getVersionByLocalFile(file, sha1)
                                     }
+                                }.onFailure {
+                                    if (it is CancellationException) throw it
                                 }.getOrNull() ?: return@async null
 
                                 version.fixedFileUrl() ?: return@async null
@@ -210,6 +212,7 @@ class ModrinthPackExporter: AbstractExporter(
                             files.add(resourceFile)
                             true
                         }.onFailure {
+                            if (it is CancellationException) throw it
                             Logger.warning(TAG, "Failed to obtain remote data for ${file.name}!", it)
                         }.getOrDefault(false)
 

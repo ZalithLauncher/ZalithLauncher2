@@ -45,8 +45,6 @@
     <string name="generic_import">Import</string>
     <string name="generic_enable">Enable</string>
     <string name="generic_disable">Disable</string>
-    <string name="generic_move_up">Move up</string>
-    <string name="generic_move_down">Move down</string>
     <string name="generic_open_link">Open in Browser</string>
     <string name="generic_cannot_empty">Content cannot be empty!</string>
     <string name="generic_input_invalid_character">Invalid character in name: \"%s\"</string>
@@ -916,8 +914,6 @@
     <string name="account_logging_in_failed">Login Failed</string>
     <!-- Progress message while logging in, fetching the skin and saving the account -->
     <string name="account_logging_in_saving">Fetching skin and saving account info</string>
-    <!-- Error message in the login failed dialog when the connection times out -->
-    <string name="account_logging_time_out">Network timeout. Check your connection.</string>
     <!-- Error message in the login failed dialog when the Xbox account is banned -->
     <string name="account_logging_xbox_banned">Your account has been banned for violating the Xbox Community Standards and can no longer be used!</string>
     <!-- Error message in the login failed dialog when a guardian has not authorized online play -->
@@ -930,18 +926,60 @@
     <string name="account_logging_xbox_blocked_region">Your account\'s region is not authorized to use Xbox services. The login attempt has been blocked.</string>
     <!-- Error message in the login failed dialog when Xbox requires proof of age -->
     <string name="account_logging_xbox_requires_proof_of_age">Your account requires proof of age. Please log in at https://login.live.com/login.srf to provide the necessary information.</string>
-    <!-- Error message in the login failed dialog when the Xbox playtime limit is reached -->
-    <string name="account_logging_xbox_reached_playtime_limit">Your account has reached the playtime limit and has been blocked from logging in.</string>
     <!-- Error message in the login failed dialog when the Xbox account owner is under 18 -->
     <string name="account_logging_xbox_underage">The birthdate on the account indicates the user is under 18. A guardian must add this account to a family group to continue using it.</string>
     <!-- Error message in the login failed dialog when login attempts are too frequent -->
     <string name="account_logging_frequent">Login attempts are too frequent. Please try again later.</string>
-    <!-- Error message in the login failed dialog when the IP address is blocked -->
-    <string name="account_logging_blocked_ip">The current IP address has been blocked from logging in.</string>
     <!-- Error message in the login failed dialog when no Minecraft profile exists -->
     <string name="account_logging_profile_not_exists">Please create a Minecraft player profile first, then try logging in again!</string>
     <!-- Error message in the login failed dialog when Minecraft ownership is not verified -->
     <string name="account_logging_not_purchased_minecraft">Minecraft ownership not verified. Please purchase it from Minecraft\'s official website.</string>
+    <!-- Login error dialog fallback when the service rejects a request for an unknown reason -->
+    <string name="account_login_service_rejected">The authentication service rejected this request. The information below came from the service:</string>
+    <!-- Login error dialog safe fallback for an unexpected exception without showing its message -->
+    <string name="account_login_unexpected_error">An unexpected local error prevented sign-in. Please try again or check the launcher logs.</string>
+    <!-- Login error dialog label for the failed authentication step; %s is the step name -->
+    <string name="account_login_error_stage">Failed step: %s</string>
+    <!-- Login error dialog label for the service-provided explanation; %s is the message -->
+    <string name="account_login_error_server_message">Service message: %s</string>
+    <!-- Login error dialog shown when the user declines Microsoft authorization -->
+    <string name="account_login_authorization_declined">You declined the authorization request, so Microsoft did not authorize the launcher.</string>
+    <!-- Login error dialog shown when Microsoft rejects the device code -->
+    <string name="account_login_device_code_invalid">Microsoft did not recognize this login\'s device code. Please start the login again.</string>
+    <!-- Login error dialog shown when the Microsoft device code expires -->
+    <string name="account_login_device_code_expired">This login\'s device code has expired. Please start the login again.</string>
+    <!-- Login error dialog shown when Minecraft services report a suspended account -->
+    <string name="account_login_minecraft_suspended">Minecraft services reported that this account is suspended. Please contact Minecraft Support.</string>
+    <!-- Login error dialog shown when the authentication server reports a migrated account -->
+    <string name="account_login_yggdrasil_migrated">The authentication server reported that this account has migrated. Use the migrated account\'s sign-in method.</string>
+    <!-- Login error dialog shown when the authentication server rejects the username or password -->
+    <string name="account_login_yggdrasil_invalid_credentials">The authentication server did not accept the username or password. Check your input. repeated attempts in a short period can produce the same report, so try again later if needed.</string>
+    <!-- Login error dialog shown when the authentication server rejects the login token -->
+    <string name="account_login_yggdrasil_invalid_token">The authentication server reported that the login token is invalid or no longer exists. Please sign in again.</string>
+    <!-- Login error dialog shown when a legacy account does not own Minecraft -->
+    <string name="account_login_yggdrasil_legacy_without_game">The authentication server reported that this legacy account does not own Minecraft.</string>
+    <!-- Login error dialog step name for requesting a Microsoft device code -->
+    <string name="account_login_stage_microsoft_device_code">Requesting a Microsoft device code</string>
+    <!-- Login error dialog step name for requesting a Microsoft OAuth token -->
+    <string name="account_login_stage_microsoft_token">Requesting a Microsoft OAuth token</string>
+    <!-- Login error dialog step name for Xbox Live authentication -->
+    <string name="account_login_stage_xbox_live">Authenticating with Xbox Live</string>
+    <!-- Login error dialog step name for requesting an Xbox Security Token -->
+    <string name="account_login_stage_xsts">Requesting an Xbox Security Token (XSTS)</string>
+    <!-- Login error dialog step name for signing in to Minecraft -->
+    <string name="account_login_stage_minecraft_login">Signing in to Minecraft</string>
+    <!-- Login error dialog step name for checking Minecraft ownership -->
+    <string name="account_login_stage_minecraft_entitlements">Checking Minecraft ownership</string>
+    <!-- Login error dialog step name for fetching the Minecraft player profile -->
+    <string name="account_login_stage_minecraft_profile">Fetching the Minecraft player profile</string>
+    <!-- Login error dialog step name for signing in to the authentication server -->
+    <string name="account_login_stage_auth_server_authenticate">Signing in to the authentication server</string>
+    <!-- Login error dialog step name for refreshing the authentication server token -->
+    <string name="account_login_stage_auth_server_refresh">Refreshing the authentication server token</string>
+    <!-- Login error dialog step name for validating the authentication server token -->
+    <string name="account_login_stage_auth_server_validate">Validating the authentication server token</string>
+    <!-- Login error dialog step name when the authentication step is unknown -->
+    <string name="account_login_stage_unknown">Account sign-in</string>
     <!-- Title of the dialog asking the user to sign in to the account again -->
     <string name="account_relogin_title">Sign In Required</string>
     <!-- Message in the Microsoft relogin dialog explaining why signing in again is needed -->
@@ -1201,6 +1239,8 @@
     <string name="cape_name_hero">Hero</string>
     <!-- Name of the Aurora cape shown in the account cape picker -->
     <string name="cape_name_aurora">Aurora</string>
+    <!-- Name of the Snow Golem cape shown in the account cape picker -->
+    <string name="cape_name_snow_golem">Snow Golem</string>
     <!-- Button in the file selector to go back to the parent folder -->
     <string name="files_back_to_parent">Back</string>
     <!-- Button in the file selector to create a new folder -->
@@ -1491,12 +1531,12 @@
     <string name="versions_export_pack_also_pack_curseforge">Include CurseForge remote resources in the package</string>
     <!-- Button on the modpack info screen to continue to the file selection step -->
     <string name="versions_export_pack_select_files">Select Files</string>
-    <!-- Button on the export file picker to choose the output directory for the modpack -->
+    <!-- Button on the export file picker to choose where to save the modpack -->
     <string name="versions_export_pack_select_output">Export As</string>
     <!-- Title of the dialog asking where to save the exported modpack file -->
-    <string name="versions_export_pack_select_folder_title">Select Export Directory</string>
+    <string name="versions_export_pack_select_folder_title">Select Save Location</string>
     <!-- Body text of the dialog asking where to save the exported modpack file -->
-    <string name="versions_export_pack_select_folder_message">Please select a directory for the launcher to generate the final modpack file</string>
+    <string name="versions_export_pack_select_folder_message">Choose where to save the exported modpack file</string>
     <!-- Heading above the file list on the modpack export file picker -->
     <string name="versions_export_pack_files">Content to Package</string>
     <!-- Shown for an empty folder in the modpack export file picker -->

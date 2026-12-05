@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="terracotta_metadata_ver">تاۋ ۋا نۇسخىسى</string>
+    <string name="terracotta_metadata_ver">تاۋ ۋا نۇسخىسى: %s</string>
     <string name="terracotta_metadata_easytier_ver">EasyTierنۇسخىسى: %s</string>
     <string name="terracotta_easytier">EasyTierغا توغۇرلۇق</string>
     <string name="terracotta_terracotta">تاۋۋا بىرلەشمە ئويۇن | Terracotta</string>
@@ -51,7 +51,7 @@
     <string name="terracotta_status_guest_ok">ئۆيگە كىردى</string>
     <string name="terracotta_status_guest_ok_back">بۇ باشقا ئوينىغۇچىلارنىڭ بۇ ئۆيگە كىرىشىگە توسقۇنلۇق قىلمايدۇ.</string>
     <string name="terracotta_status_guest_ok_address">ئويۇن ئاساسىي كۆرۈنمە يۈزىگە بېرىپ، كۆپ ئادەملىك ئويۇننى تاللاپ، ھەمكارلىشىپ تاۋا بىرلەشمە مۇسابىقە زالىغا كىرىڭ. زاپاس ئۇلاش ئادرېسى:</string>
-    <string name="terracotta_status_guest_ok_address_copy">تەييارلىق بىرلەشمە ئادرېسىنى قايتا تەييارلاش</string>
+    <string name="terracotta_status_guest_ok_address_copy">زاپاس ئادرېسنى كۆپەيتىش</string>
     <string name="terracotta_status_guest_ok_address_copy_toast">زاپاس ئۇلاش ئادرېسىنى كېسىپ چاپلاش تاختىسىغا كۆپەيتىپ بولدى</string>
     <string name="terracotta_status_guest_ok_address_desc">ئەگەر زۆرۈر بولمىسا بۇ ئادرېسنى ئىشلىتىۋەتمەڭ.</string>
     <string name="terracotta_status_exception">ئۇلىنىش ئۈزۈلۈپ قالدى</string>

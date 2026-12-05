@@ -21,10 +21,10 @@ package com.movtery.zalithlauncher.context
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import androidx.annotation.RawRes
 import com.movtery.zalithlauncher.path.PathManager
+import com.movtery.zalithlauncher.ui.components.LocalFileRevisions
 import com.movtery.zalithlauncher.utils.file.ensureParentDirectory
 import com.movtery.zalithlauncher.utils.file.readString
 import com.movtery.zalithlauncher.utils.logging.Logger
@@ -111,41 +111,17 @@ fun Context.copyLocalFile(
     contentResolver.openInputStream(uri).use { inputStream ->
         FileUtils.copyToFile(inputStream, outputFile)
     }
+    LocalFileRevisions.notifyChanged(outputFile)
 }
 
 @Throws(IOException::class)
 fun Context.writeLocalFile(
     inputFile: File,
-    outputUri: Uri,
-    mimeType: String
+    outputUri: Uri
 ) {
-    val baseDocId = DocumentsContract.getTreeDocumentId(outputUri)
-    val fileUri =
-        DocumentsContract.buildDocumentUriUsingTree(outputUri, "$baseDocId/${inputFile.name}")
-
-    try {
-        contentResolver.openOutputStream(fileUri, "wt")?.use { out ->
-            FileUtils.copyFile(inputFile, out)
-            return
-        }
-    } catch (_: IOException) {
-        // handle below
-    } catch (_: RuntimeException) {
-        // handle below
-    }
-
-    val parentDocumentUri = DocumentsContract.buildDocumentUriUsingTree(
-        outputUri,
-        DocumentsContract.getTreeDocumentId(outputUri)
-    )
-
-    val newFileUri =
-        DocumentsContract.createDocument(contentResolver, parentDocumentUri, mimeType, inputFile.name)
-            ?: throw IOException("Failed to create document: ${inputFile.name}")
-
-    contentResolver.openOutputStream(newFileUri, "wt")?.use { out ->
+    contentResolver.openOutputStream(outputUri, "wt")?.use { out ->
         FileUtils.copyFile(inputFile, out)
-    }
+    } ?: throw IOException("Failed to open output stream for URI: $outputUri")
 }
 
 fun Context.readRawContent(

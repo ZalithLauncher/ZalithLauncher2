@@ -51,7 +51,7 @@
     <string name="terracotta_status_host_ok_code_desc">Por favor, lembre seus amigos de selecionarem o modo Convidado no recurso multijogador e de inserirem este código de convite.</string>
     <string name="terracotta_status_guest_ok_back">Isso não impedirá que outros hóspedes entrem na sala.</string>
     <string name="terracotta_status_guest_ok_address">Inicie o jogo, selecione Multijogador e clique duas vezes em Terracotta Lobby. Endereço alternativo:</string>
-    <string name="terracotta_status_guest_ok_address_copy">­Copiar endereço de backup</string>
+    <string name="terracotta_status_guest_ok_address_copy">Copiar endereço de backup</string>
     <string name="terracotta_status_guest_ok_address_copy_toast">O endereço de backup foi copiado para a área de transferência</string>
     <string name="terracotta_status_guest_ok_address_desc">Por favor, não utilize este endereço a menos que seja necessário.</string>
     <string name="terracotta_tutorial_host_tip">Tutorial para Anfitriões:</string>

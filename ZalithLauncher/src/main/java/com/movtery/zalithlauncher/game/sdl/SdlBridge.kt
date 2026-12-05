@@ -88,9 +88,8 @@ object SdlBridge {
         // SDL 的 Android 后端初始化扫描受 3 秒节流且跨 SDL_Quit 不重置，
         // 可能错过已连接的手柄或残留上一局的失效设备；
         // 此处的差异会直接转为热插拔事件，保证 Controlify 初始发现可用
-        if (SDLControllerManager.pollInputDevicesSafely("jni-setup")) {
-            Logger.info(TAG, "Input devices synced after SDL JNI setup")
-        }
+        val devicesSynced = SDLControllerManager.pollInputDevicesSafely("jni-setup")
+        Logger.info(TAG, "Input devices synced after SDL JNI setup: $devicesSynced")
         return true
     }
 
@@ -101,6 +100,8 @@ object SdlBridge {
      */
     private fun acquireHIDDeviceManager() {
         if (hidAcquired) return
+        // native 未启用 HIDAPI 时，Java HID 回调没有对应的 native 实现
+        if (!SDLActivity.nativeIsHIDAPIEnabled()) return
         val context = SDL.getContext() ?: return
         hidAcquired = true // 只尝试一次，失败也不重试，避免反复注册广播
         try {
@@ -142,7 +143,11 @@ object SdlBridge {
         if (device != null && !device.isGamepadDevice()) return
 
         Logger.info(TAG, "Input device $action: ${device?.descriptor ?: deviceId}")
-        SDLControllerManager.pollInputDevicesSafely(action)
+        if (action == "removed") {
+            SDLControllerManager.removeInputDeviceSafely(action, deviceId)
+        } else {
+            SDLControllerManager.pollInputDevicesSafely(action)
+        }
     }
 
     @JvmStatic

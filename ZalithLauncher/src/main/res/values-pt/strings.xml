@@ -347,8 +347,6 @@
     <string name="execute_jar_title">Executar .jar</string>
     <string name="versions_manage_game_path_add_new">Adicionar Pasta do Jogo</string>
     <string name="game_menu_option_switch_fps">Mostrar FPS</string>
-    <string name="account_logging_time_out">Tempo de espera atingido. Verifique sua conexão com a internet.</string>
-    <string name="account_logging_blocked_ip">O IP atual está bloqueado para acesso.</string>
     <string name="account_add_new_server">Adicionar servidor Auth</string>
     <string name="account_label_email">Usuário ou endereço de e-mail</string>
     <string name="account_supporting_microsoft_tip_link_make_gameid">Criar perfil / Editar nome do perfil</string>
@@ -363,7 +361,6 @@
     <string name="account_logging_xbox_not_accepted_service">Sua conta não aceitou os Termos de Serviço do Xbox.</string>
     <string name="account_logging_xbox_blocked_region">A região da sua conta não está autorizada a utilizar os serviços Xbox. A tentativa de login foi bloqueada.</string>
     <string name="account_logging_xbox_requires_proof_of_age">A conta requer verificação de idade. Por favor, acesse https://login.live.com/login.srf para fornecer as informações necessárias.</string>
-    <string name="account_logging_xbox_reached_playtime_limit">A conta atingiu o tempo limite da sessão e seu login foi bloqueado.</string>
     <string name="account_logging_xbox_underage">A data de aniversário do usuário indica ser menor de 18 anos. Essa conta precisa ser adicionada ao grupo da família.</string>
     <string name="account_logging_frequent">Tentativas de login muito frequentes. Por favor, tente mais tarde.</string>
     <string name="account_logging_profile_not_exists">Por favor, crie um perfil antes de logar!</string>
@@ -815,7 +812,7 @@
     <string name="generic_edit">Editar</string>
     <string name="generic_view">Visualizar</string>
     <string name="page_title_version_list">Lista de versões</string>
-    <string name="page_title_version_manage">­Gerir versões</string>
+    <string name="page_title_version_manage">Gerir versões</string>
     <string name="page_title_account_list">Lista de contas</string>
     <string name="page_title_select_files">Selecionar Caminho</string>
     <string name="files_browse_folder">Procurar Pasta</string>
@@ -962,8 +959,8 @@
     <string name="versions_export_pack_also_pack_curseforge">Incluir recursos remotos do CurseForge no pacote</string>
     <string name="versions_export_pack_select_files">Selecionar Ficheiros</string>
     <string name="versions_export_pack_select_output">Exportar como</string>
-    <string name="versions_export_pack_select_folder_title">Selecionar Diretório de Exportação</string>
-    <string name="versions_export_pack_select_folder_message">Selecione um diretório para o Launcher gerar o ficheiro modpack final</string>
+    <string name="versions_export_pack_select_folder_title">Selecionar Local para Guardar</string>
+    <string name="versions_export_pack_select_folder_message">Selecione onde guardar o ficheiro modpack exportado</string>
     <string name="versions_export_pack_files">Conteúdo para o Pacote</string>
     <string name="versions_export_pack_dir_empty">Este diretório está vazio!</string>
     <string name="versions_export_task_fetch_remote">A buscar dados remotos</string>

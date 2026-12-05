@@ -155,7 +155,7 @@
     <string name="game_menu_option_switch_fps">FPSを表示</string>
     <string name="game_menu_title">ゲームメニュー</string>
     <string name="game_launch_no_account">アカウントにログインしていません！</string>
-    <string name="game_button_input">入力</string>
+    <string name="game_button_input">入力方法</string>
     <string name="game_button_force_close">強制終了</string>
     <string name="game_button_log_output">ログを出力</string>
     <string name="game_button_mouse_left">左クリック</string>
@@ -308,7 +308,7 @@
     <string name="generic_unpacking">%s を解凍中</string>
     <string name="generic_unknown">不明</string>
     <string name="generic_in_progress">進行中</string>
-    <string name="generic_anyway">常に使用</string>
+    <string name="generic_anyway">それでも使用</string>
     <string name="generic_got_it">了解</string>
     <string name="generic_ignore">無視</string>
     <string name="generic_authorization">認証</string>
@@ -330,7 +330,6 @@
     <string name="error_parse_failed">データの解析に失敗しました</string>
     <string name="download_category_saves">セーブ</string>
     <string name="account_logging_in_saving">スキンを取得しアカウント情報を保存</string>
-    <string name="account_logging_time_out">ネットワークがタイムアウト。接続を確認してください。</string>
     <string name="account_logging_xbox_banned">あなたのアカウントはXboxコミュニティ規範に違反したため利用できなくなりました！</string>
     <string name="account_logging_xbox_restricted">あなたのアカウントは制限されています。保護者はオンラインゲームをプレイすることを許可していません。</string>
     <string name="account_logging_xbox_unregistered">あなたのアカウントはまだXboxプロフィールを作成していません。 https://signup.live.com/signup から登録してください。</string>
@@ -383,7 +382,7 @@
     <string name="saves_manage_invalid">無効なセーブ</string>
     <string name="saves_manage_last_played">最後のプレイ: %s</string>
     <string name="control_keyboard_bind_title">割り当てキー</string>
-    <string name="account_supporting_username_invalid_still_use">常に使用</string>
+    <string name="account_supporting_username_invalid_still_use">それでも使用</string>
     <string name="account_supporting_username_invalid_short">ユーザー名が短すぎる</string>
     <string name="account_supporting_username_invalid_long">ユーザー名が長すぎる</string>
     <string name="account_label_email">メールアドレスまたはユーザー名</string>
@@ -412,7 +411,7 @@
     <string name="resource_pack_manage_delete_warning">リソースパック %s を削除しますか？この操作はもとに戻せません！</string>
     <string name="resource_pack_manage_no_packs">現在のバージョンで利用可能なリソースパックはありません</string>
     <string name="resource_pack_manage_type">リソースパックの種類: %s</string>
-    <string name="error_unauthorized">(%s) 権限がありません</string>
+    <string name="error_unauthorized">(%s) 認証情報を確認して、もう一度お試しください</string>
     <string name="error_notfound">(%s) リソースが見つかりません</string>
     <string name="splash_screen_installing">ランチャーがこれらのファイルを解凍しています、解凍が完了すると自動的にメイン画面になります。しばらくお待ち下さい。</string>
     <string name="notification_title">通知の権限を確認</string>
@@ -630,7 +629,6 @@
     <string name="renderer_version_storage_permissions">現在のレンダラー %s はコンフィグファイルで設定できます。まず外部ストレージの権限をランチャーに付与してください、でないと、レンダラーの設定を読み込むことができません！</string>
     <string name="renderer_version_storage_permissions_sdk30">現在のレンダラー %s はコンフィグファイルで設定できます。まず全てのファイルを管理する権限をランチャーに付与してください、でないと、レンダラーの設定を読み込むことができません！</string>
     <string name="account_logging_xbox_blocked_region">あなたのアカウントの地域はXboxサービスの使用を許可されていません。ログインの試行はブロックされました。</string>
-    <string name="account_logging_blocked_ip">現在のIPアドレスはログインがブロックされています。</string>
     <string name="account_logging_profile_not_exists">まずMinecraftプレイヤープロファイルを作成してから、再度ログインしてください！</string>
     <string name="account_logging_not_purchased_minecraft">Minecraftの所有が確認されません。Mojangの公式サイトで購入してください。</string>
     <string name="account_change_skin_update_local">ローカルスキンを更新</string>
@@ -647,7 +645,6 @@
     <string name="account_supporting_username_invalid_local_message_hint2">そうでない場合、ゲームが正常に動作しない可能性があります。</string>
     <string name="account_supporting_username_invalid_illegal_characters">不正な文字が見つかりました</string>
     <string name="account_logging_xbox_requires_proof_of_age">アカウントには年齢証明が必要です。 https://login.live.com/login.srf にログインして必要な情報を提供してください。</string>
-    <string name="account_logging_xbox_reached_playtime_limit">アカウントのプレイ時間制限に達したためログインがブロックされました。</string>
     <string name="account_logging_xbox_underage">アカウントの生年月日によるとユーザーは18歳以下です。保護者がこのアカウントをファミリーグループに追加して使えるようにしてください。</string>
     <string name="account_logging_frequent">ログインの試行が多すぎます。後ほどお試しください。</string>
     <string name="account_change_skin_failed_to_import">対象ファイルのキャッシュに失敗しました</string>
@@ -676,7 +673,7 @@
     <string name="files_no_selectable_content">選択可能なコンテンツがありません</string>
     <string name="file_invalid_length">名前が長いです！ (現在: %d, 最長: %d)</string>
     <string name="multirt_runtime_delete_message">Javaランタイム %s を削除しますか？これは元に戻せません！</string>
-    <string name="multirt_runtime_import_failed_file_name">無効なファイル名</string>
+    <string name="multirt_runtime_import_failed_file_name">対象ファイルのファイル名を取得できませんでした</string>
     <string name="multirt_runtime_import_failed_input_stream">ファイルの読み取りに失敗しました</string>
     <string name="multirt_runtime_provided_by_launcher">埋め込み</string>
     <string name="multirt_runtime_version_name">バージョン: %s</string>
@@ -687,7 +684,7 @@
     <string name="versions_manage_game_path_default">デフォルトのゲームフォルダ</string>
     <string name="versions_manage_game_path_add_new">フォルダを追加</string>
     <string name="versions_manage_game_path_exists_title">フォルダが競合しています</string>
-    <string name="versions_manage_game_path_exists_message">このフォルダはすでに管理されています。重複したフォルダは追加できません。</string>
+    <string name="versions_manage_game_path_exists_message">このゲームディレクトリは既存のものと競合しています。同時に2つのゲームディレクトリを管理することはできません。</string>
     <string name="versions_manage_category_vanilla">バニラ</string>
     <string name="versions_manage_category_modloader">モッドの導入可能</string>
     <string name="versions_manage_install_exists">このバージョン名はすでに存在します！</string>
@@ -701,7 +698,7 @@
     <string name="account_supporting_microsoft_tip_hint_t6">5. ウェブページに完了！と表示されたら自動的にアカウントが追加されます。しばらくお待ち下さい。</string>
     <string name="account_supporting_microsoft_tip_hint_t7">ウェブページにエラーメッセージが表示されるか、アカウントの追加に失敗したら、上記の手順を再試行してください。\n</string>
     <string name="account_supporting_microsoft_tip_hint_t8">Tip: ネットワーク接続が不安定な場合、ウェブページの読み込みが遅かったり開くのに失敗する場合があります。ネットワークプロキシを使って再接続してください。</string>
-    <string name="versions_manage_copy_version_tip">バージョン分離を有効にしてこのバージョンをコピーします。リソースを含めるには\"全てのファイルをコピー\"にチェックを入れてください。</string>
+    <string name="versions_manage_copy_version_tip">現在のバージョンを新しいバージョンとしてコピーします。バージョンの分離はデフォルトで有効になります。下の「全てのファイルをコピー」にチェックを入れると、生成されたすべてのファイル（リソースパック、セーブデータ、ゲーム設定など）も含めてコピーします。</string>
     <string name="versions_manage_no_versions">インストールされたバージョンはありません</string>
     <string name="versions_manage_cleanup_progress">ファイル: %s</string>
     <string name="versions_manage_cleanup_compare_files">ファイルを比較</string>
@@ -1065,8 +1062,8 @@
     <string name="versions_export_pack_also_pack_curseforge">CurseForge のリモートリソースをまとめてパッケージ化する</string>
     <string name="versions_export_pack_select_files">ファイルを選択</string>
     <string name="versions_export_pack_select_output">エクスポート形式</string>
-    <string name="versions_export_pack_select_folder_title">エクスポートディレクトリを選択</string>
-    <string name="versions_export_pack_select_folder_message">ランチャーが最終的なモッドパックファイルを生成するディレクトリを選択</string>
+    <string name="versions_export_pack_select_folder_title">保存先を選択</string>
+    <string name="versions_export_pack_select_folder_message">エクスポートしたモッドパックファイルの保存先を選択してください</string>
     <string name="versions_export_pack_files">コンテンツをパッケージ化</string>
     <string name="versions_export_pack_dir_empty">このディレクトリを空です！</string>
     <string name="versions_export_task_fetch_remote">リモートデータを取得する</string>

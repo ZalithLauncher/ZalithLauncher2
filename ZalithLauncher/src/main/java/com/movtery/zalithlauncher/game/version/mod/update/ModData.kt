@@ -26,6 +26,7 @@ import com.movtery.zalithlauncher.game.version.mod.ModProject
 import com.movtery.zalithlauncher.ui.screens.content.download.addon.elements.initAll
 import com.movtery.zalithlauncher.utils.logging.Logger
 import com.movtery.zalithlauncher.utils.string.parseInstant
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.jackhuang.hmcl.addon.AddonProjectInfo
@@ -122,6 +123,7 @@ data class ModData(
                     Logger.info(TAG, "Detected update for mod ${file.name}: $currentVersion -> ${version.platformVersion()}")
                 }
             }.onFailure { th ->
+                if (th is CancellationException) throw th
                 Logger.warning(TAG, "An error occurred while fetching all versions of the mod.", th)
             }.getOrNull()
         }

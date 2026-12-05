@@ -22,6 +22,7 @@ import com.movtery.zalithlauncher.game.path.getGameHome
 import com.movtery.zalithlauncher.game.path.getVersionsHome
 import com.movtery.zalithlauncher.game.version.installed.utils.parseJsonToVersionInfo
 import com.movtery.zalithlauncher.utils.logging.Logger
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -124,6 +125,7 @@ object VersionsManager {
 
                 listeners.forEach { listener ->
                     runCatching { listener() }.onFailure { e ->
+                        if (e is CancellationException) throw e
                         Logger.error(TAG, "A version refresh listener threw an exception.", e)
                     }
                 }

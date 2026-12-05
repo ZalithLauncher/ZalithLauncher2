@@ -105,6 +105,7 @@ class SplashActivity : BaseAppCompatActivity() {
             )
         }
     }.onFailure {
+        if (it is CancellationException) throw it
         Logger.warning(TAG, "Failed to load agreement data", it)
     }.getOrNull()
 

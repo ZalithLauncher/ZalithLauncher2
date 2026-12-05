@@ -61,7 +61,6 @@ import com.movtery.zalithlauncher.viewmodel.ErrorViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.StateFlow
 
 /** 账号凭据已被服务端拒绝 */
@@ -249,6 +248,9 @@ class GameLaunchFlow(scope: CoroutineScope) {
                     task = createGameDownloadTask(
                         context = context,
                         version = version,
+                        jnaManifestProvider = {
+                            checkNotNull(launchManifest) { "Launch manifest is not available" }
+                        },
                         onError = onError
                     )
                 )
@@ -279,7 +281,7 @@ class GameLaunchFlow(scope: CoroutineScope) {
     private suspend fun checkMicrosoftAccount(task: Task, account: Account) {
         val expired = System.currentTimeMillis() > account.expiresAt - 5 * 60 * 1000
         if (expired || !validateAccessToken(account)) {
-            account.refreshMicrosoft(task, currentCoroutineContext())
+            account.refreshMicrosoft(task)
         }
     }
 
@@ -302,6 +304,7 @@ class GameLaunchFlow(scope: CoroutineScope) {
     private fun createGameDownloadTask(
         context: Context,
         version: Version,
+        jnaManifestProvider: () -> GameManifest,
         onError: (ErrorViewModel.ThrowableMessage) -> Unit
     ): Task {
         return MinecraftDownloader(
@@ -310,6 +313,7 @@ class GameLaunchFlow(scope: CoroutineScope) {
             customName = version.getVersionName(),
             gameHome = version.getGameHome(),
             mode = DownloadMode.VERIFY_AND_REPAIR,
+            jnaManifestProvider = jnaManifestProvider,
             onError = { message ->
                 onError(
                     ErrorViewModel.ThrowableMessage(

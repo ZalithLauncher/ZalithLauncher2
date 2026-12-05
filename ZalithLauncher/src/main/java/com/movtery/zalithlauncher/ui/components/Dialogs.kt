@@ -56,6 +56,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -72,17 +73,20 @@ import kotlinx.coroutines.launch
 import kotlin.coroutines.CoroutineContext
 
 /**
- * 返回对话框内容可用的最大高度，以窗口容器高度为上界
+ * 返回对话框内容可用的最大高度，以窗口容器和 Configuration 高度的较小值为上界
  *
- * 输入法动画期间窗口高度可能被系统短暂压缩，这里记录最大值，避免对话框高度随之抖动
+ * 输入法动画期间窗口高度可能被系统短暂压缩，同一 Configuration 下记录最大值，避免对话框高度随之抖动
  */
 @Composable
 fun rememberDialogMaxHeight(): Dp {
+    val configuration = LocalConfiguration.current
     val windowInfo = LocalWindowInfo.current
     val density = LocalDensity.current
-    var maxHeight by remember(windowInfo) { mutableIntStateOf(windowInfo.containerSize.height) }
-    maxHeight = maxOf(maxHeight, windowInfo.containerSize.height)
-    return with(density) { maxHeight.toDp() }
+    val configurationHeightPx = with(density) { configuration.screenHeightDp.dp.roundToPx() }
+    val availableHeightPx = minOf(windowInfo.containerSize.height, configurationHeightPx)
+    var maxHeightPx by remember(windowInfo, configuration) { mutableIntStateOf(availableHeightPx) }
+    maxHeightPx = maxOf(maxHeightPx, availableHeightPx)
+    return with(density) { maxHeightPx.toDp() }
 }
 
 /**

@@ -291,7 +291,7 @@
     <string name="game_launch_no_version">¡No se ha seleccionado ninguna versión del juego!</string>
     <string name="game_launch_no_account">¡No se ha iniciado sesión en ninguna cuenta!</string>
     <string name="game_auto_pick_runtime_failed">No se encontró un entorno de ejecución compatible. Usando el de la versión seleccionada.</string>
-    <string name="game_button_input">Entrada</string>
+    <string name="game_button_input">Método de entrada</string>
     <string name="game_button_force_close">Forzar cierre</string>
     <string name="game_button_log_output">Salida de registro</string>
     <string name="game_button_mouse_left">Clic izquierdo</string>
@@ -504,7 +504,7 @@
     <string name="multirt_runtime_deleting">Eliminando Java runtime: %s</string>
     <string name="multirt_runtime_delete_failed">Error al eliminar Java runtime</string>
     <string name="multirt_runtime_import_failed">Error al importar Java runtime</string>
-    <string name="multirt_runtime_import_failed_file_name">Nombre de archivo inválido</string>
+    <string name="multirt_runtime_import_failed_file_name">No se pudo obtener el nombre del archivo de destino</string>
     <string name="multirt_runtime_import_failed_input_stream">Error al leer el archivo</string>
     <string name="multirt_runtime_provided_by_launcher">Incorporado</string>
     <string name="multirt_runtime_version_name">Versión: %s</string>
@@ -518,7 +518,7 @@
     <string name="versions_manage_game_path_delete_title">Eliminar carpeta del juego</string>
     <string name="versions_manage_game_path_delete_message">¿Eliminar esta carpeta? Los archivos permanecerán, pero el launcher la desvinculará.</string>
     <string name="versions_manage_game_path_exists_title">Conflicto de carpeta</string>
-    <string name="versions_manage_game_path_exists_message">Esta carpeta ya está gestionada. No puedes añadir duplicados.</string>
+    <string name="versions_manage_game_path_exists_message">Este directorio de juego entra en conflicto con uno ya existente. No puedes gestionar dos directorios de juego a la vez.</string>
     <string name="versions_manage_game_path_error_title">Se encontró un problema al acceder al directorio del juego</string>
     <string name="versions_manage_game_path_storage_permissions">¿Deseas instalar el juego en almacenamiento externo? ¡Por favor, habilita primero el permiso de almacenamiento externo para el launcher, o no podrá instalar el juego en un directorio externo!</string>
     <string name="versions_manage_game_path_storage_permissions_sdk30">¿Deseas instalar el juego en almacenamiento externo? ¡Por favor, habilita el permiso Administrar todos los archivos en el dispositivo para el launcher primero, o no podrá instalar el juego en un directorio externo!</string>
@@ -532,7 +532,7 @@
     <string name="versions_manage_invalid">Versión inválida</string>
     <string name="versions_manage_rename_version">Renombrar versión</string>
     <string name="versions_manage_copy_version">Copiar versión</string>
-    <string name="versions_manage_copy_version_tip">Copiar esta versión con aislamiento habilitado. Marca \"Copiar todos los archivos\" para incluir recursos.</string>
+    <string name="versions_manage_copy_version_tip">Copia la versión actual como una nueva versión, con el aislamiento de versiones habilitado por defecto. Marca \"Copiar todos los archivos\" para incluir también todos los archivos generados (paquetes de recursos, mundos, ajustes del juego, etc.).</string>
     <string name="versions_manage_copy_version_all">Copiar todos los archivos</string>
     <string name="versions_manage_delete_version">Eliminar versión</string>
     <string name="versions_manage_delete_version_tip_hint1">Al eliminarla también se eliminarán los archivos dentro del directorio ./versions/%s, incluidos recursos importantes como guardados del juego, paquetes de recursos, mods y más para esa versión.</string>
@@ -564,7 +564,7 @@
     <string name="versions_overview_reset_version_icon">Restablecer icono</string>
     <string name="versions_overview_reset_version_icon_message">¿Seguro que deseas restablecer el icono para la versión actual?</string>
     <string name="versions_overview_edit_version_summary">Editar descripción</string>
-    <string name="versions_overview_edit_version_summary_label">Dejar vacío para usar la versión</string>
+    <string name="versions_overview_edit_version_summary_label">Dejar vacío para usar la descripción predeterminada del launcher</string>
     <string name="versions_overview_version_folder">Carpeta de versión</string>
     <string name="versions_overview_saves_folder">Carpeta de guardados</string>
     <string name="versions_overview_resource_pack_folder">Carpeta de paquetes de recursos</string>

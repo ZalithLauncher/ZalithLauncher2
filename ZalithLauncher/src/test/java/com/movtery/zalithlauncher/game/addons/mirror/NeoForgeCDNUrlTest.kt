@@ -46,6 +46,19 @@ class NeoForgeCDNUrlTest {
     }
 
     @Test
+    fun testNeoForgeMavenTreeMirrorCandidates() {
+        val url = "https://maven.neoforged.net/releases/net/neoforged/installertools/binarypatcher/2.1.2/binarypatcher-2.1.2-fatjar.jar"
+        assertEquals(
+            listOf(
+                "https://bmclapi2.bangbang93.com/maven/net/neoforged/installertools/binarypatcher/2.1.2/binarypatcher-2.1.2-fatjar.jar",
+                url,
+                "https://neoforged.forgecdn.net/releases/net/neoforged/installertools/binarypatcher/2.1.2/binarypatcher-2.1.2-fatjar.jar"
+            ),
+            url.mapBMCLMirrorUrls(mainland = true, priority = MirrorPriority.MIRROR_FIRST)
+        )
+    }
+
+    @Test
     fun testMetadataFallbackOutsideMainland() {
         val metadataUrl = "https://maven.neoforged.net/api/maven/versions/releases/net/neoforged/neoforge"
         assertEquals(

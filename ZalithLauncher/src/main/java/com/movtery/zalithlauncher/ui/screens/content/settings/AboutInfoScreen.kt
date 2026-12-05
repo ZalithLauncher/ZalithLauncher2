@@ -45,13 +45,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
-import coil3.request.ImageRequest
 import com.movtery.zalithlauncher.BuildConfig
 import com.movtery.zalithlauncher.BuildKeys
 import com.movtery.zalithlauncher.R
@@ -69,7 +66,9 @@ import com.movtery.zalithlauncher.path.URL_WEBLATE
 import com.movtery.zalithlauncher.ui.base.BaseScreen
 import com.movtery.zalithlauncher.ui.components.AnimatedLazyColumn
 import com.movtery.zalithlauncher.ui.components.CardTitleLayout
+import com.movtery.zalithlauncher.ui.components.LocalImage
 import com.movtery.zalithlauncher.ui.components.animated
+import com.movtery.zalithlauncher.ui.components.rememberLocalImageModel
 import com.movtery.zalithlauncher.ui.screens.NestedNavKey
 import com.movtery.zalithlauncher.ui.screens.NormalNavKey
 import com.movtery.zalithlauncher.ui.screens.TitledNavKey
@@ -456,7 +455,6 @@ private fun PluginInfoItem(
         shape = MaterialTheme.shapes.large,
         onClick = {}
     ) {
-        val context = LocalContext.current
         Row(
             modifier = Modifier
                 .padding(all = 12.dp)
@@ -464,18 +462,13 @@ private fun PluginInfoItem(
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             val iconFile = appCacheIcon(apkPlugin.packageName)
-            if (iconFile.exists()) {
-                val model = remember(context, iconFile) {
-                    ImageRequest.Builder(context)
-                        .data(iconFile)
-                        .build()
-                }
-                AsyncImage(
+            val iconModel = rememberLocalImageModel(iconFile)
+            if (iconModel != null) {
+                LocalImage(
                     modifier = Modifier
                         .size(34.dp)
                         .clip(shape = RoundedCornerShape(8.dp)),
-                    model = model,
-                    contentDescription = null,
+                    model = iconModel,
                     contentScale = ContentScale.Fit
                 )
             } else {

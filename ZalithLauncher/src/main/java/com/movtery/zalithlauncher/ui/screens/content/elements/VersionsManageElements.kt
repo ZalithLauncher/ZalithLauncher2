@@ -61,7 +61,6 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.DefaultAlpha
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -70,7 +69,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import coil3.compose.AsyncImage
 import com.movtery.zalithlauncher.R
 import com.movtery.zalithlauncher.game.addons.modloader.ModLoader
 import com.movtery.zalithlauncher.game.path.GamePath
@@ -84,6 +82,7 @@ import com.movtery.zalithlauncher.setting.LauncherSettings
 import com.movtery.zalithlauncher.ui.androidText
 import com.movtery.zalithlauncher.ui.components.AppAlertDialog
 import com.movtery.zalithlauncher.ui.components.LittleTextLabel
+import com.movtery.zalithlauncher.ui.components.LocalImage
 import com.movtery.zalithlauncher.ui.components.MarqueeText
 import com.movtery.zalithlauncher.ui.components.SimpleAlertDialog
 import com.movtery.zalithlauncher.ui.components.SimpleCheckEditDialog
@@ -91,6 +90,7 @@ import com.movtery.zalithlauncher.ui.components.SimpleEditDialog
 import com.movtery.zalithlauncher.ui.components.SimpleTaskDialog
 import com.movtery.zalithlauncher.ui.components.TextRailItem
 import com.movtery.zalithlauncher.ui.components.fadeEdge
+import com.movtery.zalithlauncher.ui.components.rememberLocalImageModel
 import com.movtery.zalithlauncher.ui.components.verticalScrollWithBar
 import com.movtery.zalithlauncher.ui.screens.content.home.version.VersionCardDir
 import com.movtery.zalithlauncher.ui.screens.content.home.version.VersionCardManager
@@ -957,8 +957,7 @@ fun CommonVersionInfoLayout(
 @Composable
 fun VersionIconImage(
     version: Version?,
-    modifier: Modifier = Modifier,
-    refreshKey: Any? = null
+    modifier: Modifier = Modifier
 ) {
     val defaultIconRes = remember(version) {
         version?.getVersionInfo()?.let { info ->
@@ -969,34 +968,16 @@ fun VersionIconImage(
             }
         } ?: R.drawable.img_minecraft
     }
-    val defaultIcon = painterResource(defaultIconRes)
 
-    val model = remember(version, refreshKey) {
-        version?.let {
-            val iconFile = it.getVersionIconFile()
-            if (iconFile.exists()) iconFile
-            else null
-        } ?: defaultIcon
-    }
+    val iconFile = remember(version) { version?.getVersionIconFile() }
+    val iconModel = rememberLocalImageModel(iconFile)
 
-    when (model) {
-        is Painter -> {
-            Image(
-                painter = model,
-                contentDescription = null,
-                contentScale = ContentScale.Fit,
-                modifier = modifier
-            )
-        }
-        else -> {
-            AsyncImage(
-                model = model,
-                contentDescription = null,
-                contentScale = ContentScale.Fit,
-                modifier = modifier
-            )
-        }
-    }
+    LocalImage(
+        model = iconModel,
+        modifier = modifier,
+        fallback = painterResource(defaultIconRes),
+        contentScale = ContentScale.Fit
+    )
 }
 
 /**

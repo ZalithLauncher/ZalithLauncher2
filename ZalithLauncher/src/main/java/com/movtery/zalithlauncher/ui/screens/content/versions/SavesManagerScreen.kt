@@ -78,7 +78,6 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
-import coil3.compose.AsyncImage
 import com.movtery.zalithlauncher.R
 import com.movtery.zalithlauncher.context.COPY_LABEL_SAVE_SEED
 import com.movtery.zalithlauncher.coroutine.TaskSystem
@@ -98,6 +97,7 @@ import com.movtery.zalithlauncher.ui.components.ContentCheckBox
 import com.movtery.zalithlauncher.ui.components.EdgeDirection
 import com.movtery.zalithlauncher.ui.components.IconTextButton
 import com.movtery.zalithlauncher.ui.components.LittleTextLabel
+import com.movtery.zalithlauncher.ui.components.LocalImage
 import com.movtery.zalithlauncher.ui.components.ProgressDialog
 import com.movtery.zalithlauncher.ui.components.PullToRefreshLayout
 import com.movtery.zalithlauncher.ui.components.ScalingLabel
@@ -108,6 +108,7 @@ import com.movtery.zalithlauncher.ui.components.animated
 import com.movtery.zalithlauncher.ui.components.fadeEdge
 import com.movtery.zalithlauncher.ui.components.marquee
 import com.movtery.zalithlauncher.ui.components.rememberAnimatedContext
+import com.movtery.zalithlauncher.ui.components.rememberLocalImageModel
 import com.movtery.zalithlauncher.ui.screens.NestedNavKey
 import com.movtery.zalithlauncher.ui.screens.NormalNavKey
 import com.movtery.zalithlauncher.ui.screens.TitledNavKey
@@ -806,28 +807,24 @@ private fun SaveItemLayout(
 
 /**
  * 存档的封面图标
- * @param triggerRefresh 强制刷新
+ *
+ * 存档封面会被游戏随时重写，因此按文件的内容版本加载，
+ * 而不是依赖外部传入的刷新键
  */
 @Composable
 private fun SaveIcon(
     modifier: Modifier = Modifier,
-    saveData: SaveData,
-    triggerRefresh: Any? = null
+    saveData: SaveData
 ) {
-    val iconFile = remember(saveData) {
+    val iconFile = remember(saveData.saveFile) {
         File(saveData.saveFile, "icon.png")
     }
 
-    val model = remember(iconFile, triggerRefresh) {
-        iconFile.takeIf { it.exists() && it.isFile } ?: R.drawable.ic_unknown_save
-    }
-
-    AsyncImage(
-        model = model,
-        contentDescription = null,
-        alignment = Alignment.Center,
-        contentScale = ContentScale.Fit,
-        modifier = modifier
+    LocalImage(
+        model = rememberLocalImageModel(iconFile),
+        modifier = modifier,
+        fallback = painterResource(R.drawable.ic_unknown_save),
+        contentScale = ContentScale.Fit
     )
 }
 

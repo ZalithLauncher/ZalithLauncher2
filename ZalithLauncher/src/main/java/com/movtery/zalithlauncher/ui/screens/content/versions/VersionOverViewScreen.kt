@@ -32,7 +32,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -59,6 +58,7 @@ import com.movtery.zalithlauncher.ui.components.SimpleAlertDialog
 import com.movtery.zalithlauncher.ui.components.SimpleEditDialog
 import com.movtery.zalithlauncher.ui.components.SimpleTaskDialog
 import com.movtery.zalithlauncher.ui.components.animated
+import com.movtery.zalithlauncher.ui.components.rememberLocalImageModel
 import com.movtery.zalithlauncher.ui.components.verticalScrollWithBar
 import com.movtery.zalithlauncher.ui.screens.NestedNavKey
 import com.movtery.zalithlauncher.ui.screens.NormalNavKey
@@ -70,6 +70,7 @@ import com.movtery.zalithlauncher.ui.screens.content.home.version.VersionCardDir
 import com.movtery.zalithlauncher.ui.screens.content.home.version.VersionCardManager
 import com.movtery.zalithlauncher.ui.screens.content.versions.layouts.VersionChunkBackground
 import com.movtery.zalithlauncher.ui.screens.content.versions.layouts.VersionOverviewItem
+import com.movtery.zalithlauncher.ui.components.LocalFileRevisions
 import com.movtery.zalithlauncher.utils.file.ensureDirectory
 import com.movtery.zalithlauncher.utils.image.isImageFile
 import com.movtery.zalithlauncher.utils.logging.Logger
@@ -105,9 +106,6 @@ fun VersionOverViewScreen(
         Triple(NormalNavKey.Versions.OverView, versionsScreenKey, false)
     ) { isVisible ->
         var versionSummary by remember { mutableStateOf(version.getVersionSummary()) }
-        var refreshVersionIcon by remember { mutableIntStateOf(0) }
-
-        var iconFileExists by remember { mutableStateOf(version.getVersionIconFile().exists()) }
 
         var versionsOperation by remember { mutableStateOf<VersionsOperation>(VersionsOperation.None) }
         VersionsOperation(
@@ -117,8 +115,7 @@ fun VersionOverViewScreen(
             resetIcon = {
                 val iconFile = version.getVersionIconFile()
                 FileUtils.deleteQuietly(iconFile)
-                refreshVersionIcon++
-                iconFileExists = iconFile.exists()
+                LocalFileRevisions.notifyChanged(iconFile)
             },
             setVersionSummary = { value ->
                 version.getVersionConfig().apply {
@@ -141,13 +138,9 @@ fun VersionOverViewScreen(
                     modifier = Modifier.animated(ctx),
                     version = version,
                     versionSummary = versionSummary,
-                    iconFileExists = iconFileExists,
                     submitError = submitError,
-                    refreshKey = refreshVersionIcon,
                     onIconPicked = {
-                        iconFileExists = version.getVersionIconFile().exists()
                         versionsOperation = VersionsOperation.None
-                        refreshVersionIcon++
                     },
                     resetIcon = { versionsOperation = VersionsOperation.ResetIconAlert }
                 )
@@ -207,17 +200,16 @@ private fun VersionInfoLayout(
     modifier: Modifier = Modifier,
     version: Version,
     versionSummary: String,
-    iconFileExists: Boolean,
     submitError: (ErrorViewModel.ThrowableMessage) -> Unit,
-    refreshKey: Any? = null,
     onIconPicked: () -> Unit = {},
     resetIcon: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val errorImportImageText = stringResource(R.string.error_import_image)
-    val iconFile = remember {
+    val iconFile = remember(version) {
         version.getVersionIconFile()
     }
+    val iconModel = rememberLocalImageModel(iconFile)
 
     VersionChunkBackground(
         modifier = modifier,
@@ -235,8 +227,7 @@ private fun VersionInfoLayout(
                     .padding(start = 4.dp)
                     .weight(1f),
                 version = version,
-                versionSummary = versionSummary,
-                refreshKey = refreshKey
+                versionSummary = versionSummary
             )
             Row(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -282,6 +273,7 @@ private fun VersionInfoLayout(
                                     onError = { e ->
                                         Logger.error(TAG, "Failed to import icon!", e)
                                         FileUtils.deleteQuietly(iconFile)
+                                        LocalFileRevisions.notifyChanged(iconFile)
                                         submitError(
                                             ErrorViewModel.ThrowableMessage(
                                                 title = androidText(errorImportImageText),
@@ -297,7 +289,7 @@ private fun VersionInfoLayout(
                     painter = painterResource(R.drawable.ic_image_outlined),
                     text = stringResource(R.string.versions_overview_custom_version_icon)
                 )
-                if (iconFileExists) {
+                if (iconModel != null) {
                     IconTextButton(
                         onClick = resetIcon,
                         painter = painterResource(R.drawable.ic_restart_alt),

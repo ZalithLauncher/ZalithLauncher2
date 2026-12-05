@@ -35,7 +35,7 @@
     <string name="terracotta_status_host_scanning">Memindai dunia LAN</string>
     <string name="terracotta_status_host_scanning_desc">Buka dunia, tekan ESC, pilih Open to LAN, lalu pilih Start LAN World.</string>
     <string name="terracotta_status_host_scanning_back">Ini juga akan menghentikan pemindaian dunia LAN.</string>
-    <string name="terracotta_status_exception_desc_ping_server_rst">Room ditutup: Anda keluar dari dunia game, room ditutup secara</string>
+    <string name="terracotta_status_exception_desc_ping_server_rst">Room ditutup: Anda keluar dari dunia game, room ditutup secara otomatis</string>
     <string name="terracotta_tutorial_host_step_open_lan">- Masuk ke dunia Anda dan aktifkan Open to LAN di menu pause</string>
     <string name="terracotta_status_waiting_guest_prompt_title">Silakan masukkan kode undangan dari host</string>
     <string name="terracotta_status_waiting_guest_prompt_invalid">Kode undangan tidak valid</string>

@@ -83,8 +83,8 @@
     <!-- Notification -->
     <string name="notification_title">Проверка разрешений на уведомления</string>
     <string name="notification_request">Запросить разрешение</string>
-    <string name="notification_data_jvm_service_message">Для обеспечения стабильной установки лаунчеру необходимо запустить установщик в фоновом режиме. Мы попытаемся запустить службу переднего плана для поддержания стабильности, но для этого требуются разрешения на уведомления. Не могли бы вы включить уведомления? Это поможет избежать прерываний установки!</string>
-    <string name="notification_data_jvm_service_name">Служба установки в фоновом режиме</string>
+    <string name="notification_data_jvm_service_message">Для обеспечения стабильной установки лаунчеру необходимо запустить установщик на переднем плане. Мы попытаемся запустить службу переднего плана для поддержания стабильности, но для этого требуются разрешения на уведомления. Не могли бы вы включить уведомления? Это поможет избежать прерываний установки!</string>
+    <string name="notification_data_jvm_service_name">Служба установки на переднем плане</string>
     <string name="notification_data_jvm_service_running">Установка игры через службу переднего плана</string>
     <!-- Unpacking -->
     <string name="unpack_screen_jre8">Среда Java 8 (требуется для Minecraft 1.16 и ниже)</string>
@@ -126,7 +126,7 @@
     <string name="download_game_install_vanilla">Загрузка ваниллы %s</string>
     <string name="download_game_install_base_download_file">Загрузка основного файла %1$s %2$s</string>
     <string name="download_game_install_base_install">Установка %s</string>
-    <string name="download_game_install_base_installing">Установка %s в фоновом режиме</string>
+    <string name="download_game_install_base_installing">Установка %s на переднем плане</string>
     <string name="download_game_install_optifine_fetch_download_url">Получение URL для загрузки OptiFine %s</string>
     <string name="download_game_install_forgelike_analyse">Анализ библиотек для %s</string>
     <string name="download_game_install_forgelike_preparing_mapping_file">Подготовка файла отображения %s</string>
@@ -143,7 +143,7 @@
     <string name="game_launch_no_version">Не выбрана версия игры!</string>
     <string name="game_launch_no_account">Не выполнен вход в аккаунт!</string>
     <string name="game_auto_pick_runtime_failed">Не найдена совместимая среда выполнения. Используется среда версии.</string>
-    <string name="game_button_input">Ввод</string>
+    <string name="game_button_input">Метод ввода</string>
     <string name="game_button_force_close">Принудительное закрытие</string>
     <string name="game_button_log_output">Вывод логов</string>
     <string name="game_button_mouse_left">Левая кнопка мыши</string>
@@ -230,7 +230,7 @@
     <string name="multirt_runtime_deleting">Удаление среды Java: %s</string>
     <string name="multirt_runtime_delete_failed">Не удалось удалить среду Java</string>
     <string name="multirt_runtime_import_failed">Не удалось импортировать среду Java</string>
-    <string name="multirt_runtime_import_failed_file_name">Недопустимое имя файла</string>
+    <string name="multirt_runtime_import_failed_file_name">Не удалось получить имя целевого файла</string>
     <string name="multirt_runtime_import_failed_input_stream">Не удалось прочитать файл</string>
     <string name="multirt_runtime_provided_by_launcher">Встроенная</string>
     <string name="multirt_runtime_version_name">Версия: %s</string>
@@ -245,14 +245,14 @@
     <string name="versions_manage_game_path_delete_title">Удалить папку игры</string>
     <string name="versions_manage_game_path_delete_message">Удалить эту папку? Файлы останутся, но лаунчер отключит её.</string>
     <string name="versions_manage_game_path_exists_title">Конфликт папок</string>
-    <string name="versions_manage_game_path_exists_message">Эта папка уже управляется. Нельзя добавлять дубликаты.</string>
+    <string name="versions_manage_game_path_exists_message">Этот каталог игры конфликтует с уже существующим. Нельзя управлять двумя каталогами игры одновременно.</string>
     <string name="versions_manage_game_path_error_title">Возникла проблема при работе с каталогом игры</string>
     <string name="versions_manage_no_versions">Нет установленных версий</string>
     <string name="versions_manage_install_exists">Название версии уже существует!</string>
     <string name="versions_manage_invalid">Недопустимая версия</string>
     <string name="versions_manage_rename_version">Переименовать сборку</string>
     <string name="versions_manage_copy_version">Копировать версию</string>
-    <string name="versions_manage_copy_version_tip">Скопировать эту версию с включённой изоляцией. Отметьте «Копировать все файлы», чтобы включить ресурсы.</string>
+    <string name="versions_manage_copy_version_tip">Скопируйте текущую версию как новую, с включённой по умолчанию изоляцией версий. Установите ниже флажок «Копировать все файлы», чтобы также включить все созданные файлы (ресурс-паки, миры, настройки игры и т. д.).</string>
     <string name="versions_manage_copy_version_all">Копировать все файлы</string>
     <string name="versions_manage_delete_version">Удалить сборку</string>
     <string name="versions_manage_delete_version_tip_hint1">Удаление версии также удалит все файлы в директории «./versions/%s», включая важные ресурсы, такие как миры, ресурс-паки, моды и многое другое для этой версии.</string>
@@ -350,7 +350,7 @@
     <string name="settings_renderer_global_vulkan_driver_title">Драйвер Vulkan</string>
     <string name="settings_renderer_from_plugins">Из плагина %s</string>
     <string name="settings_renderer_resolution_scale_title">Разрешение экрана</string>
-    <string name="settings_renderer_resolution_scale_summary">Меньшее значение может увеличить FPS, но изображение станет мыльным, так же и в обратную сторону (ᵔ⩊ᵔ)</string>
+    <string name="settings_renderer_resolution_scale_summary">Меньшее значение может увеличить FPS, но изображение станет мыльным, так же и в обратную сторону. Настройте под свои нужды</string>
     <string name="settings_renderer_resolution_rule_title">Правило разрешения</string>
     <string name="settings_renderer_resolution_rule_summary">Выберите способ расчёта разрешения игрового окна</string>
     <string name="settings_renderer_resolution_rule_percentage">Процент</string>
@@ -360,7 +360,7 @@
     <string name="settings_renderer_full_screen_title">Игнорирование выреза</string>
     <string name="settings_renderer_full_screen_summary">Игнорирует вырез под фронтальную камеру и даёт дополнительное место для изображение под ней</string>
     <string name="settings_renderer_sustained_performance_title">Режим стабильной производительности</string>
-    <string name="settings_renderer_sustained_performance_summary">При включении снижает производительность устройства для предотвращения тротлинга, подходит для длительных мучений телефона</string>
+    <string name="settings_renderer_sustained_performance_summary">При включении система обеспечивает более стабильную производительность для игры, подходящую для длительных игровых сессий, но может немного снизить отзывчивость устройства для предотвращения перегрева</string>
     <string name="settings_renderer_shader_dump_title">Логирование шейдеров</string>
     <string name="settings_renderer_shader_dump_summary">Выводить преобразованный код шейдеров во время работы игры в лог-файл для упрощения отладки и анализа рендеринга графики</string>
     <string name="settings_renderer_vulkan_driver_system_title">Использовать системный драйвер Vulkan</string>
@@ -687,7 +687,7 @@
     <string name="settings_control_physical_key_bind_ime_bound">Забинденая клавиша: %s</string>
     <string name="settings_control_physical_key_bind_ime_un_bind">Не забиндена</string>
     <string name="settings_control_mouse_hide_title">Скрыть виртуальный курсор мыши</string>
-    <string name="settings_control_mouse_hide_summary">Эта настройка спрячет виртуальный курсор. Но это никак не повлияет на работу настоящей физической мышки или свайпы :)</string>
+    <string name="settings_control_mouse_hide_summary">Эта настройка спрячет виртуальный курсор. Но это никак не повлияет на работу настоящей физической мышки или свайпы</string>
     <string name="settings_control_mouse_sensitivity_summary">Настройте скорость перемещения виртуальной мыши в обычном режиме</string>
     <string name="settings_control_mouse_capture_sensitivity_title">Чувствительность мыши в режиме захвата</string>
     <string name="settings_control_mouse_capture_sensitivity_summary">Настройте чувствительность мыши в режиме захвата, например, чувствительность при перемещении камеры.</string>
@@ -823,7 +823,7 @@
     <string name="about_acknowledgements_bangbang93_text">%s использует зеркало BMCL API</string>
     <string name="settings_control_gyroscope_title">Управление гироскопом</string>
     <string name="settings_control_gyroscope_unsupported">Гироскоп устройства недоступен</string>
-    <string name="settings_control_gyroscope_summary">Управляйте камерой, используя гироскоп\n(Может быть неудобно)</string>
+    <string name="settings_control_gyroscope_summary">Управляйте камерой, поворачивая устройство во время игры</string>
     <string name="settings_control_gyroscope_sensitivity_title">Чувствительность гироскопа</string>
     <string name="settings_control_gyroscope_sample_rate_title">Частота считывания гироскопа</string>
     <string name="settings_control_gyroscope_sample_rate_summary">Частота обновления данных гироскопа. Чем она выше, тем точнее управление, но тем быстрее садится заряд батареи</string>
@@ -855,7 +855,7 @@
     <string name="mods_update_task_show">Следующие моды будут обновлены</string>
     <string name="mods_update_task_download">Скачивание новых версий модов</string>
     <string name="mods_update_task_replace">Заменение файлов модов</string>
-    <string name="mods_update_no_mods_update">Обновления не нужны, у вас стоят актуальные версии модов^-^</string>
+    <string name="mods_update_no_mods_update">Обновления не нужны, у вас стоят актуальные версии модов</string>
     <string name="mods_update_updating">Обновление всех модов (%1$d/%2$d, %3$s)</string>
     <string name="mods_update_success">Обновление завершено успешно</string>
     <string name="mods_update_success_text">Все выбранные моды были успешно обновлены до последней версии!</string>
@@ -898,7 +898,7 @@
     <string name="version_summary_fools_a_or_b">Исследования показывают, что игроки обожают делать выбор, поэтому мы позволили вам голосовать за всё!</string>
     <string name="version_summary_fools_potato">Годы ядовитый картофель игнорировали и недооценивали, поэтому мы подарили ему эпический бафф!</string>
     <string name="version_summary_fools_creaft_mine">Теперь вы можете создать что угодно — даже целый мир!</string>
-    <string name="game_menu_option_controls_opacity">Прозрачность раскладки управления</string>
+    <string name="game_menu_option_controls_opacity">Непрозрачность раскладки управления</string>
     <string name="account_microsoft_exit_by_user">Вы покинули веб-страницу, поэтому процесс входа через Microsoft был отменён.</string>
     <string name="cape_name_copper">Медный</string>
     <string name="versions_overview_mod_folder">Папка модов</string>
@@ -984,11 +984,11 @@
     <string name="generic_disabled">Отключено</string>
     <string name="generic_no_matching_items">Нет подходящих элементов</string>
     <string name="generic_follow_system">Как в системе</string>
-    <string name="game_menu_option_menu_ball_opacity">Прозрачность меню-наложения</string>
+    <string name="game_menu_option_menu_ball_opacity">Непрозрачность меню-наложения</string>
     <string name="settings_launcher_dark_mode_title">Тёмный режим</string>
     <string name="notification_data_terracotta_message">Во время мультиплеера лаунчер использует службу переднего плана для отображения текущего статуса соединения, поэтому требуется разрешение на отправку уведомлений.</string>
     <string name="settings_control_mouse_enable_click_title">Режим тачпада</string>
-    <string name="settings_control_mouse_enable_click_summary">Включает управление как на тачпаде: касание — ЛКМ, долгое нажатие — удержание. Но не влияет на обычную мышь или сенсор:)</string>
+    <string name="settings_control_mouse_enable_click_summary">Включает управление как на тачпаде: касание — ЛКМ, долгое нажатие — удержание. Но не влияет на обычную мышь или касания</string>
     <string name="settings_launcher_background_video_volume_title">Громкость видео на заднем фоне</string>
     <string name="settings_launcher_background_video_volume_summary">Когда в качестве фона установлено видео, вы можете отрегулировать его громкость с помощью этой опции.</string>
     <string name="sort_by_name">Сортировать по имени</string>
@@ -1024,17 +1024,17 @@
     <string name="generic_copied">Скопировано</string>
     <string name="crash_link_share_button">Поделиться ссылкой</string>
     <string name="crash_link_share_tip">Лаунчер загрузит логи игры на публичную платформу и предоставит вам ссылку, которой можно удобно поделиться с другими для диагностики</string>
-    <string name="crash_link_share_uploading">Загрузка логов:</string>
+    <string name="crash_link_share_uploading">Загрузка логов на %s</string>
     <string name="crash_link_share_failed">Загрузка не удалась</string>
     <string name="crash_link_share_failed_link_not_found">Ссылка не найдена. Пожалуйста, попробуйте позже</string>
-    <string name="download_game_addon_warning_api">не выбран. Без его установки большинство модов не будет работать!</string>
+    <string name="download_game_addon_warning_api">%s не выбран. Без его установки большинство модов не будет работать!</string>
     <string name="settings_launcher_language">Язык</string>
-    <string name="about_acknowledgements_mcim_text">использует зеркальный источник MCIM</string>
+    <string name="about_acknowledgements_mcim_text">%s использует зеркальный источник MCIM</string>
     <string name="servers_list_add_server_name">Имя сервера</string>
     <string name="servers_list_add_server_default_name">Майнкрафт сервер</string>
     <string name="servers_list_add_server_ip">Адрес сервера</string>
     <string name="servers_list_delete_server">Удалить сервер</string>
-    <string name="servers_list_delete_server_text">Уверены что хотите удалить сервер?</string>
+    <string name="servers_list_delete_server_text">Уверены, что хотите удалить сервер %s?</string>
     <string name="servers_list_edit_server">Редактировать сервер</string>
     <string name="servers_list_copy_server_address">Копировать адрес</string>
     <string name="page_title_version_list">Список сборок</string>

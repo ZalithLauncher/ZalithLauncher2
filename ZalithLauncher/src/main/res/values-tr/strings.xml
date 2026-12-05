@@ -48,7 +48,7 @@
     <string name="generic_save">Kaydet</string>
     <string name="generic_share">Paylaş</string>
     <string name="unit_day">Gün</string>
-    <string name="date_format">MMM d, yyyy, h:mm:ss a ÖÖ/ÖS</string>
+    <string name="date_format">MMM d, yyyy, HH:mm:ss</string>
     <string name="just_now">Şu anda</string>
     <string name="minutes_ago">%d dakika önce</string>
     <string name="hours_ago">%d saat önce</string>
@@ -444,7 +444,7 @@
     <string name="versions_overview_screenshot_folder">Ekran Görüntüleri Klasörü</string>
     <string name="versions_overview_logs_folder">Günlük Klasörü</string>
     <string name="versions_overview_crash_report_folder">Çökme Raporu Klasörü</string>
-    <string name="versions_config_version_settings">Sürüm Bağımsız Ayarlar</string>
+    <string name="versions_config_version_settings">Sürüme Özel Ayarlar</string>
     <string name="versions_config_game_settings">Oyuna Özel Ayarlar</string>
     <string name="versions_config_support_settings">Ek Destek Ayarları</string>
     <string name="versions_config_isolation_title">Sürüm Yalıtımı</string>
@@ -707,7 +707,7 @@
     <string name="game_menu_option_input_method">Klavye\'yi Aç</string>
     <string name="game_menu_option_switch_fps">Fps Göstergesi</string>
     <string name="game_menu_option_switch_memory">Ram Göstergesi</string>
-    <string name="game_menu_option_menu_ball_opacity">Menü Şeffaflığı</string>
+    <string name="game_menu_option_menu_ball_opacity">Menü Opaklığı</string>
     <string name="game_menu_option_send_keycode">Tuş Gönder</string>
     <string name="game_menu_option_replacement_control">Kontrol Düzenini Değiştir</string>
     <string name="game_menu_option_hotbar_rule">Hotbar\'ı Konumlandırma</string>
@@ -717,7 +717,7 @@
     <string name="game_menu_option_hotbar_height">Hotbar Yüksekliği</string>
     <string name="game_menu_option_show_menu">Menü Yer Paylaşımını Etkinleştir</string>
     <string name="game_menu_option_show_menu_hided">Oyun menüsü yer paylaşımı devre dışı bırakıldı. Oyun menüsünü sistem geri düğmesini kullanarak açabilirsiniz</string>
-    <string name="game_menu_option_controls_opacity">Kontrol Düzeni Şeffaflığı</string>
+    <string name="game_menu_option_controls_opacity">Kontrol Düzeni Opaklığı</string>
     <string name="renderer_version_storage_permissions">Mevcut render motoru %s, bir yapılandırma dosyası aracılığıyla yapılandırılabilir. Lütfen öncelikle başlatıcı için harici depolama iznini etkinleştirin, aksi takdirde render motorunun yapılandırmasını okuyamaz ve yükleyemez!</string>
     <string name="renderer_version_storage_permissions_sdk30">Mevcut render motoru %s, bir yapılandırma dosyası aracılığıyla yapılandırılabilir. Lütfen öncelikle başlatıcı için Tüm Dosyaları Yönet iznini etkinleştirin, aksi takdirde render motorunun yapılandırma dosyasını okuyup yükleyemez!</string>
     <string name="account_logging_xbox_banned">Hesabınız Xbox Topluluk Kurallarını ihlal ettiği için yasaklandı ve artık kullanılamaz!</string>

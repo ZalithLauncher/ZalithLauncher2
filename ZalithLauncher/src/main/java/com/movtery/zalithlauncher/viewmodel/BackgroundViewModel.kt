@@ -38,6 +38,7 @@ import androidx.lifecycle.viewModelScope
 import com.movtery.zalithlauncher.context.copyLocalFile
 import com.movtery.zalithlauncher.path.PathManager
 import com.movtery.zalithlauncher.setting.LauncherSettings
+import com.movtery.zalithlauncher.ui.components.LocalFileRevisions
 import com.movtery.zalithlauncher.utils.image.isGifFile
 import com.movtery.zalithlauncher.utils.image.isImageFile
 import com.movtery.zalithlauncher.utils.video.isVideoFile
@@ -199,6 +200,7 @@ class BackgroundViewModel: ViewModel() {
     suspend fun delete() {
         withContext(Dispatchers.IO) {
             FileUtils.deleteQuietly(backgroundFile)
+            LocalFileRevisions.notifyChanged(backgroundFile)
             updateState()
         }
     }
@@ -210,6 +212,7 @@ class BackgroundViewModel: ViewModel() {
             if (!backgroundFile.isImageFile() && !backgroundFile.isVideoFile()) {
                 //不是媒体类文件
                 FileUtils.deleteQuietly(backgroundFile)
+                LocalFileRevisions.notifyChanged(backgroundFile)
                 error("The selected file is not an image or a video!")
             }
             updateState()

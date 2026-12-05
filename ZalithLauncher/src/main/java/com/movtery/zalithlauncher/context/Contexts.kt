@@ -24,6 +24,7 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.annotation.RawRes
 import com.movtery.zalithlauncher.path.PathManager
+import com.movtery.zalithlauncher.ui.components.LocalFileRevisions
 import com.movtery.zalithlauncher.utils.file.ensureParentDirectory
 import com.movtery.zalithlauncher.utils.file.readString
 import com.movtery.zalithlauncher.utils.logging.Logger
@@ -110,6 +111,7 @@ fun Context.copyLocalFile(
     contentResolver.openInputStream(uri).use { inputStream ->
         FileUtils.copyToFile(inputStream, outputFile)
     }
+    LocalFileRevisions.notifyChanged(outputFile)
 }
 
 @Throws(IOException::class)

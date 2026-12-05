@@ -202,8 +202,7 @@ fun VersionOverviewItem(
     modifier: Modifier = Modifier,
     version: Version,
     versionName: String = version.getVersionName(),
-    versionSummary: String,
-    refreshKey: Any? = null
+    versionSummary: String
 ) {
     Row(
         modifier = modifier,
@@ -212,8 +211,7 @@ fun VersionOverviewItem(
     ) {
         VersionIconImage(
             version = version,
-            modifier = Modifier.size(34.dp),
-            refreshKey = refreshKey
+            modifier = Modifier.size(34.dp)
         )
         Column(
             verticalArrangement = Arrangement.Center

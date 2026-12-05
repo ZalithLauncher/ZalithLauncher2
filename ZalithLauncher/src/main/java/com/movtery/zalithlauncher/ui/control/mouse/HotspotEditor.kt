@@ -65,7 +65,6 @@ import com.movtery.zalithlauncher.ui.components.rememberDialogMaxHeight
 import com.movtery.zalithlauncher.ui.screens.main.control_editor.InfoLayoutSliderItem
 import com.movtery.zalithlauncher.ui.theme.cardColor
 import com.movtery.zalithlauncher.ui.theme.onCardColor
-import com.movtery.zalithlauncher.utils.file.ifExists
 
 /**
  * 鼠标热点位置编辑对话框，编辑热点X、Y坐标百分比位置值
@@ -204,7 +203,7 @@ private fun MouseHotspotPreview(
             MousePointer(
                 cursorShape = cursorShape,
                 mouseSize = mouseSize,
-                mouseFile = getMouseFile(cursorShape).ifExists()
+                mouseFile = getMouseFile(cursorShape)
             )
 
             //坐标预览

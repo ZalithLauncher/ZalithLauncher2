@@ -105,7 +105,7 @@
     <string name="error_network_unreachable">Hindi magagamit ang Network</string>
     <string name="error_connection_failed">Nabigong kumonekta sa server</string>
     <string name="error_parse_failed">Nabigong masuri ang data</string>
-    <string name="error_unauthorized">(%s) Hindi Awtorisado</string>
+    <string name="error_unauthorized">(%s) Pakisuri ang iyong mga kredensyal at subukang muli</string>
     <string name="error_notfound">(%s) Hindi nahanap ang mapagkukunan</string>
     <string name="splash_screen_unpack_desc">Kailangang i-install ng launcher ang mga file na ito para matiyak na gumagana nang maayos ang Minecraft. Kasama ang mga ito sa app at dapat na i-extract muna. Pindutin ang pindutan sa ibaba upang simulan ang pag-extract at pag-update.</string>
     <string name="splash_screen_installing">Ini-extract ng launcher ang mga file na ito. Kapag tapos na, awtomatiko itong papasok sa pangunahing screen. Mangyaring maghintay.</string>

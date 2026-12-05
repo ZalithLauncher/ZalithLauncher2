@@ -288,7 +288,7 @@
     <string name="game_button_mouse_left">Klik Kiri</string>
     <string name="game_button_mouse_right">Klik Kanan</string>
     <string name="game_dialog_force_close_message">Apakah Anda yakin ingin menutup paksa dan kembali ke layar utama?</string>
-    <string name="game_loading">Game sedang berjalan, Menunggu logo Mojang muncul…</string>
+    <string name="game_loading">Game sedang berjalan, menunggu layar game muncul…</string>
     <string name="game_loading_version_name">Versi Game: %s</string>
     <string name="game_loading_version_info">Info Game: %s</string>
     <string name="game_menu_title">Menu Game</string>
@@ -934,8 +934,8 @@
     <string name="settings_launcher_background_summary">Pilih gambar atau video untuk dijadikan latar belakang launcher</string>
     <string name="settings_launcher_background_importing">Mengimpor file latar belakang launcher</string>
     <string name="settings_launcher_background_reset_message">Apakah anda yakin ingin mengatur ulang latar belakang launcher?</string>
-    <string name="settings_launcher_background_opacity_title">Transparansi Elemen Latar Belakang</string>
-    <string name="settings_launcher_background_opacity_summary">Atur tingkat transparansi elemen latar belakang agar tampilan lebih baik dan tidak bertabrakan dengan latar belakang</string>
+    <string name="settings_launcher_background_opacity_title">Opasitas Elemen Latar Belakang</string>
+    <string name="settings_launcher_background_opacity_summary">Atur opasitas elemen latar belakang agar tampilan lebih baik dan tidak bertabrakan dengan latar belakang</string>
     <string name="control_editor_menu_preview_is_mouse">Menggunakan mouse fisik</string>
     <string name="control_editor_menu_preview_is_gamepad">Menggunakan gamepad</string>
     <string name="control_editor_edit_text_alignment">Posisi Teks</string>
@@ -975,7 +975,7 @@
     <string name="sort_by_file_name">Urutkan berdasarkan nama File</string>
     <string name="sort_by_last_modified">Urutkan berdasarkan terakhir diubah</string>
     <string name="sort_by_last_played">Urutkan berdasarkan terakhir dimainkan</string>
-    <string name="game_menu_option_menu_ball_opacity">Transparansi Overlay Menu</string>
+    <string name="game_menu_option_menu_ball_opacity">Opasitas Overlay Menu</string>
     <string name="settings_launcher_background_video_volume_title">Volume Video Latar Belakang</string>
     <string name="settings_launcher_background_video_volume_summary">Jika latarnya berupa video, kamu bisa mengatur volumenya lewat opsi ini.</string>
     <string name="control_editor_edit_text_size">Ukuran teks</string>

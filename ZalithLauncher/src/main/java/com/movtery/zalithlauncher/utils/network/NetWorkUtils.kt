@@ -95,8 +95,12 @@ suspend fun downloadFile(
     outputFile: File,
     sha1: String? = null,
     sizeCallback: (Long) -> Unit = {}
-): Unit = withTimeout(DOWNLOAD_PER_FILE_TIMEOUT.milliseconds) {
-    DownloadEngine.download(DownloadRequest(listOf(url), outputFile, sha1), sizeCallback = sizeCallback)
+): Unit = try {
+    withTimeout(DOWNLOAD_PER_FILE_TIMEOUT.milliseconds) {
+        DownloadEngine.download(DownloadRequest(listOf(url), outputFile, sha1), sizeCallback = sizeCallback)
+    }
+} catch (_: TimeoutCancellationException) {
+    throw TimeoutException("Download timed out after ${DOWNLOAD_PER_FILE_TIMEOUT}ms: $url")
 }
 
 /**
@@ -108,8 +112,12 @@ suspend fun downloadFileFromSources(
     outputFile: File,
     sha1: String? = null,
     sizeCallback: (Long) -> Unit = {}
-): Unit = withTimeout(DOWNLOAD_SOURCES_TIMEOUT.milliseconds) {
-    DownloadEngine.download(DownloadRequest(urls, outputFile, sha1), sizeCallback = sizeCallback)
+): Unit = try {
+    withTimeout(DOWNLOAD_SOURCES_TIMEOUT.milliseconds) {
+        DownloadEngine.download(DownloadRequest(urls, outputFile, sha1), sizeCallback = sizeCallback)
+    }
+} catch (_: TimeoutCancellationException) {
+    throw TimeoutException("Download timed out after ${DOWNLOAD_SOURCES_TIMEOUT}ms: $outputFile")
 }
 
 /**

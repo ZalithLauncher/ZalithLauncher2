@@ -31,13 +31,13 @@
     <string name="generic_input_too_small">"كىرگۈزگەن سان  %sدىن كىچىك بولماسلىقى كېرەك"</string>
     <string name="generic_input_too_large">كىرگۈزگەن %s ئېشىپ كەتمەسلىكى كېرەك</string>
     <string name="generic_input_length">%1$d/%2$d :تېكىست بوشلۇقىدىكى خەت سانى</string>
-    <string name="generic_unpacking">ھازىر بېسىمنى تۆۋەنلىتىۋاتىدۇ%s</string>
+    <string name="generic_unpacking">%s يېشىلىۋاتىدۇ</string>
     <string name="generic_unknown">نامەلۇم</string>
     <string name="generic_follow_global">پۈتۈن ئەگىشىش</string>
     <string name="generic_custom">ئۆزى بەلگىلەش</string>
     <string name="generic_search">ئىزدەش</string>
     <string name="generic_loading">كىرگۈزىۋاتىدۇ</string>
-    <string name="generic_in_progress">ئىجارە قىلىنىۋاتىدۇ</string>
+    <string name="generic_in_progress">ئىجرا قىلىنىۋاتىدۇ</string>
     <string name="generic_anyway">چۇقۇم ئىشلىتىش</string>
     <string name="generic_got_it">مەن چۈشەندىم</string>
     <string name="generic_ignore">سەل قاراش</string>
@@ -64,7 +64,7 @@
     <string name="files_browse_folder">مۇندەرىجىنى كۆزدىن كەچۈرۈش</string>
     <string name="files_importing">ڧايلىق فايلنى كىرگۈزئىۋاتىتۇ</string>
     <string name="files_delete_file">سىز %s نى ئۆچۈرۈشنى جەزملەشتۈردىڭىزمۇ؟</string>
-    <string name="just_now">دەل</string>
+    <string name="just_now">ھازىرلا</string>
     <string name="minutes_ago">%d مىنۇت بۇرۇن</string>
     <string name="hours_ago">%d سائەت</string>
     <string name="days_ago">%d ئالتە كۈن بۇرۇن</string>
@@ -137,7 +137,7 @@
     <string name="guide_editor_style_cabinet_text">ئۇسلۇب توپلىمى ئومۇمىي بولۇپ، قايسى كونترول ئورۇنلاشتۇرۇلۇشىنى تەھرىرلىسىڭىزمۇ، بۇ يەردىكى ئۇسلۇبلارنى كۆرەلەيسىز~</string>
     <string name="guide_editor_style_cabinet_note">بۇ يەردىن توپلانغان ئۇسلۇبلارنى ھازىرقى كونترول ئورۇنلاشتۇرۇلۇشىغا قوشۇپ ئىشلىتەلەيسىز~</string>
     <string name="guide_editor_preview">كونترول ئورۇنلاشتۇرۇشىڭىزنى سىناش ئۈچۈن ئالدىن كۆرۈش ئىقتىدارىدىن پايدىلىنىڭ</string>
-    <string name="guide_editor_save">تەھرىرلەش تاماملانغاندىن كېيىن، كونترول ئورۇنلاشتۇرۇشىنى ساقلاشنى ئۇنتۇڭ!</string>
+    <string name="guide_editor_save">تەھرىرلەش تاماملانغاندىن كېيىن، كونترول ئورۇنلاشتۇرۇشىنى ساقلاشنى ئۇنتۇپ قالماڭ!</string>
     <string name="guide_tip_blank">بوش ئورۇننى چېكىپ كېيىنكى قەدەمگە ئۆتۈڭ</string>
     <string name="guide_tip_finish">بوش ئورۇننى چېكىپ يېتەكچىلىكنى تاماملاڭ</string>
     <string name="guide_joystick_events_welcome_title">جويستىكنىڭ يۆنىلىش ھادىسىلىرىنى تەھرىرلەش يېتەكچىسى</string>

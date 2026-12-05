@@ -25,13 +25,13 @@
     <string name="generic_disable">Отключить</string>
     <string name="generic_open_link">Открыть в браузере</string>
     <string name="generic_cannot_empty">Содержимое не может быть пустым!</string>
-    <string name="generic_input_invalid_character">Недопустимые символы в имени: «%s»</string>
+    <string name="generic_input_invalid_character">Недопустимый символ в имени: \"%s\"</string>
     <string name="generic_input_failed_to_number">Введённые данные не могут быть преобразованы в число</string>
     <string name="generic_input_too_small">Значение не может быть меньше %s</string>
     <string name="generic_input_too_large">Значение не может быть больше %s</string>
     <string name="generic_unpacking">Распаковка %s</string>
     <string name="generic_unknown">Неизвестно</string>
-    <string name="generic_follow_global">Согласно общим настройкам</string>
+    <string name="generic_follow_global">Следовать глобальным настройкам</string>
     <string name="generic_custom">Пользовательский</string>
     <string name="generic_search">Поиск</string>
     <string name="generic_loading">Загрузка</string>
@@ -62,13 +62,13 @@
     <string name="crash_restart">Перезапустить</string>
     <string name="crash_exit">Выйти</string>
     <!-- Errors -->
-    <string name="error_import_image">Не удалось импортировать изображение</string>
+    <string name="error_import_image">Ошибка при импорте изображения</string>
     <string name="error_create_dir">Не удалось создать папку: %s</string>
     <string name="error_timeout">Время ожидания запроса истекло</string>
     <string name="error_network_unreachable">Сеть недоступна</string>
     <string name="error_connection_failed">Не удалось подключиться к серверу</string>
     <string name="error_parse_failed">Не удалось обработать данные</string>
-    <string name="error_unauthorized">(%s) Неавторизован</string>
+    <string name="error_unauthorized">(%s) Проверьте учетные данные и повторите попытку</string>
     <string name="error_notfound">(%s) Ресурс не найден</string>
     <!-- Splash Screen -->
     <string name="splash_screen_unpack_desc">Лаунчеру необходимо установить эти файлы для корректной работы Minecraft. Они включены в приложение и должны быть распакованы перед использованием. Нажмите кнопку ниже, чтобы начать распаковку и обновление.</string>
@@ -351,7 +351,6 @@
     <string name="settings_renderer_from_plugins">Из плагина %s</string>
     <string name="settings_renderer_resolution_scale_title">Разрешение экрана</string>
     <string name="settings_renderer_resolution_scale_summary">Меньшее значение может увеличить FPS, но изображение станет мыльным, так же и в обратную сторону (ᵔ⩊ᵔ)</string>
-
     <string name="settings_renderer_resolution_rule_title">Правило разрешения</string>
     <string name="settings_renderer_resolution_rule_summary">Выберите способ расчёта разрешения игрового окна</string>
     <string name="settings_renderer_resolution_rule_percentage">Процент</string>
@@ -1191,7 +1190,6 @@
     <string name="settings_renderer_config_title">Конфигурация рендерера</string>
     <string name="control_editor_menu_new_widget_joystick">Добавить джойстик</string>
     <string name="control_editor_edit_category_joystick_config">Конфиг джойстика</string>
-
     <string name="guide_main_welcome_title">Добро пожаловать в %s!</string>
     <string name="guide_main_welcome_text">Давайте вкратце познакомимся с возможностями главного экрана.</string>
     <string name="guide_main_account">Нажмите здесь, чтобы открыть управление аккаунтами — здесь можно добавить аккаунты Minecraft или управлять ими</string>
@@ -1230,7 +1228,6 @@
     <string name="control_editor_style_cabinet_conflict_overwrite">Перезаписать существующий</string>
     <string name="control_editor_style_cabinet_conflict_independent">Сохранить как отдельную копию</string>
     <string name="control_editor_style_cabinet_delete">Вы уверены, что хотите удалить стиль из коллекции %s?</string>
-
     <string name="guide_editor_style_cabinet_title">Понравившиеся стили можно добавлять в общую коллекцию стилей!</string>
     <string name="guide_editor_style_cabinet_text">Коллекция стилей общая: при редактировании любой раскладки управления вы всегда увидите стили из неё~</string>
     <string name="guide_editor_style_cabinet_note">Здесь можно добавить стили из коллекции в текущую раскладку управления~</string>
@@ -1248,4 +1245,9 @@
     <string name="guide_joystick_events_lock_text4">Нажмите на кнопку, чтобы отредактировать события срабатывания</string>
     <string name="guide_joystick_events_events_text1">Задействуемые события такие же, как у обычных кнопок, — свободы очень много</string>
     <string name="guide_joystick_events_events_text2">Если нужно только управлять игрой, просто отредактируйте привязки клавиш в разделе «Клавиша»</string>
+    <string name="generic_retry">Повторить</string>
+    <string name="generic_plugin">Плагин</string>
+    <string name="generic_help">Справка</string>
+    <string name="duration_format">%s дн. %s ч %s мин</string>
+    <string name="error_request_timeout">(%s) Истекло время ожидания запроса сервером</string>
 </resources>

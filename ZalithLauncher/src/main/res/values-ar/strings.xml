@@ -98,7 +98,7 @@
     <string name="splash_arch_mismatch_footer">معلومات المعمارية مأخوذة من إعداد بناء APK ومن النظام، وهي للرجوع إليها فقط.</string>
     <string name="notification_title">التحقق من إذن الإشعار</string>
     <string name="notification_request">طلب الإذن</string>
-    <string name="notification_data_jvm_service_message">لضمان تثبيت سلس، يجب على مُشغِّل النظام تشغيل المُثبِّت في الخلفية. سنحاول تشغيل خدمة في الخلفية للحفاظ على الاستقرار، ولكن هذا يتطلب أذونات الإشعارات. هل يُمكنكم مساعدتنا في تفعيل أذونات الإشعارات؟ سيساعد هذا في منع انقطاعات التثبيت!</string>
+    <string name="notification_data_jvm_service_message">لضمان تثبيت سلس، يحتاج المشغل إلى تشغيل المُثبِّت في المقدمة. سنحاول تشغيل خدمة في المقدمة للحفاظ على الاستقرار، ولكن هذا يتطلب أذونات الإشعارات. هل يُمكنكم مساعدتنا في تفعيل أذونات الإشعارات؟ سيساعد هذا في منع انقطاعات التثبيت!</string>
     <string name="notification_data_jvm_service_name">خدمة التثبيت الأمامية</string>
     <string name="notification_data_jvm_service_running">‎تثبيت اللعبة عبر الخدمة الأمامية</string>
     <string name="microphone_check_title">التحقق من مدخل الميكروفون</string>
@@ -201,7 +201,7 @@
     <string name="download_addon_dependency_project_unavailable">تعذر الحصول على معلومات المشروع</string>
     <string name="download_modpack_warning1">قبل التثبيت، عليك أن تفهم وتعلَم أن معظم حزم التعديل والمودات صُممت أساساً لأجهزة الكمبيوتر، وهناك احتمال كبير جداً لحدوث أعطال وتوقف مفاجئ (كراش) أو مشاكل أخرى عند محاولة تشغيلها، وغالباً ما تكون هذه الأخطاء والمشاكل خارجة عن سيطرة المشغّل (اللانشر) .. ولا يمكنه حلها أو إصلاحها.</string>
     <string name="download_modpack_warning2">عليك معرفة وتعلّم طريقة التعامل مع هذه المشاكل، وستحتاج إلى فهم بعض التفاصيل البسيطة لتقوم بمحاولة حلها بنفسك، أو لا تتردد أبداً في طلب المساعدة من أصدقائك واللاعبين الآخرين الذين لديهم خبرة!</string>
-    <string name="download_modpack_warning3">ملاحظة مهمة ولطيفة: يرجى العلم أن فريق تطوير المشغل (اللانشر) يتكفل بمشاكل البرنامج نفسه فقط، ولا يستطيع حل المشاكل الناتجة عن حزم المودات (المودباكات) لأنها من تصميم مطورين آخرين.</string>
+    <string name="download_modpack_warning3">ملاحظة: لا يتولى مطورو المشغل عادةً معالجة المشكلات الناتجة عن حزم المودات.</string>
     <string name="download_modpack_install_title">جاري تثبيت حزمة المودات (المودباك) الآن</string>
     <string name="download_modpack_install_parse">تحليل المودباك</string>
     <string name="download_modpack_install_get_mod_url">احصل على رابط تنزيل المود (%1$d/%2$d)</string>
@@ -322,7 +322,7 @@
     <string name="generic_saved">محفوض</string>
     <string name="generic_saving">جارٍ الحفظ…</string>
     <string name="generic_follow_system">أتباع اعدادات الهاتف</string>
-    <string name="error_unauthorized"> تأكد من صحة بيانات الدخول وحاول مجدداً</string>
+    <string name="error_unauthorized">(%s) يرجى التحقق من بيانات الاعتماد والمحاولة مجدداً</string>
     <string name="notification_data_terracotta_message">أثناء جلسات اللعب الجماعي، يستخدم المشغل خدمة في المقدمة لعرض حالة الاتصال الحالية، لذا يلزم الحصول على إذن الإشعار.</string>
     <string name="version_summary_fools_trendy_update">المستقبل هنا! لقد أضفنا التكنولوجيا الحديثة إلى Minecraft!</string>
     <string name="version_summary_fools_3d_shareware">لقد عثرنا على نسخة DOS من لعبة Minecraft لعام 1994 في القبو!</string>
@@ -334,7 +334,7 @@
     <string name="game_launch_no_version">لم يتم تحديد إصدار اللعبة!</string>
     <string name="game_launch_no_account">لم يتم تسجيل الدخول إلى أي حساب!</string>
     <string name="game_auto_pick_runtime_failed">لم يتم العثور على وقت تشغيل متوافق. استخدام وقت تشغيل الإصدار المحدد.</string>
-    <string name="game_button_input">الإدخال</string>
+    <string name="game_button_input">طريقة الإدخال</string>
     <string name="game_button_force_close">إغلاق قسري</string>
     <string name="game_button_log_output">إخراج السجل</string>
     <string name="game_button_mouse_left">الزر الأيسر للماوس</string>
@@ -500,7 +500,7 @@
     <string name="multirt_runtime_deleting">جارٍ حذف بيئة تشغيل Java: %s</string>
     <string name="multirt_runtime_delete_failed">فشل حذف بيئة تشغيل Java</string>
     <string name="multirt_runtime_import_failed">فشل استيراد بيئة تشغيل Java</string>
-    <string name="multirt_runtime_import_failed_file_name">اسم ملف غير صالح</string>
+    <string name="multirt_runtime_import_failed_file_name">تعذّر الحصول على اسم الملف الهدف</string>
     <string name="generic_edit">تعديل</string>
     <string name="generic_view">عرض</string>
     <string name="page_title_version_list">قائمة الإصدارات</string>

@@ -98,6 +98,18 @@ final class PetLibNative {
      */
     static native void nativeRender(long ptr, int width, int height, float now, float dt, Bitmap bitmap);
 
+    /**
+     * 诊断渲染。数组依次包含 update/collect/prepare/raster/present 纳秒，
+     * 以及三角形数、有效三角形数、条带候选数、覆盖像素数、写入像素数。
+     */
+    static native long[] nativeRenderWithStats(long ptr, int width, int height, float now, float dt, Bitmap bitmap);
+
+    /** 在当前 EGL 上下文直出一帧；null 表示成功，否则返回错误。 */
+    static native String nativeGlRender(long ptr, int width, int height, float dt);
+
+    /** 在 EGL 上下文销毁前释放该模型的 GL 资源。 */
+    static native void nativeGlRelease(long ptr);
+
     static native boolean nativeHitTest(long ptr, float x, float y);
 
     static native long nativeSceneCreate();

@@ -70,9 +70,13 @@ pub(crate) struct RuntimeClip {
 }
 
 impl RuntimeClip {
-    fn new(name: String, channels: Vec<(usize, RuntimeChannel)>) -> Self {
+    fn new(name: String, mut channels: Vec<(usize, RuntimeChannel)>) -> Self {
         let mut duration = 0.0f32;
-        for (_, channel) in &channels {
+        for (_, channel) in &mut channels {
+            // 采样直接复用归一化键，避免每帧重复计算。
+            for rotation in &mut channel.rotation {
+                *rotation = rotation.normalize();
+            }
             if let Some(times) = &channel.rotation_times {
                 duration = duration.max(times.duration(channel.rotation.len()));
             }
@@ -86,7 +90,7 @@ impl RuntimeClip {
 
 #[derive(Clone, Debug)]
 pub(crate) struct RuntimeChannel {
-    pub(crate) rotation: Vec<[f32; 4]>,
+    pub(crate) rotation: Vec<Quat>,
     /// 与 rotation 键一一对应；键为空时为 None
     pub(crate) rotation_times: Option<Times>,
     pub(crate) translation: Vec<[f32; 3]>,
@@ -228,7 +232,11 @@ impl ModelData {
                     (
                         c.node,
                         RuntimeChannel {
-                            rotation: c.rotation.clone(),
+                            rotation: c
+                                .rotation
+                                .iter()
+                                .map(|k| Quat::from_xyzw(k[0], k[1], k[2], k[3]))
+                                .collect(),
                             rotation_times: c.rotation_times.clone(),
                             // 平移键换算到像素域（旋转为无量纲四元数，不动）
                             translation: c
@@ -372,7 +380,7 @@ mod tests {
             vec![(
                 0,
                 RuntimeChannel {
-                    rotation: vec![[0., 0., 0., 1.]; 2],
+                    rotation: vec![Quat::IDENTITY; 2],
                     rotation_times: Some(Times::Uniform(10.)),
                     translation: vec![[0.; 3]; 21],
                     translation_times: Some(Times::General(vec![0., 0.05])),
@@ -380,6 +388,24 @@ mod tests {
             )],
         );
         assert!((clip.duration - 0.1).abs() < 1e-6);
+    }
+
+    #[test]
+    fn runtime_rotation_keys_match_legacy_normalization() {
+        let doc = gltf::parse(BUILTIN_CLASSIC).unwrap();
+        let data = ModelData::parse(BUILTIN_CLASSIC).unwrap();
+        for (source, runtime) in doc.animations.iter().zip(&data.clips) {
+            for (source, runtime) in source.channels.iter().zip(&runtime.channels) {
+                assert_eq!(source.rotation.len(), runtime.1.rotation.len());
+                for (key, rotation) in source.rotation.iter().zip(&runtime.1.rotation) {
+                    let expected = Quat::from_xyzw(key[0], key[1], key[2], key[3]).normalize();
+                    assert_eq!(
+                        rotation.to_array().map(f32::to_bits),
+                        expected.to_array().map(f32::to_bits)
+                    );
+                }
+            }
+        }
     }
 
     #[test]

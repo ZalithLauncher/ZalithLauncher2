@@ -20,7 +20,7 @@
     <string name="terracotta_status_uninitialized_desc">คุณให้คำมั่นสัญญาตามกฎหมายว่าจะปฏิบัติตามกฎหมายและข้อบังคับทั้งหมดของประเทศหรือภูมิภาคของคุณอย่างเคร่งครัดตลอดกระบวนการเล่นเกมแบบผู้เล่นหลายคน</string>
     <string name="terracotta_confirm_title">ประกาศสำหรับผู้ใช้</string>
     <string name="terracotta_confirm_software">Terracotta เป็นซอฟต์แวร์โอเพนซอร์สฟรีจากผู้พัฒนาภายนอก โปรดแจ้งปัญหาที่พบผ่านช่องทางที่เกี่ยวข้องระหว่างการใช้งาน</string>
-    <string name="terracotta_confirm_p2p">Terracotta ใช้เทคโนโลยี P2P หลังจากเชื่อมต่อสำเร็จ ผู้ใช้ในห้องจะเชื่อมต่อถึงกันโดยตรง และไม่มีเซิร์ฟเวอร์ของบุคคลที่สามใด ๆ ที่จะส่งต่อข้อมูลของคุณ ประสบการณ์การเล่นแบบผู้เล่นหลายคนขั้นสุดท้าย...</string>
+    <string name="terracotta_confirm_p2p">Terracotta ใช้เทคโนโลยี P2P หลังจากเชื่อมต่อสำเร็จ ผู้ใช้ในห้องจะเชื่อมต่อถึงกันโดยตรง และไม่มีเซิร์ฟเวอร์ของบุคคลที่สามใด ๆ ที่จะส่งต่อข้อมูลของคุณ ประสบการณ์การเล่นแบบผู้เล่นหลายคนในท้ายที่สุดขึ้นอยู่กับสภาพเครือข่ายของผู้เข้าร่วมเป็นส่วนใหญ่</string>
     <string name="terracotta_confirm_law">ตลอดกระบวนการเล่นแบบผู้เล่นหลายคน คุณต้องปฏิบัติตามกฎหมายและข้อบังคับทั้งหมดของประเทศและภูมิภาคของคุณอย่างเคร่งครัด</string>
     <string name="terracotta_menu">เมนูผู้เล่นหลายคน</string>
     <string name="terracotta_notification_title">Terracotta | ระบบผู้เล่นหลายคนกำลังทำงาน</string>
@@ -53,9 +53,9 @@
     <string name="terracotta_status_host_ok_code_desc">กรุณาเตือนเพื่อนของคุณให้เลือกโหมดผู้เยี่ยมชมในฟีเจอร์ผู้เล่นหลายคนและกรอกรหัสเชิญนี้.</string>
     <string name="terracotta_status_host_ok_back">นี้จะปิดห้องด้วย ผู้เข้าร่วมท่านอื่นจะออกจากห้องและไม่สามารถเข้าร่วมใหม่ได้</string>
     <string name="terracotta_status_guest_starting">กำลังเข้าร่วมห้อง</string>
-    <string name="terracotta_status_guest_starting_back">นี้จะหยุดผู้เข้าร่วมท่านอื่นจากการเข้าร่วมห้อง</string>
+    <string name="terracotta_status_guest_starting_back">นี้จะไม่หยุดผู้เข้าร่วมท่านอื่นจากการเข้าร่วมห้อง</string>
     <string name="terracotta_status_guest_ok">เข้าร่วมห้องแล้ว</string>
-    <string name="terracotta_status_guest_ok_back">นี้จะหยุดผู้เข้าร่วมท่านอื่นจากการเข้าร่วมห้อง</string>
+    <string name="terracotta_status_guest_ok_back">นี้จะไม่หยุดผู้เข้าร่วมท่านอื่นจากการเข้าร่วมห้อง</string>
     <string name="terracotta_status_guest_ok_address">โปรดเปิดเกม, เลือกโหมดผู้เล่นหลายคน และดับเบิลคลิกที่ Terracotta Lobby. ที่อยู่สำรอง:</string>
     <string name="terracotta_status_guest_ok_address_copy">คัดลอกที่อยู่สำลอง</string>
     <string name="terracotta_status_guest_ok_address_copy_toast">ที่อยู่สำรองถูกคัดลอกไปยังคลิปบอร์ดเรียบร้อยแล้ว</string>
@@ -75,7 +75,7 @@
     <string name="terracotta_tutorial_step_enable_multiplayer">- เปิดการใช้งานผู้เช่นหลายคนในหน้าหลักของรันเชอร์หลังจากอ่านประกาศสำหรับผู้ใช้</string>
     <string name="terracotta_tutorial_step_open_multiplayer_menu">- หลังจากเปิดตัวเกมแล้วให้เปิดเมนูผู้เล่นหลายคนในเกม</string>
     <string name="terracotta_tutorial_step_vpn_permission">- หากมีคำขอสิทธิ์การเข้าถึง VPN โปรดยอมรับ มิฉะนั้นแอปอาจทำงานไม่ถูกต้อง</string>
-    <string name="terracotta_tutorial_step_offline_account_support">- ซอฟต์แวร์นี้รอบรับ ไอดีออฟไลน์(มายคราฟไอดีเถื่อน)</string>
+    <string name="terracotta_tutorial_step_offline_account_support">- ซอฟต์แวร์นี้รองรับไอดีออฟไลน์</string>
     <string name="terracotta_tutorial_step_interoperability">- ซอฟต์แวร์นี้รองรับการทำงานร่วมกันกับซอฟต์แวร์ต่างๆ เช่น FCL, HMCL และ PCL CE (Terracotta) ที่รองรับโพรโทคอล Scaffolding</string>
     <string name="terracotta_tutorial_host_step_become_host">- แตะ ฉันต้องการเป็นโฮสต์และสแกนพอร์ตเกม.</string>
     <string name="terracotta_tutorial_host_step_open_lan">- เข้าสู่โลกของคุณและเปิดใช้งาน Open to LAN ในเมนูหยุดเกม</string>
@@ -83,6 +83,6 @@
     <string name="terracotta_tutorial_host_step_send_invite">- ส่งรหัสเชิญไปให้เพื่อนของคุณ</string>
     <string name="terracotta_tutorial_guest_step_become_guest">- แตะ \'ฉันต้องการเข้าร่วมเซสชัน\' กรอกรหัสคำเชิญที่ได้รับจากโฮสต์ และรอสักครู่</string>
     <string name="terracotta_tutorial_guest_step_join_room">- หลังจากเข้าร่วมห้อง, ไปที่หลายผู้เล่นในเมนูหลัก, รีเฟรชและสองครั้งเพื่อป้อนล็อบบี้</string>
-    <string name="terracotta_tutorial_guest_step_alternate_server">- บัญชีออฟไลน์(มายคราฟไอดีเถื่อน)จะไม่รองรับเมื่อเข้าเล่นผ่านที่อยู่เซิร์ฟเวอร์สำรอง โปรดดำเนินการแก้ไขด้วยตนเอง</string>
+    <string name="terracotta_tutorial_guest_step_alternate_server">- บัญชีออฟไลน์จะไม่รองรับเมื่อเข้าเล่นผ่านที่อยู่เซิร์ฟเวอร์สำรอง โปรดดำเนินการแก้ไขด้วยตนเอง</string>
     <string name="terracotta_tutorial_note_title">หมายเหตุ:</string>
 </resources>

@@ -5,7 +5,6 @@ use glam::{Mat4, Vec2, Vec3};
 #[cfg(target_os = "android")]
 use glam::Vec4;
 use std::sync::{Arc, OnceLock};
-use std::time::Instant;
 
 use crate::lighting::Lighting;
 use crate::model::{DrawItem, ModelData};
@@ -222,59 +221,6 @@ pub(crate) struct Tri {
     pub(crate) tex: u32,
     /// 所属实例 id（拾取缓冲写入；0 = 无拾取）
     pub(crate) instance: u32,
-}
-
-/// 可选的逐帧诊断数据；普通渲染路径不采集计时与像素计数。
-#[derive(Clone, Copy, Debug, Default)]
-pub struct RenderStats {
-    pub update_nanos: u64,
-    pub collect_nanos: u64,
-    pub prepare_nanos: u64,
-    pub raster_nanos: u64,
-    pub present_nanos: u64,
-    pub triangles: u64,
-    pub prepared_triangles: u64,
-    pub band_triangles: u64,
-    pub covered_pixels: u64,
-    pub written_pixels: u64,
-}
-
-impl RenderStats {
-    pub fn as_array(self) -> [u64; 10] {
-        [
-            self.update_nanos,
-            self.collect_nanos,
-            self.prepare_nanos,
-            self.raster_nanos,
-            self.present_nanos,
-            self.triangles,
-            self.prepared_triangles,
-            self.band_triangles,
-            self.covered_pixels,
-            self.written_pixels,
-        ]
-    }
-
-    pub(crate) fn merge(&mut self, other: Self) {
-        self.collect_nanos += other.collect_nanos;
-        self.prepare_nanos += other.prepare_nanos;
-        self.raster_nanos += other.raster_nanos;
-        self.triangles += other.triangles;
-        self.prepared_triangles += other.prepared_triangles;
-        self.band_triangles += other.band_triangles;
-        self.covered_pixels += other.covered_pixels;
-        self.written_pixels += other.written_pixels;
-    }
-}
-
-fn elapsed_nanos(started: Option<Instant>) -> u64 {
-    started.map_or(0, |started| started.elapsed().as_nanos() as u64)
-}
-
-#[derive(Clone, Copy, Default)]
-struct RasterStats {
-    covered_pixels: u64,
-    written_pixels: u64,
 }
 
 #[derive(Clone, Copy)]
@@ -746,32 +692,11 @@ impl Frame {
         light: &Lighting,
         camera_distance: f32,
     ) {
-        self.draw_scene_impl::<false>(skeleton, scene, light, camera_distance);
-    }
-
-    pub(crate) fn draw_scene_with_stats(
-        &mut self,
-        skeleton: &Skeleton,
-        scene: &SceneParams,
-        light: &Lighting,
-        camera_distance: f32,
-    ) -> RenderStats {
-        self.draw_scene_impl::<true>(skeleton, scene, light, camera_distance)
-    }
-
-    fn draw_scene_impl<const DIAGNOSTICS: bool>(
-        &mut self,
-        skeleton: &Skeleton,
-        scene: &SceneParams,
-        light: &Lighting,
-        camera_distance: f32,
-    ) -> RenderStats {
         let mut tris = std::mem::take(&mut self.tris);
         let mut scratch = std::mem::take(&mut self.scratch);
         let mut table = std::mem::take(&mut self.table);
         tris.clear();
         table.clear();
-        let started = DIAGNOSTICS.then(Instant::now);
         collect_tris(
             skeleton,
             scene,
@@ -783,15 +708,10 @@ impl Frame {
             &mut table,
             &mut tris,
         );
-        let mut stats = RenderStats::default();
-        if DIAGNOSTICS {
-            stats.collect_nanos = elapsed_nanos(started);
-        }
-        stats.merge(self.draw_impl::<DIAGNOSTICS>(&tris, &table, light, false));
+        self.draw(&tris, &table, light, false);
         self.tris = tris;
         self.scratch = scratch;
         self.table = table;
-        stats
     }
 
     /// 多模型共用入口（场景路径）：tris 已含全部实例、table 为共享纹理表，
@@ -803,16 +723,10 @@ impl Frame {
         light: &Lighting,
         pick: bool,
     ) {
-        self.draw_impl::<false>(tris, table, light, pick);
+        self.draw(tris, table, light, pick);
     }
 
-    fn draw_impl<const DIAGNOSTICS: bool>(
-        &mut self,
-        tris: &[Tri],
-        textures: &[Arc<Texture>],
-        light: &Lighting,
-        pick: bool,
-    ) -> RenderStats {
+    fn draw(&mut self, tris: &[Tri], textures: &[Arc<Texture>], light: &Lighting, pick: bool) {
         // 只清上一帧写入过的矩形：每帧写入都落在当帧 bounds 内，
         // 逐帧接力清除即覆盖全部历史写入，区域外像素从未被触碰、保持为零。
         let left = self.bounds[0].clamp(0, self.width as i32) as usize;
@@ -831,12 +745,7 @@ impl Frame {
         }
         let empty = [self.width as i32, self.height as i32, 0, 0];
         self.bounds = empty;
-        let mut stats = RenderStats::default();
-        if DIAGNOSTICS {
-            stats.triangles = tris.len() as u64;
-        }
 
-        let prepare_started = DIAGNOSTICS.then(Instant::now);
         let mut prepared = std::mem::take(&mut self.prepared);
         prepared.clear();
         prepared.extend(
@@ -849,12 +758,6 @@ impl Frame {
             raster_threads(self.width, self.height)
         };
         if threads <= 1 {
-            if DIAGNOSTICS {
-                stats.prepared_triangles = prepared.len() as u64;
-                stats.band_triangles = prepared.len() as u64;
-                stats.prepare_nanos = elapsed_nanos(prepare_started);
-            }
-            let raster_started = DIAGNOSTICS.then(Instant::now);
             let mut instances = None;
             if pick {
                 instances = Some(self.instances.as_mut_slice());
@@ -868,25 +771,13 @@ impl Frame {
                 end_row: self.height,
                 bounds: empty,
             };
-            let mut raster_stats = RasterStats::default();
             for tri in &prepared {
                 let tex = textures[tri.tex as usize].as_ref();
-                triangle::<DIAGNOSTICS>(
-                    &mut band,
-                    tri,
-                    tex,
-                    light.lut(tri.shade),
-                    &mut raster_stats,
-                );
+                triangle(&mut band, tri, tex, light.lut(tri.shade));
             }
             self.bounds = band.bounds;
             self.prepared = prepared;
-            if DIAGNOSTICS {
-                stats.raster_nanos = elapsed_nanos(raster_started);
-                stats.covered_pixels = raster_stats.covered_pixels;
-                stats.written_pixels = raster_stats.written_pixels;
-            }
-            return stats;
+            return;
         }
 
         let width = self.width;
@@ -935,41 +826,24 @@ impl Frame {
                 start_row,
                 end_row,
                 bounds: empty,
-                stats: RasterStats::default(),
             });
-        }
-        if DIAGNOSTICS {
-            stats.prepared_triangles = prepared.len() as u64;
-            stats.band_triangles = raster_jobs.iter().map(|job| job.indices_len as u64).sum();
-            stats.prepare_nanos = elapsed_nanos(prepare_started);
         }
         let mut jobs = std::mem::take(&mut self.jobs);
         jobs.clear();
         jobs.extend(raster_jobs.iter_mut().map(|job| pool::Job {
-            run: if DIAGNOSTICS {
-                run_raster_job_with_stats
-            } else {
-                run_raster_job
-            },
+            run: run_raster_job,
             arg: (job as *mut RasterJob).cast(),
         }));
-        let raster_started = DIAGNOSTICS.then(Instant::now);
         pool::run_jobs(&jobs, threads - 1);
         self.bounds = raster_jobs
             .iter()
             .map(|job| job.bounds)
             .reduce(merge_bounds)
             .unwrap_or(empty);
-        if DIAGNOSTICS {
-            stats.raster_nanos = elapsed_nanos(raster_started);
-            stats.covered_pixels = raster_jobs.iter().map(|job| job.stats.covered_pixels).sum();
-            stats.written_pixels = raster_jobs.iter().map(|job| job.stats.written_pixels).sum();
-        }
         self.prepared = prepared;
         self.band_tris = band_tris;
         self.raster_jobs = raster_jobs;
         self.jobs = jobs;
-        stats
     }
 }
 
@@ -991,18 +865,9 @@ struct RasterJob {
     start_row: usize,
     end_row: usize,
     bounds: [i32; 4],
-    stats: RasterStats,
 }
 
 unsafe fn run_raster_job(arg: *mut ()) {
-    run_raster_job_impl::<false>(arg);
-}
-
-unsafe fn run_raster_job_with_stats(arg: *mut ()) {
-    run_raster_job_impl::<true>(arg);
-}
-
-unsafe fn run_raster_job_impl<const DIAGNOSTICS: bool>(arg: *mut ()) {
     let job = &mut *(arg as *mut RasterJob);
     let rows = job.end_row - job.start_row;
     let instances = if job.instances.is_null() {
@@ -1039,7 +904,7 @@ unsafe fn run_raster_job_impl<const DIAGNOSTICS: bool>(arg: *mut ()) {
     for &index in indices {
         let tri = &tris[index as usize];
         let tex = textures[tri.tex as usize].as_ref();
-        triangle::<DIAGNOSTICS>(&mut band, tri, tex, light.lut(tri.shade), &mut job.stats);
+        triangle(&mut band, tri, tex, light.lut(tri.shade));
     }
     job.bounds = band.bounds;
 }
@@ -1266,12 +1131,11 @@ impl PreparedTri {
 }
 
 /// 光栅化一个已准备的三角形。
-fn triangle<const DIAGNOSTICS: bool>(
+fn triangle(
     band: &mut Band,
     prepared: &PreparedTri,
     tex: &Texture,
     lut: &[[u8; 256]; 3],
-    stats: &mut RasterStats,
 ) {
     let p = prepared.p;
     let minx = prepared.min_x;
@@ -1331,9 +1195,6 @@ fn triangle<const DIAGNOSTICS: bool>(
             if !covered {
                 continue;
             }
-            if DIAGNOSTICS {
-                stats.covered_pixels += 1;
-            }
             let a = row_a + i as f32 * ax;
             let c = row_c + i as f32 * cx;
             let z = p[1].z + za * a + zc * c;
@@ -1349,9 +1210,6 @@ fn triangle<const DIAGNOSTICS: bool>(
             let base = tex.pixels[yy * tex_w + xx];
             if base[3] < 16 {
                 continue;
-            }
-            if DIAGNOSTICS {
-                stats.written_pixels += 1;
             }
             let alpha = base[3];
             if alpha == 255 {

@@ -1,7 +1,6 @@
 //! PetLib 接口
 
 use std::sync::Arc;
-use std::time::Instant;
 
 use glam::{Vec2, Vec3};
 
@@ -12,7 +11,6 @@ use crate::clip::clip_duration;
 use crate::lighting::Lighting;
 use crate::model::{self, ModelData};
 use crate::pose::{GazeRig, Skeleton};
-pub use crate::render::RenderStats;
 use crate::render::{self, Frame};
 use crate::skin::{self, ArmModel, Skin, Texture};
 
@@ -215,24 +213,7 @@ impl PetModel {
         dt: f32,
         out: &mut [u8],
     ) -> Result<(), String> {
-        let result = self.render_impl::<false>(width, height, now, dt, out);
-        #[cfg(target_os = "android")]
-        if result.is_ok() {
-            self.gl_active = false;
-        }
-        result.map(|_| ())
-    }
-
-    /// 渲染并采集诊断数据；仅该路径执行计时和逐像素计数。
-    pub fn render_with_stats(
-        &mut self,
-        width: usize,
-        height: usize,
-        now: f32,
-        dt: f32,
-        out: &mut [u8],
-    ) -> Result<RenderStats, String> {
-        let result = self.render_impl::<true>(width, height, now, dt, out);
+        let result = self.render_impl(width, height, now, dt, out);
         #[cfg(target_os = "android")]
         if result.is_ok() {
             self.gl_active = false;
@@ -240,14 +221,14 @@ impl PetModel {
         result
     }
 
-    fn render_impl<const DIAGNOSTICS: bool>(
+    fn render_impl(
         &mut self,
         width: usize,
         height: usize,
         _now: f32,
         dt: f32,
         out: &mut [u8],
-    ) -> Result<RenderStats, String> {
+    ) -> Result<(), String> {
         if out.len() != width * height * 4 {
             return Err(format!(
                 "Output buffer must be {width}x{height}x4 bytes, got {}.",
@@ -255,49 +236,32 @@ impl PetModel {
             ));
         }
         if width == 0 || height == 0 {
-            return Ok(RenderStats::default());
+            return Ok(());
         }
-        let mut stats = RenderStats::default();
-        let update_started = DIAGNOSTICS.then(Instant::now);
         let view = Vec2::new(width as f32, height as f32);
         self.skeleton.update_with_rig(
             &GazeRig::legacy_with_distance(view, self.camera_distance),
             dt,
         );
         self.lighting.prepare(&self.lighting_params);
-        if DIAGNOSTICS {
-            stats.update_nanos = update_started
-                .map(|started| started.elapsed().as_nanos() as u64)
-                .unwrap_or(0);
-        }
         let fw = ((width as f32 * self.super_sample).round() as usize).max(1);
         let fh = ((height as f32 * self.super_sample).round() as usize).max(1);
         if self.frame.width != fw || self.frame.height != fh {
             self.frame = Frame::new_without_instances(fw, fh);
         }
         let skeleton = &self.skeleton;
-        let scene = render::SceneParams {
-            data: skeleton.model.as_ref(),
-            textures: &self.textures,
-            outer_layer: self.outer_layer,
-        };
-        let frame_stats = if DIAGNOSTICS {
-            self.frame
-                .draw_scene_with_stats(skeleton, &scene, &self.lighting, self.camera_distance)
-        } else {
-            self.frame
-                .draw_scene(skeleton, &scene, &self.lighting, self.camera_distance);
-            RenderStats::default()
-        };
-        stats.merge(frame_stats);
-        let present_started = DIAGNOSTICS.then(Instant::now);
+        self.frame.draw_scene(
+            skeleton,
+            &render::SceneParams {
+                data: skeleton.model.as_ref(),
+                textures: &self.textures,
+                outer_layer: self.outer_layer,
+            },
+            &self.lighting,
+            self.camera_distance,
+        );
         self.frame.present_into(out, width, height);
-        if DIAGNOSTICS {
-            stats.present_nanos = present_started
-                .map(|started| started.elapsed().as_nanos() as u64)
-                .unwrap_or(0);
-        }
-        Ok(stats)
+        Ok(())
     }
 
     /// 在当前 EGL 上下文渲染到默认 framebuffer。
@@ -360,7 +324,7 @@ impl PetModel {
         };
         let mut out = vec![0; length];
         if self
-            .render_impl::<false>(width, height, 0., 0., &mut out)
+            .render_impl(width, height, 0., 0., &mut out)
             .is_err()
         {
             return false;
@@ -1074,31 +1038,6 @@ mod tests {
             reference.draw_collected(&triangles, &textures, &model.lighting, false);
             reference.present_into(&mut actual, w, h);
             assert_eq!(actual, expected, "frame {frame_index}");
-        }
-    }
-
-    #[test]
-    fn stats_render_matches_regular_render() {
-        let mut regular = test_model();
-        let mut measured = test_model();
-        regular.play_animation(AnimationId::Walking, 1., true);
-        measured.play_animation(AnimationId::Walking, 1., true);
-        let (w, h) = (96usize, 112usize);
-        let mut expected = vec![0u8; w * h * 4];
-        let mut actual = vec![0u8; w * h * 4];
-        for frame_index in 0..30 {
-            regular
-                .render(w, h, frame_index as f32, 1. / 60., &mut expected)
-                .unwrap();
-            let stats = measured
-                .render_with_stats(w, h, frame_index as f32, 1. / 60., &mut actual)
-                .unwrap();
-            assert_eq!(actual, expected, "frame {frame_index}");
-            assert!(stats.triangles > 0);
-            assert!(stats.prepared_triangles <= stats.triangles);
-            assert!(stats.band_triangles >= stats.prepared_triangles);
-            assert!(stats.covered_pixels >= stats.written_pixels);
-            assert!(stats.written_pixels > 0);
         }
     }
 

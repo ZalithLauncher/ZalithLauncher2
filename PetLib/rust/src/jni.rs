@@ -3,7 +3,7 @@
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
 use jni::objects::{JByteArray, JClass, JObject, JString};
-use jni::sys::{jboolean, jfloat, jint, jlong, jlongArray};
+use jni::sys::{jboolean, jfloat, jint, jlong};
 use jni::JNIEnv;
 
 use crate::animation::AnimationId;
@@ -594,53 +594,6 @@ pub extern "system" fn Java_com_movtery_petlib_PetLibNative_nativeGlRelease(
         if let Some(model) = unsafe { model_from(ptr) } {
             model.release_gl();
         }
-    })
-}
-
-#[no_mangle]
-pub extern "system" fn Java_com_movtery_petlib_PetLibNative_nativeRenderWithStats<'local>(
-    mut env: JNIEnv<'local>,
-    _class: JClass,
-    ptr: jlong,
-    width: jint,
-    height: jint,
-    now: jfloat,
-    dt: jfloat,
-    bitmap: JObject<'local>,
-) -> jlongArray {
-    guard(|| {
-        // SAFETY: 句柄由宿主渲染线程独占使用。
-        let Some(model) = (unsafe { model_from(ptr) }) else {
-            return std::ptr::null_mut();
-        };
-        let pixels = match bitmap::lock(&mut env, &bitmap, width as usize, height as usize) {
-            Ok(pixels) => pixels,
-            Err(message) => {
-                throw(&mut env, &message);
-                return std::ptr::null_mut();
-            }
-        };
-        let result = catch_unwind(AssertUnwindSafe(|| {
-            model.render_with_stats(width as usize, height as usize, now, dt, pixels)
-        }));
-        bitmap::unlock(&mut env, &bitmap);
-        let stats = match result {
-            Ok(Ok(stats)) => stats,
-            Ok(Err(error)) => {
-                throw(&mut env, &error);
-                return std::ptr::null_mut();
-            }
-            Err(_) => return std::ptr::null_mut(),
-        };
-        let values = stats.as_array().map(|value| value as jlong);
-        let array = match env.new_long_array(values.len() as jint) {
-            Ok(array) => array,
-            Err(_) => return std::ptr::null_mut(),
-        };
-        if env.set_long_array_region(&array, 0, &values).is_err() {
-            return std::ptr::null_mut();
-        }
-        array.into_raw()
     })
 }
 

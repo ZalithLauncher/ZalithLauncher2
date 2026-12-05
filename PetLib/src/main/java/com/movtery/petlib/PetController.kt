@@ -44,7 +44,6 @@ private const val SURFACE_FAILURE_LIMIT = 10
  * 帧间隔下限
  */
 private const val MIN_FRAME_INTERVAL_NANOS = 1_000_000_000L / 60L * 9L / 10L
-private const val STATS_LOG_INTERVAL_NANOS = 1_000_000_000L
 
 /** 归一化到 (-π, π]，供最短路径回正 */
 private fun wrapPi(angle: Float): Float {
@@ -102,9 +101,6 @@ class PetController(
     private var surfaceFailures = 0
     private var lastRenderNanos = 0L
     private var lastSlowLogNanos = 0L
-    // 进程启动前设置 log.tag.PetLib=VERBOSE 可启用逐阶段诊断采样。
-    private val diagnosticsEnabled = Log.isLoggable(TAG, Log.VERBOSE)
-    private var lastStatsLogNanos = 0L
     private var attachedSurface: Surface? = null
     private val surfaceRef = AtomicReference<Surface?>(null)
     private val frameInFlight = AtomicBoolean(false)
@@ -466,7 +462,6 @@ class PetController(
 
         // surface 被系统侧失效时，lockCanvas 可能抛异常，也可能只返回 null 并由
         // native 层打印错误。先锁画布再渲染，失败帧不产生渲染开销。
-        val lockStartedNanos = if (diagnosticsEnabled) System.nanoTime() else 0L
         val canvas = try {
             surface.lockCanvas(null)
         } catch (e: IllegalStateException) {
@@ -479,7 +474,6 @@ class PetController(
             onSurfaceFailure(surface)
             return
         }
-        val lockNanos = if (diagnosticsEnabled) System.nanoTime() - lockStartedNanos else 0L
         try {
             var back = backBuffer
             if (back == null || back.bitmap.width != width || back.bitmap.height != height) {
@@ -487,29 +481,13 @@ class PetController(
                 backBuffer = back
             }
             // 渲染直写位图像素，位图为预乘 RGBA，随 SRC 模式整幅覆写画布
-            val nativeStartedNanos = if (diagnosticsEnabled) System.nanoTime() else 0L
-            val renderStats = if (diagnosticsEnabled) {
-                PetLibNative.nativeRenderWithStats(
-                    ptr, width, height, startedNanos / 1_000_000_000f, dt, back.bitmap
-                )
-            } else {
-                PetLibNative.nativeRender(ptr, width, height, startedNanos / 1_000_000_000f, dt, back.bitmap)
-                null
-            }
-            val nativeNanos = if (diagnosticsEnabled) System.nanoTime() - nativeStartedNanos else 0L
+            PetLibNative.nativeRender(ptr, width, height, startedNanos / 1_000_000_000f, dt, back.bitmap)
             // 交换：刚完成的帧转为待提交，旧的前台缓冲留给下一轮光栅
             val previousFront = frontBuffer
             frontBuffer = back
             backBuffer = previousFront
-            val drawStartedNanos = if (diagnosticsEnabled) System.nanoTime() else 0L
             canvas.drawBitmap(back.bitmap, 0f, 0f, overwritePaint)
-            val drawNanos = if (diagnosticsEnabled) System.nanoTime() - drawStartedNanos else 0L
-            val postStartedNanos = if (diagnosticsEnabled) System.nanoTime() else 0L
             surface.unlockCanvasAndPost(canvas)
-            val postNanos = if (diagnosticsEnabled) System.nanoTime() - postStartedNanos else 0L
-            logRenderStats(
-                startedNanos, lockNanos, nativeNanos, drawNanos, postNanos, width, height, renderStats
-            )
         } catch (e: IllegalArgumentException) {
             // 原生渲染失败或 surface 在锁画布与提交之间被废弃。先释放画布锁，
             // 单帧失败不得级联堵死后续帧，再按 surface 故障计数处理。
@@ -559,35 +537,6 @@ class PetController(
             lastSlowLogNanos = startedNanos
             Log.i(TAG, "Slow frame: ${costMs}ms (surface ${width}x${height})")
         }
-    }
-
-    private fun logRenderStats(
-        startedNanos: Long,
-        lockNanos: Long,
-        nativeNanos: Long,
-        drawNanos: Long,
-        postNanos: Long,
-        width: Int,
-        height: Int,
-        stats: LongArray?
-    ) {
-        if (!diagnosticsEnabled || stats == null ||
-            startedNanos - lastStatsLogNanos < STATS_LOG_INTERVAL_NANOS
-        ) {
-            return
-        }
-        lastStatsLogNanos = startedNanos
-        Log.i(
-            TAG,
-            "Frame stats ${width}x$height: " +
-                "lock=${lockNanos / 1_000}us native=${nativeNanos / 1_000}us " +
-                "draw=${drawNanos / 1_000}us post=${postNanos / 1_000}us; " +
-                "rust update=${stats[0] / 1_000}us collect=${stats[1] / 1_000}us " +
-                "prepare=${stats[2] / 1_000}us raster=${stats[3] / 1_000}us " +
-                "present=${stats[4] / 1_000}us; " +
-                "triangles=${stats[5]} prepared=${stats[6]} band=${stats[7]} " +
-                "covered=${stats[8]} written=${stats[9]}"
-        )
     }
 
     /** 帧缓冲：原生侧渲染结果直接落入位图像素 */

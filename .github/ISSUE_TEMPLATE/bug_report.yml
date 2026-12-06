@@ -106,7 +106,7 @@ body:
         提供启动器的版本号，可以在启动器的关于页面找到，如果使用的是来自 Actions 的测试构建版本，请说明。  
         **Please provide the specific version number instead of vague terms like "latest version."**  
         **请提供具体的版本号，而不是“最新版”之类的模糊说辞。**
-      placeholder: "2.9"
+      placeholder: "2.9.2"
     validations:
       required: true
 

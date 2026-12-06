@@ -139,95 +139,97 @@ fun FavoriteProjectLayout(
                 )
 
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (authors == null && downloads == null && followsCount == null) {
-                        Spacer(
-                            modifier = Modifier
-                                .height(14.dp)
-                                .weight(1f)
-                        )
-                    } else {
-                        Row(
-                            modifier = Modifier
-                                .alpha(0.7f)
-                                .weight(1f),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            // 作者
-                            authors?.let {
-                                Row(
-                                    modifier = Modifier.weight(1f, fill = false),
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(
-                                        modifier = Modifier.size(14.dp),
-                                        painter = painterResource(R.drawable.ic_person_filled),
-                                        contentDescription = null
-                                    )
-                                    MarqueeText(
-                                        text = it.joinToString(", "),
-                                        style = MaterialTheme.typography.labelSmall,
-                                    )
-                                }
-                            }
-
-                            // 下载量
-                            downloads?.let {
-                                Row(
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(
-                                        modifier = Modifier.size(14.dp),
-                                        painter = painterResource(R.drawable.ic_download_2_filled),
-                                        contentDescription = null
-                                    )
-                                    Text(
-                                        text = formatNumberByLocale(context, it),
-                                        style = MaterialTheme.typography.labelSmall
-                                    )
-                                }
-                            }
-
-                            // 收藏数量（Modrinth）
-                            followsCount?.let {
-                                Row(
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(
-                                        modifier = Modifier.size(14.dp),
-                                        painter = painterResource(R.drawable.ic_star_filled),
-                                        contentDescription = null
-                                    )
-                                    Text(
-                                        text = formatNumberByLocale(context, it),
-                                        style = MaterialTheme.typography.labelMedium
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    //取消收藏
-                    FavoriteToggleLabel(
-                        isFavorite = true,
-                        onClick = onUnfavorite
-                    )
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Column(
                         modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            //取消收藏
+                            FavoriteToggleLabel(
+                                isFavorite = true,
+                                onClick = onUnfavorite
+                            )
+
+                            if (authors == null && downloads == null && followsCount == null) {
+                                Spacer(
+                                    modifier = Modifier
+                                        .height(14.dp)
+                                        .weight(1f)
+                                )
+                            } else {
+                                Row(
+                                    modifier = Modifier
+                                        .alpha(0.7f)
+                                        .weight(1f),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    // 作者
+                                    authors?.let {
+                                        Row(
+                                            modifier = Modifier.weight(1f, fill = false),
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Icon(
+                                                modifier = Modifier.size(14.dp),
+                                                painter = painterResource(R.drawable.ic_person_filled),
+                                                contentDescription = null
+                                            )
+                                            MarqueeText(
+                                                text = it.joinToString(", "),
+                                                style = MaterialTheme.typography.labelSmall,
+                                            )
+                                        }
+                                    }
+
+                                    // 下载量
+                                    downloads?.let {
+                                        Row(
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Icon(
+                                                modifier = Modifier.size(14.dp),
+                                                painter = painterResource(R.drawable.ic_download_2_filled),
+                                                contentDescription = null
+                                            )
+                                            Text(
+                                                text = formatNumberByLocale(context, it),
+                                                style = MaterialTheme.typography.labelSmall
+                                            )
+                                        }
+                                    }
+
+                                    // 收藏数量（Modrinth）
+                                    followsCount?.let {
+                                        Row(
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Icon(
+                                                modifier = Modifier.size(14.dp),
+                                                painter = painterResource(R.drawable.ic_star_filled),
+                                                contentDescription = null
+                                            )
+                                            Text(
+                                                text = formatNumberByLocale(context, it),
+                                                style = MaterialTheme.typography.labelMedium
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
                         //描述
                         Text(
                             text = description,
@@ -278,7 +280,7 @@ fun FavoriteProjectLayout(
                                     .align(Alignment.Bottom)
                                     .padding(top = 4.dp, bottom = 2.dp),
                                 onClick = handler,
-                                size = 28.dp
+                                size = 32.dp
                             ) {
                                 Icon(
                                     modifier = Modifier.size(20.dp),

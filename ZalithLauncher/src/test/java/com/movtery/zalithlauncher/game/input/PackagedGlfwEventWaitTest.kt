@@ -18,7 +18,6 @@
 
 package com.movtery.zalithlauncher.game.input
 
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -27,7 +26,7 @@ import java.util.zip.ZipFile
 /**
  * 校验游戏 JVM 实际加载的 LWJGL 组件（assets/app_runtime/lwjgl/<版本>/
  * lwjgl-<版本>-merged-modules.jar）里打包的 org.lwjgl.glfw.GLFW
- * 已包含阻塞事件等待实现，且桥接函数经 GLFW.Functions 按名字解析。
+ * 已包含阻塞事件等待实现。
  *
  * 3.3.3 与 3.4.1 两个组件都会按版本清单被真实加载
  * （见 LaunchArgs.lwjglVersionDir），所以两份都必须带上新实现；
@@ -44,59 +43,38 @@ class PackagedGlfwEventWaitTest {
         throw IllegalStateException("Cannot locate ZalithLauncher module dir from ${System.getProperty("user.dir")}")
     }
 
-    private fun classBytes(version: String, className: String): ByteArray {
+    private fun glfwClassBytes(version: String): ByteArray {
         val jar = File(moduleDir(), "src/main/assets/app_runtime/lwjgl/$version/lwjgl-$version-merged-modules.jar")
         assertTrue("LWJGL $version merged component jar is missing: ${jar.path} (run :LWJGL:lwjgl-$version:jar)", jar.isFile)
-        val entryName = "org/lwjgl/glfw/$className.class"
         ZipFile(jar).use { zip ->
-            val entry = zip.getEntry(entryName)
-            assertTrue("$entryName missing from $version merged jar", entry != null)
+            val entry = zip.getEntry("org/lwjgl/glfw/GLFW.class")
+            assertTrue("org/lwjgl/glfw/GLFW.class missing from $version merged jar", entry != null)
             return zip.getInputStream(entry).readBytes()
         }
     }
 
-    private fun assertThatClassContains(version: String, className: String, bytes: ByteArray, symbol: String) {
+    private fun assertThatClassContains(version: String, bytes: ByteArray, symbol: String) {
         // 常量池中的 UTF-8 条目是明文，直接扫描即可覆盖“源码改了但 jar 没重打包”的回归
         val text = bytes.toString(Charsets.ISO_8859_1)
-        assertTrue("LWJGL $version packaged $className lacks '$symbol' — component jar is stale", symbol in text)
-    }
-
-    private fun assertThatClassLacks(version: String, className: String, bytes: ByteArray, symbol: String) {
-        val text = bytes.toString(Charsets.ISO_8859_1)
-        assertFalse("LWJGL $version packaged $className still references '$symbol' — component jar is stale", symbol in text)
-    }
-
-    // GLFW$Functions 按名字解析的桥接函数：必需项与可选项
-    private val bridgeFunctions = listOf(
-        "pojavSetKeyCallback", "pojavSetScrollCallback", "pojavSetShowingWindow",
-        "pojavResetEventWait", "pojavStopEventWait", "pojavPostEmptyEvent", "pojavWaitEvents",
-        "apiGetFunctionAddressOptional"
-    )
-
-    // 迁入 GLFW.Functions 之前的 JNI 入口，残留在 GLFW 里即说明组件 jar 未重新生成
-    private val legacyJniNatives = listOf(
-        "nglfwSetKeyCallback", "nglfwSetShowingWindow",
-        "internalGetGamepadDataPointer", "gwResetEventWait", "gwWaitEvents"
-    )
-
-    private fun assertComponentShipsEventWait(version: String) {
-        val functions = classBytes(version, "GLFW\$Functions")
-        val glfw = classBytes(version, "GLFW")
-        bridgeFunctions.forEach { assertThatClassContains(version, "GLFW.Functions", functions, it) }
-        listOf("waitEvents", "eventError", "nativeInitializeGLFWNativeBridge").forEach {
-            assertThatClassContains(version, "GLFW", glfw, it)
-        }
-        legacyJniNatives.forEach { assertThatClassLacks(version, "GLFW", glfw, it) }
+        assertTrue("LWJGL $version packaged GLFW.class lacks '$symbol' — component jar is stale", symbol in text)
     }
 
     @Test
     fun `glfw 3_3_3 component ships the blocking event wait`() {
-        assertComponentShipsEventWait("3.3.3")
+        val bytes = glfwClassBytes("3.3.3")
+        listOf(
+            "gwResetEventWait", "gwStopEventWait", "gwPostEmptyEvent",
+            "gwWaitEvents", "(DZ)I", "waitEvents", "eventError"
+        ).forEach { assertThatClassContains("3.3.3", bytes, it) }
     }
 
     @Test
     fun `glfw 3_4_1 component ships the blocking event wait`() {
-        assertComponentShipsEventWait("3.4.1")
+        val bytes = glfwClassBytes("3.4.1")
+        listOf(
+            "gwResetEventWait", "gwStopEventWait", "gwPostEmptyEvent",
+            "gwWaitEvents", "(DZ)I", "waitEvents", "eventError"
+        ).forEach { assertThatClassContains("3.4.1", bytes, it) }
     }
 
     @Test

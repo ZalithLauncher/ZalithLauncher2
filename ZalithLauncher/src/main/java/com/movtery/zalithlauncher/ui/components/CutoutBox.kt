@@ -138,7 +138,7 @@ fun CutoutBox(
 
         layout(width = width, height = height) {
             measuredContent.place(IntOffset.Zero)
-            measuredOverlay.placeRelative(x = overlayOffset.x, y = overlayOffset.y)
+            measuredOverlay.place(x = overlayOffset.x, y = overlayOffset.y)
         }
     }
 }

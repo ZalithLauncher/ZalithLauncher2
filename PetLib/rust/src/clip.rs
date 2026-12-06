@@ -1,6 +1,6 @@
 //! 运行时模型剪辑的采样与待机调度
 
-use glam::{Mat3, Quat, Vec2};
+use glam::{Mat3, Quat, Vec2, Vec3};
 
 use crate::gltf::Times;
 use crate::model::{ModelData, RuntimeClip};
@@ -16,50 +16,47 @@ pub(crate) fn clip_duration(clip: &RuntimeClip) -> f32 {
     clip.duration
 }
 
-/// 在均匀时间网格上定位相邻旋转键，归一化后进行球面插值。
-fn sample_rotation_uniform(keys: &[[f32; 4]], fps: f32, t: f32) -> Quat {
+/// 在均匀时间网格上定位相邻旋转键并进行球面插值。
+fn sample_rotation_uniform(keys: &[Quat], fps: f32, t: f32) -> Quat {
     let frame = (t * fps).max(0.);
     let last = keys.len() - 1;
-    // 6 位舍入让模长轻微偏离 1，采样时归一化
-    let quat = |k: &[f32; 4]| Quat::from_xyzw(k[0], k[1], k[2], k[3]).normalize();
     if last == 0 {
-        return quat(&keys[0]);
+        return keys[0];
     }
     let index = (frame as usize).min(last - 1);
     let frac = (frame - index as f32).clamp(0., 1.);
-    quat(&keys[index]).slerp(quat(&keys[index + 1]), frac)
+    keys[index].slerp(keys[index + 1], frac)
 }
 
 /// 一般时间轴采样：对分查找所在区间后线性插值。
-fn sample_rotation_general(keys: &[[f32; 4]], times: &[f32], t: f32) -> Quat {
-    let quat = |k: &[f32; 4]| Quat::from_xyzw(k[0], k[1], k[2], k[3]).normalize();
+fn sample_rotation_general(keys: &[Quat], times: &[f32], t: f32) -> Quat {
     if keys.len() == 1 {
-        return quat(&keys[0]);
+        return keys[0];
     }
     let (a, b) = bracket(times, t);
-    quat(&keys[a]).slerp(quat(&keys[b]), frac_between(times, a, b, t))
+    keys[a].slerp(keys[b], frac_between(times, a, b, t))
 }
 
-fn sample_translation_uniform(keys: &[[f32; 3]], fps: f32, t: f32) -> glam::Vec3 {
+fn sample_translation_uniform(keys: &[[f32; 3]], fps: f32, t: f32) -> Vec3 {
     let frame = (t * fps).max(0.);
     let last = keys.len() - 1;
     if last == 0 {
-        return glam::Vec3::new(keys[0][0], keys[0][1], keys[0][2]);
+        return Vec3::new(keys[0][0], keys[0][1], keys[0][2]);
     }
     let index = (frame as usize).min(last - 1);
     let frac = (frame - index as f32).clamp(0., 1.);
-    let a = glam::Vec3::new(keys[index][0], keys[index][1], keys[index][2]);
-    let b = glam::Vec3::new(keys[index + 1][0], keys[index + 1][1], keys[index + 1][2]);
+    let a = Vec3::new(keys[index][0], keys[index][1], keys[index][2]);
+    let b = Vec3::new(keys[index + 1][0], keys[index + 1][1], keys[index + 1][2]);
     a.lerp(b, frac)
 }
 
-fn sample_translation_general(keys: &[[f32; 3]], times: &[f32], t: f32) -> glam::Vec3 {
+fn sample_translation_general(keys: &[[f32; 3]], times: &[f32], t: f32) -> Vec3 {
     if keys.len() == 1 {
-        return glam::Vec3::new(keys[0][0], keys[0][1], keys[0][2]);
+        return Vec3::new(keys[0][0], keys[0][1], keys[0][2]);
     }
     let (a, b) = bracket(times, t);
-    let va = glam::Vec3::new(keys[a][0], keys[a][1], keys[a][2]);
-    let vb = glam::Vec3::new(keys[b][0], keys[b][1], keys[b][2]);
+    let va = Vec3::new(keys[a][0], keys[a][1], keys[a][2]);
+    let vb = Vec3::new(keys[b][0], keys[b][1], keys[b][2]);
     va.lerp(vb, frac_between(times, a, b, t))
 }
 
@@ -77,9 +74,16 @@ fn frac_between(times: &[f32], a: usize, b: usize, t: f32) -> f32 {
     ((t - times[a]) / span).clamp(0., 1.)
 }
 
-/// 采样剪辑到节点局部姿态；未覆盖的节点保持静止位。
-pub(crate) fn sample(data: &ModelData, clip: &RuntimeClip, t: f32) -> NodeSnapshot {
+#[cfg(test)]
+fn sample(data: &ModelData, clip: &RuntimeClip, t: f32) -> NodeSnapshot {
     let mut snap = NodeSnapshot::rest(data);
+    sample_into(data, clip, t, &mut snap);
+    snap
+}
+
+/// 采样剪辑到节点局部姿态；未覆盖的节点保持静止位。
+pub(crate) fn sample_into(data: &ModelData, clip: &RuntimeClip, t: f32, snap: &mut NodeSnapshot) {
+    snap.reset_rest(data);
     for (node, channel) in &clip.channels {
         if !channel.rotation.is_empty() {
             snap.rotations[*node] = match &channel.rotation_times {
@@ -104,7 +108,6 @@ pub(crate) fn sample(data: &ModelData, clip: &RuntimeClip, t: f32) -> NodeSnapsh
             };
         }
     }
-    snap
 }
 
 /// 把披风四元数分解为渲染端欧拉 (x, z)：目标旋转 = rotation(x, π, z)，
@@ -312,7 +315,7 @@ mod tests {
                     continue;
                 }
                 for key in channel.rotation.iter() {
-                    let q = flip_quat(Quat::from_xyzw(key[0], key[1], key[2], key[3]));
+                    let q = flip_quat(*key);
                     let e = cape_euler(q);
                     let restored = rotation(e.x, std::f32::consts::PI, e.y);
                     // 四元数双覆盖：按旋转角比较而非分量

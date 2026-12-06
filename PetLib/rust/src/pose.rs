@@ -120,6 +120,20 @@ impl NodeSnapshot {
         }
     }
 
+    pub(crate) fn reset_rest(&mut self, model: &ModelData) {
+        self.translations.clear();
+        self.translations
+            .extend(model.nodes.iter().map(|node| node.rest_translation));
+        self.rotations.clear();
+        self.rotations.resize(model.nodes.len(), Quat::IDENTITY);
+    }
+
+    /// 复用现有容量复制另一姿态。
+    fn copy_from(&mut self, other: &Self) {
+        self.translations.clone_from(&other.translations);
+        self.rotations.clone_from(&other.rotations);
+    }
+
     /// 将另一姿态按权重混入当前快照，复用已有节点数组。
     pub(crate) fn blend_in_place(&mut self, other: &Self, t: f32) {
         for (current, incoming) in self.translations.iter_mut().zip(&other.translations) {
@@ -308,6 +322,8 @@ pub struct Skeleton {
     pub rotations: Vec<Quat>,
     /// 混合后的目标姿态（注视合成与测试读取）
     targets: NodeSnapshot,
+    /// 单条轨道采样与静止回退的复用缓冲
+    scratch: NodeSnapshot,
     /// 头部最终局部旋转（注视平滑状态）
     head_slerp: Quat,
     /// 披风欧拉 z 的当前值（行走通道的 "保持当前" 语义）
@@ -358,7 +374,8 @@ impl Skeleton {
             squash_phase: None,
             translations: rest.translations.clone(),
             rotations: rest.rotations.clone(),
-            targets: rest,
+            targets: rest.clone(),
+            scratch: rest,
             head_slerp: Quat::IDENTITY,
             cape_z: 0.,
             squash: 1.,
@@ -560,42 +577,65 @@ impl Skeleton {
     }
 
     /// 静止姿态：全部节点取静止 TR，披风取骨架基准欧拉 (0.06π, 0)。
-    fn rest_snapshot(&self) -> NodeSnapshot {
-        let mut rest = NodeSnapshot::rest(&self.model);
-        if let Some(cape) = self.joints.cape {
-            rest.rotations[cape] = clip::cape_quat(std::f32::consts::PI * 0.06, 0.);
+    fn rest_snapshot_into(model: &ModelData, joints: &Joints, snap: &mut NodeSnapshot) {
+        snap.reset_rest(model);
+        if let Some(cape) = joints.cape {
+            snap.rotations[cape] = clip::cape_quat(std::f32::consts::PI * 0.06, 0.);
         }
-        rest
     }
 
-    fn sample_track(&self, track: &Track, cape_z: f32) -> NodeSnapshot {
+    fn sample_track_into(
+        model: &ModelData,
+        idle_clips: &IdleClips,
+        sub_indices: &[usize],
+        joints: &Joints,
+        track: &Track,
+        cape_z: f32,
+        snap: &mut NodeSnapshot,
+    ) {
         match track.source {
             Source::Idle => {
-                let Some(idle) = self.model.clip("idle") else {
-                    return self.rest_snapshot();
+                let Some(idle) = model.clip("idle") else {
+                    Self::rest_snapshot_into(model, joints, snap);
+                    return;
                 };
-                clip::sample(&self.model, idle, self.idle_clips.base_time)
+                clip::sample_into(model, idle, idle_clips.base_time, snap);
             }
-            Source::Walking => self.snapshot_from_frame(evaluate_walking(track.time), cape_z),
+            Source::Walking => {
+                Self::snapshot_from_frame_into(
+                    model,
+                    joints,
+                    evaluate_walking(track.time),
+                    cape_z,
+                    snap,
+                );
+            }
             Source::Sub(index) => {
-                let Some(&clip_index) = self.sub_indices.get(index) else {
-                    return self.rest_snapshot();
+                let Some(&clip_index) = sub_indices.get(index) else {
+                    Self::rest_snapshot_into(model, joints, snap);
+                    return;
                 };
-                clip::sample(&self.model, &self.model.clips[clip_index], track.time)
+                clip::sample_into(model, &model.clips[clip_index], track.time, snap);
             }
             Source::Interact => {
-                let Some(interact) = self.model.clip("interact") else {
-                    return self.rest_snapshot();
+                let Some(interact) = model.clip("interact") else {
+                    Self::rest_snapshot_into(model, joints, snap);
+                    return;
                 };
-                clip::sample(&self.model, interact, track.time)
+                clip::sample_into(model, interact, track.time, snap);
             }
         }
     }
 
     /// 把行走等程序化欧拉帧折算成节点局部姿态（GLTF 基）。
-    fn snapshot_from_frame(&self, frame: AnimFrame, cape_z: f32) -> NodeSnapshot {
-        let mut snap = self.rest_snapshot();
-        let joints = self.joints;
+    fn snapshot_from_frame_into(
+        model: &ModelData,
+        joints: &Joints,
+        frame: AnimFrame,
+        cape_z: f32,
+        snap: &mut NodeSnapshot,
+    ) {
+        Self::rest_snapshot_into(model, joints, snap);
         if let Some(body) = joints.body {
             snap.rotations[body] = rotation(frame.body_rot.x, frame.body_rot.y, frame.body_rot.z);
             snap.translations[body] = frame.body_pos;
@@ -619,24 +659,32 @@ impl Skeleton {
         if let Some(cape) = joints.cape {
             snap.rotations[cape] = clip::cape_quat(frame.cape_x, frame.cape_z.unwrap_or(cape_z));
         }
-        snap
     }
 
     /// 按权重混合所有轨道，权重之和不足 1 的部分回落到静止姿态
-    fn blended(&self) -> NodeSnapshot {
+    fn blended(&mut self) {
         let cape_z = self.cape_z;
         let mut acc_weight = 0.;
-        let mut acc: Option<NodeSnapshot> = None;
+        let mut has_acc = false;
         for track in &self.tracks {
             if track.weight <= 0. {
                 continue;
             }
-            let pose = self.sample_track(track, cape_z);
-            match &mut acc {
-                None => acc = Some(pose),
-                Some(current) => {
-                    current.blend_in_place(&pose, track.weight / (acc_weight + track.weight));
-                }
+            Self::sample_track_into(
+                &self.model,
+                &self.idle_clips,
+                &self.sub_indices,
+                &self.joints,
+                track,
+                cape_z,
+                &mut self.scratch,
+            );
+            if has_acc {
+                self.targets
+                    .blend_in_place(&self.scratch, track.weight / (acc_weight + track.weight));
+            } else {
+                self.targets.copy_from(&self.scratch);
+                has_acc = true;
             }
             acc_weight += track.weight;
         }
@@ -645,20 +693,28 @@ impl Skeleton {
             if st.weight <= 0. {
                 continue;
             }
-            let pose = clip::sample(&self.model, &self.model.clips[st.clip], st.time);
-            match &mut acc {
-                None => acc = Some(pose),
-                Some(current) => {
-                    current.blend_in_place(&pose, st.weight / (acc_weight + st.weight));
-                }
+            clip::sample_into(
+                &self.model,
+                &self.model.clips[st.clip],
+                st.time,
+                &mut self.scratch,
+            );
+            if has_acc {
+                self.targets
+                    .blend_in_place(&self.scratch, st.weight / (acc_weight + st.weight));
+            } else {
+                self.targets.copy_from(&self.scratch);
+                has_acc = true;
             }
             acc_weight += st.weight;
         }
-        let mut result = acc.unwrap_or_else(|| self.rest_snapshot());
         if acc_weight < 1. {
-            result.blend_in_place(&self.rest_snapshot(), 1. - acc_weight);
+            Self::rest_snapshot_into(&self.model, &self.joints, &mut self.scratch);
+            if !has_acc {
+                self.targets.copy_from(&self.scratch);
+            }
+            self.targets.blend_in_place(&self.scratch, 1. - acc_weight);
         }
-        result
     }
 
     /// 逐帧推进。
@@ -674,10 +730,9 @@ impl Skeleton {
         // 负间隔非法：平滑系数与动画进度都不允许倒退。
         let dt = dt.max(0.);
         self.advance(dt);
-        let targets = self.blended();
-        self.translations.clone_from(&targets.translations);
-        self.rotations.clone_from(&targets.rotations);
-        self.targets = targets;
+        self.blended();
+        self.translations.clone_from(&self.targets.translations);
+        self.rotations.clone_from(&self.targets.rotations);
 
         // 整体偏航平滑。
         self.model_yaw += (self.yaw_target - self.model_yaw) * (1. - (-dt / self.tau_yaw).exp());
@@ -1372,6 +1427,34 @@ mod tests {
         let expected = rotation(f.arms[0].x, f.arms[0].y, f.arms[0].z);
         let arm_l = s.model.joint("Left_Arm").unwrap();
         assert!(s.rotations[arm_l].abs_diff_eq(expected, 1e-4));
+    }
+
+    #[test]
+    fn snapshot_buffers_survive_track_changes() {
+        let mut s = skeleton();
+        let view = Vec2::new(450., 525.);
+        let buffers = |s: &Skeleton| {
+            (
+                s.translations.as_ptr(),
+                s.rotations.as_ptr(),
+                s.targets.translations.as_ptr(),
+                s.targets.rotations.as_ptr(),
+                s.scratch.translations.as_ptr(),
+                s.scratch.rotations.as_ptr(),
+            )
+        };
+        let expected = buffers(&s);
+        // 覆盖单轨道、交叉淡化与一次性动作。
+        for i in 0..240 {
+            if i == 30 {
+                s.play_animation(AnimationId::Walking, 1., true);
+            }
+            if i == 90 {
+                s.play_interact();
+            }
+            s.update(view, i as f32 / 60., 1. / 60.);
+            assert_eq!(buffers(&s), expected);
+        }
     }
 
     #[test]

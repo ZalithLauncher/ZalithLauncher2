@@ -2,6 +2,8 @@
 //! z-buffer 逐像素混合，末端经盒式降采样输出预乘 RGBA（Android Bitmap 原生格式）。
 
 use glam::{Mat4, Vec2, Vec3};
+#[cfg(target_os = "android")]
+use glam::Vec4;
 use std::sync::{Arc, OnceLock};
 
 use crate::lighting::Lighting;
@@ -166,6 +168,28 @@ pub(crate) fn legacy_basis_with_distance(view: Vec2, distance: f32) -> ViewBasis
     basis
 }
 
+/// legacy 正交投影矩阵，深度保持 CPU 光栅的“越小越近”约定。
+#[cfg(target_os = "android")]
+pub(crate) fn legacy_view_projection(width: f32, height: f32, distance: f32) -> Mat4 {
+    let basis = legacy_basis_with_distance(Vec2::new(width, height), distance);
+    let sx = 2. * basis.scale / width;
+    let sy = 2. * basis.scale / height;
+    // 模型范围远小于 256 个顶点单位，线性映射不会触碰近远裁剪面。
+    let depth = 1. / 256.;
+    let (right, up, dir, origin) = (basis.right, basis.up, basis.dir, basis.origin);
+    Mat4::from_cols(
+        Vec4::new(right.x * sx, up.x * sy, -dir.x * depth, 0.),
+        Vec4::new(right.y * sx, up.y * sy, -dir.y * depth, 0.),
+        Vec4::new(right.z * sx, up.z * sy, -dir.z * depth, 0.),
+        Vec4::new(
+            -right.dot(origin) * sx,
+            -up.dot(origin) * sy,
+            dir.dot(origin) * depth,
+            1.,
+        ),
+    )
+}
+
 /// 无纹理槽位哨兵：该材质本帧不绘制。
 const NO_TEXTURE: u32 = u32::MAX;
 
@@ -183,8 +207,7 @@ pub(crate) struct CollectScratch {
     world: Vec<Option<Mat4>>,
     chain: Vec<usize>,
     slots: Vec<u32>,
-    /// 外层绘制项下标与排序深度；存下标可避免缓冲引用模型数据。
-    layers: Vec<(usize, f32)>,
+    vertices: Vec<TransformedVertex>,
 }
 
 /// 光栅化三角形：投影后屏幕坐标、纹理像素坐标与光照明暗系数。
@@ -200,6 +223,12 @@ pub(crate) struct Tri {
     pub(crate) instance: u32,
 }
 
+#[derive(Clone, Copy)]
+struct TransformedVertex {
+    position: Vec3,
+    uv: Vec2,
+}
+
 /// 调试用部件变换快照：类型、包围盒尺寸与列主序世界矩阵
 /// （平移列为包围盒中心的变换结果）。
 pub(crate) struct PartTransform {
@@ -209,7 +238,7 @@ pub(crate) struct PartTransform {
 }
 
 /// 压扁以脚底为锚，双脚下沉为零，头顶随脉冲下压；叠加整体偏航。
-fn global_transform(pose: &Skeleton) -> Mat4 {
+pub(crate) fn global_transform(pose: &Skeleton) -> Mat4 {
     Mat4::from_rotation_y(pose.model_yaw() + pose::front_yaw())
         * Mat4::from_translation(Vec3::Y * -12.)
         * Mat4::from_scale(Vec3::new(1., pose.squash, 1.))
@@ -228,7 +257,7 @@ fn local_matrix(data: &ModelData, pose: &Skeleton, node: usize) -> Mat4 {
 }
 
 /// 沿父链上溯并自顶向下 memoize 节点世界矩阵。
-fn node_world(
+pub(crate) fn node_world(
     data: &ModelData,
     pose: &Skeleton,
     global: Mat4,
@@ -269,10 +298,7 @@ pub(crate) fn collect_tris(
     table: &mut Vec<Arc<Texture>>,
     out: &mut Vec<Tri>,
 ) {
-    let view = legacy_basis_with_distance(
-        Vec2::new(width as f32, height as f32),
-        camera_distance,
-    );
+    let view = legacy_basis_with_distance(Vec2::new(width as f32, height as f32), camera_distance);
     collect_tris_view(
         skeleton,
         scene,
@@ -299,13 +325,65 @@ pub(crate) fn collect_tris_view(
     table: &mut Vec<Arc<Texture>>,
     out: &mut Vec<Tri>,
 ) {
+    collect_tris_view_impl::<false>(
+        skeleton,
+        scene,
+        light,
+        view,
+        instance_matrix,
+        instance_id,
+        scratch,
+        table,
+        out,
+    );
+}
+
+#[cfg(test)]
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn collect_tris_with_duplicate_layers(
+    skeleton: &Skeleton,
+    scene: &SceneParams,
+    light: &Lighting,
+    width: usize,
+    height: usize,
+    camera_distance: f32,
+    scratch: &mut CollectScratch,
+    table: &mut Vec<Arc<Texture>>,
+    out: &mut Vec<Tri>,
+) {
+    let view = legacy_basis_with_distance(Vec2::new(width as f32, height as f32), camera_distance);
+    collect_tris_view_impl::<true>(
+        skeleton,
+        scene,
+        light,
+        &view,
+        Mat4::IDENTITY,
+        0,
+        scratch,
+        table,
+        out,
+    );
+}
+
+#[allow(clippy::too_many_arguments)]
+fn collect_tris_view_impl<const DUPLICATE_LAYERS: bool>(
+    skeleton: &Skeleton,
+    scene: &SceneParams,
+    light: &Lighting,
+    view: &ViewBasis,
+    instance_matrix: Mat4,
+    instance_id: u32,
+    scratch: &mut CollectScratch,
+    table: &mut Vec<Arc<Texture>>,
+    out: &mut Vec<Tri>,
+) {
     let data = scene.data;
     let global = instance_matrix * global_transform(skeleton);
     let CollectScratch {
         world,
         chain,
         slots,
-        layers,
+        vertices,
     } = scratch;
     world.clear();
     world.resize(data.nodes.len(), None);
@@ -325,7 +403,7 @@ pub(crate) fn collect_tris_view(
     }
     let slot_of = |item: &DrawItem| slots.get(item.material).copied().unwrap_or(NO_TEXTURE);
 
-    // 基础网格按树先序绘制；半透明外层最后按相机深度排序（对齐 three.js 行为）。
+    // 保持树先序；外层与基础层共用同一趟组装，避免重复提交相同三角形。
     for item in &data.draw_list {
         if item.layer && !scene.outer_layer {
             continue;
@@ -342,11 +420,13 @@ pub(crate) fn collect_tris_view(
             slot_of(item),
             instance_id,
             world_of(item.node),
+            vertices,
             out,
         );
     }
-    layers.clear();
-    if scene.outer_layer {
+    // 仅供回归测试复现旧实现：重复的外层会被相同深度拦截，不改变输出。
+    if DUPLICATE_LAYERS && scene.outer_layer {
+        let mut layers = Vec::new();
         for (index, item) in data.draw_list.iter().enumerate() {
             if !item.layer || slot_of(item) == NO_TEXTURE {
                 continue;
@@ -355,7 +435,6 @@ pub(crate) fn collect_tris_view(
             let z = view.project_view(w.transform_point3(item.center)).0.z;
             layers.push((index, z));
         }
-        // 深度相同时保持绘制序；不稳定排序配合下标决胜无需额外分配。
         layers.sort_unstable_by(|a, b| b.1.total_cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
         for &(index, _) in layers.iter() {
             let item = &data.draw_list[index];
@@ -368,6 +447,7 @@ pub(crate) fn collect_tris_view(
                 slot_of(item),
                 instance_id,
                 world_of(item.node),
+                vertices,
                 out,
             );
         }
@@ -387,6 +467,7 @@ fn emit_item(
     slot: u32,
     instance_id: u32,
     world: Mat4,
+    vertices: &mut Vec<TransformedVertex>,
     out: &mut Vec<Tri>,
 ) {
     let primitive = data.primitive(item);
@@ -395,12 +476,18 @@ fn emit_item(
         .expect("emitting item without texture");
     let (tw, th) = (texture.width as f32, texture.height as f32);
 
+    // 索引共享的顶点只变换和换算 UV 一次。
+    vertices.clear();
+    vertices.extend(
+        (0..primitive.positions.len()).map(|index| TransformedVertex {
+            position: world.transform_point3(Vec3::from(primitive.positions[index])),
+            uv: Vec2::new(primitive.uvs[index][0] * tw, primitive.uvs[index][1] * th),
+        }),
+    );
     for idx in primitive.indices.chunks_exact(3) {
         let i = [idx[0] as usize, idx[1] as usize, idx[2] as usize];
-        let positions: [Vec3; 3] =
-            i.map(|k| world.transform_point3(Vec3::from(primitive.positions[k])));
-        let uvs: [Vec2; 3] =
-            i.map(|k| Vec2::new(primitive.uvs[k][0] * tw, primitive.uvs[k][1] * th));
+        let positions = i.map(|index| vertices[index].position);
+        let uvs = i.map(|index| vertices[index].uv);
         // 法线随世界旋转（压扁为轴向对齐缩放，归一化后方向不变）
         let normal = world
             .transform_vector3(Vec3::from(primitive.normals[i[0]]))
@@ -551,21 +638,43 @@ pub struct Frame {
     tris: Vec<Tri>,
     scratch: CollectScratch,
     table: Vec<Arc<Texture>>,
+    /// 光栅准备与条带分箱同样跨帧复用容量。
+    prepared: Vec<PreparedTri>,
+    band_tris: Vec<Vec<u32>>,
+    raster_jobs: Vec<RasterJob>,
+    jobs: Vec<pool::Job>,
 }
 
 impl Frame {
     pub fn new(w: usize, h: usize) -> Self {
+        Self::with_instances(w, h, true)
+    }
+
+    /// 单人物路径不需要实例拾取，避免分配并清理整幅实例缓冲。
+    pub fn new_without_instances(w: usize, h: usize) -> Self {
+        Self::with_instances(w, h, false)
+    }
+
+    fn with_instances(w: usize, h: usize, with_instances: bool) -> Self {
         Self {
             width: w,
             height: h,
             pixels: vec![0; w * h * 4],
             depth: vec![f32::INFINITY; w * h],
-            instances: vec![0; w * h],
+            instances: if with_instances {
+                vec![0; w * h]
+            } else {
+                Vec::new()
+            },
             bounds: [0; 4],
             resample: None,
             tris: Vec::new(),
             scratch: CollectScratch::default(),
             table: Vec::new(),
+            prepared: Vec::new(),
+            band_tris: Vec::new(),
+            raster_jobs: Vec::new(),
+            jobs: Vec::new(),
         }
     }
 
@@ -629,13 +738,21 @@ impl Frame {
                 let row = y * self.width;
                 self.pixels[(row + left) * 4..(row + right) * 4].fill(0);
                 self.depth[row + left..row + right].fill(f32::INFINITY);
-                self.instances[row + left..row + right].fill(0);
+                if !self.instances.is_empty() {
+                    self.instances[row + left..row + right].fill(0);
+                }
             }
         }
         let empty = [self.width as i32, self.height as i32, 0, 0];
         self.bounds = empty;
 
-        let threads = if tris.is_empty() {
+        let mut prepared = std::mem::take(&mut self.prepared);
+        prepared.clear();
+        prepared.extend(
+            tris.iter()
+                .filter_map(|tri| PreparedTri::new(tri, self.width, self.height)),
+        );
+        let threads = if prepared.is_empty() {
             1
         } else {
             raster_threads(self.width, self.height)
@@ -650,45 +767,57 @@ impl Frame {
                 depth: &mut self.depth[..],
                 instances,
                 width: self.width,
-                height: self.height,
                 start_row: 0,
                 end_row: self.height,
                 bounds: empty,
             };
-            for tri in tris {
+            for tri in &prepared {
                 let tex = textures[tri.tex as usize].as_ref();
-                triangle(
-                    &mut band,
-                    tri.p,
-                    tri.w,
-                    tri.uv,
-                    tri.instance,
-                    tex,
-                    light.lut(tri.shade),
-                );
+                triangle(&mut band, tri, tex, light.lut(tri.shade));
             }
             self.bounds = band.bounds;
+            self.prepared = prepared;
             return;
         }
 
         let width = self.width;
         let height = self.height;
-        let band_count = threads * 4;
-        let rows_per_band = height.div_ceil(band_count);
+        let rows_per_band = height.div_ceil(threads * 4);
+        let band_count = height.div_ceil(rows_per_band);
+        let mut band_tris = std::mem::take(&mut self.band_tris);
+        band_tris.resize_with(band_count, Vec::new);
+        for indices in &mut band_tris {
+            indices.clear();
+        }
+        // 按原顺序向相交条带写入索引，保持同一像素上的三角形绘制顺序。
+        for (index, tri) in prepared.iter().enumerate() {
+            let first_band = tri.min_y / rows_per_band;
+            let last_band = (tri.max_y - 1) / rows_per_band;
+            for band in &mut band_tris[first_band..=last_band] {
+                band.push(index as u32);
+            }
+        }
+
         let instances_ptr = if pick {
             self.instances.as_mut_ptr()
         } else {
             std::ptr::null_mut()
         };
-        let mut raster_jobs: Vec<RasterJob> = Vec::with_capacity(band_count);
-        let mut start_row = 0;
-        while start_row < height {
+        let mut raster_jobs = std::mem::take(&mut self.raster_jobs);
+        raster_jobs.clear();
+        for (band_index, indices) in band_tris.iter().enumerate() {
+            if indices.is_empty() {
+                continue;
+            }
+            let start_row = band_index * rows_per_band;
             let end_row = (start_row + rows_per_band).min(height);
             raster_jobs.push(RasterJob {
-                tris: tris.as_ptr(),
-                tris_len: tris.len(),
-                textures,
-                light,
+                tris: prepared.as_ptr(),
+                tris_len: prepared.len(),
+                indices: indices.as_ptr(),
+                indices_len: indices.len(),
+                textures: textures as *const [Arc<Texture>],
+                light: light as *const Lighting,
                 pixels: self.pixels.as_mut_ptr(),
                 depth: self.depth.as_mut_ptr(),
                 instances: instances_ptr,
@@ -698,31 +827,35 @@ impl Frame {
                 end_row,
                 bounds: empty,
             });
-            start_row = end_row;
         }
-        let jobs: Vec<pool::Job> = raster_jobs
-            .iter_mut()
-            .map(|job| pool::Job {
-                run: run_raster_job,
-                arg: (job as *mut RasterJob).cast(),
-            })
-            .collect();
+        let mut jobs = std::mem::take(&mut self.jobs);
+        jobs.clear();
+        jobs.extend(raster_jobs.iter_mut().map(|job| pool::Job {
+            run: run_raster_job,
+            arg: (job as *mut RasterJob).cast(),
+        }));
         pool::run_jobs(&jobs, threads - 1);
         self.bounds = raster_jobs
             .iter()
             .map(|job| job.bounds)
             .reduce(merge_bounds)
             .unwrap_or(empty);
+        self.prepared = prepared;
+        self.band_tris = band_tris;
+        self.raster_jobs = raster_jobs;
+        self.jobs = jobs;
     }
 }
 
 /// 并行光栅任务的共享上下文。
-struct RasterJob<'a> {
-    tris: *const Tri,
+struct RasterJob {
+    tris: *const PreparedTri,
     tris_len: usize,
+    indices: *const u32,
+    indices_len: usize,
     /// 帧级纹理表（槽位 = Tri.tex）
-    textures: &'a [Arc<Texture>],
-    light: &'a Lighting,
+    textures: *const [Arc<Texture>],
+    light: *const Lighting,
     pixels: *mut u8,
     depth: *mut f32,
     /// 每像素实例 id；空指针表示不拾取
@@ -758,27 +891,20 @@ unsafe fn run_raster_job(arg: *mut ()) {
         ),
         instances,
         width: job.width,
-        height: job.height,
         start_row: job.start_row,
         end_row: job.end_row,
         bounds: [job.width as i32, job.height as i32, 0, 0],
     };
-    // SAFETY: tris/textures/light 来自提交方调用栈，任务期间有效；
-    // 三角形的槽位必指向表内存在的纹理（无纹理材质的绘制项不入列）。
+    // SAFETY: tris/indices/textures/light 来自提交方调用栈，任务期间有效；
+    // 索引来自分箱阶段，三角形的槽位必指向表内存在的纹理。
     let tris = std::slice::from_raw_parts(job.tris, job.tris_len);
-    let textures = job.textures;
-    let light = job.light;
-    for tri in tris {
+    let indices = std::slice::from_raw_parts(job.indices, job.indices_len);
+    let textures = &*job.textures;
+    let light = &*job.light;
+    for &index in indices {
+        let tri = &tris[index as usize];
         let tex = textures[tri.tex as usize].as_ref();
-        triangle(
-            &mut band,
-            tri.p,
-            tri.w,
-            tri.uv,
-            tri.instance,
-            tex,
-            light.lut(tri.shade),
-        );
+        triangle(&mut band, tri, tex, light.lut(tri.shade));
     }
     job.bounds = band.bounds;
 }
@@ -789,7 +915,6 @@ struct Band<'a> {
     depth: &'a mut [f32],
     instances: Option<&'a mut [u32]>,
     width: usize,
-    height: usize,
     start_row: usize,
     end_row: usize,
     /// 区间内的写入包围盒
@@ -871,98 +996,175 @@ fn read_sysfs_f32(path: String) -> Option<f32> {
     std::fs::read_to_string(path).ok()?.trim().parse().ok()
 }
 
-/// 光栅化三角形。`uv` 为纹理像素坐标（新路径由网格归一化 UV 直接换算）；
-/// `w` 全零走仿射插值（正交），非零走透视校正插值。
+/// 与条带无关的三角形数据只准备一次；条带只重复与自身起点有关的初始化。
+struct PreparedTri {
+    p: [Vec3; 3],
+    shade: f32,
+    tex: u32,
+    instance: u32,
+    min_x: usize,
+    max_x: usize,
+    min_y: usize,
+    max_y: usize,
+    inv_area: f32,
+    ax: f32,
+    ay: f32,
+    cx: f32,
+    cy: f32,
+    za: f32,
+    zc: f32,
+    iw1: f32,
+    iwa: f32,
+    iwc: f32,
+    uw1: Vec2,
+    tuw_a: Vec2,
+    tuw_c: Vec2,
+    edges: [(i64, i64, i64); 3],
+    steps: [i64; 3],
+}
+
+impl PreparedTri {
+    fn new(tri: &Tri, width: usize, height: usize) -> Option<Self> {
+        let p = tri.p;
+        let w = tri.w;
+        let uv = tri.uv;
+        let area = edge(p[0], p[1], p[2]);
+        if area.abs() < 0.0001 {
+            return None;
+        }
+        let min_x = p
+            .iter()
+            .map(|p| p.x)
+            .fold(f32::INFINITY, f32::min)
+            .floor()
+            .max(0.) as usize;
+        let max_x = p
+            .iter()
+            .map(|p| p.x)
+            .fold(f32::NEG_INFINITY, f32::max)
+            .ceil()
+            .min(width as f32) as usize;
+        let min_y = p
+            .iter()
+            .map(|p| p.y)
+            .fold(f32::INFINITY, f32::min)
+            .floor()
+            .max(0.) as usize;
+        let max_y = p
+            .iter()
+            .map(|p| p.y)
+            .fold(f32::NEG_INFINITY, f32::max)
+            .ceil()
+            .min(height as f32) as usize;
+        if min_x >= max_x || min_y >= max_y {
+            return None;
+        }
+        let inv_area = area.recip();
+        let ax = -(p[2].y - p[1].y) * inv_area;
+        let ay = (p[2].x - p[1].x) * inv_area;
+        let cx = -(p[1].y - p[0].y) * inv_area;
+        let cy = (p[1].x - p[0].x) * inv_area;
+        let za = p[0].z - p[1].z;
+        let zc = p[2].z - p[1].z;
+        // 透视校正插值 (u/w, v/w, 1/w)；仿射路径退化为直通。
+        let persp = w[0] != 0.;
+        let (iw0, iw1, iw2) = if persp {
+            (1. / w[0], 1. / w[1], 1. / w[2])
+        } else {
+            (1., 1., 1.)
+        };
+        let iwa = iw0 - iw1;
+        let iwc = iw2 - iw1;
+        let uw1 = Vec2::new(uv[1].x * iw1, uv[1].y * iw1);
+        let tuw_a = Vec2::new(uv[0].x * iw0 - uw1.x, uv[0].y * iw0 - uw1.y);
+        let tuw_c = Vec2::new(uv[2].x * iw2 - uw1.x, uv[2].y * iw2 - uw1.y);
+        // 定点、半开覆盖：共享边恰有一个归属者，外层斜边不重复混合。
+        let points = p.map(|v| {
+            (
+                (v.x as f64 * 256.).round() as i64,
+                (v.y as f64 * 256.).round() as i64,
+            )
+        });
+        let edges = [(0, 1), (1, 2), (2, 0)].map(|(i, j)| {
+            let (s, e) = if area > 0. {
+                (points[i], points[j])
+            } else {
+                (points[j], points[i])
+            };
+            let dx = e.0 - s.0;
+            let dy = e.1 - s.1;
+            let bias = if dy < 0 || (dy == 0 && dx > 0) { 0 } else { -1 };
+            (
+                dx,
+                dy,
+                dx * (min_y as i64 * 256 + 128 - s.1) - dy * (min_x as i64 * 256 + 128 - s.0)
+                    + bias,
+            )
+        });
+        let steps = edges.map(|(_, dy, _)| dy * 256);
+        Some(Self {
+            p,
+            shade: tri.shade,
+            tex: tri.tex,
+            instance: tri.instance,
+            min_x,
+            max_x,
+            min_y,
+            max_y,
+            inv_area,
+            ax,
+            ay,
+            cx,
+            cy,
+            za,
+            zc,
+            iw1,
+            iwa,
+            iwc,
+            uw1,
+            tuw_a,
+            tuw_c,
+            edges,
+            steps,
+        })
+    }
+}
+
+/// 光栅化一个已准备的三角形。
 fn triangle(
     band: &mut Band,
-    p: [Vec3; 3],
-    w: [f32; 3],
-    uv: [Vec2; 3],
-    instance: u32,
+    prepared: &PreparedTri,
     tex: &Texture,
     lut: &[[u8; 256]; 3],
 ) {
-    let area = edge(p[0], p[1], p[2]);
-    if area.abs() < 0.0001 {
-        return;
-    }
-    let minx = p
-        .iter()
-        .map(|p| p.x)
-        .fold(f32::INFINITY, f32::min)
-        .floor()
-        .max(0.) as usize;
-    let maxx = p
-        .iter()
-        .map(|p| p.x)
-        .fold(f32::NEG_INFINITY, f32::max)
-        .ceil()
-        .min(band.width as f32) as usize;
-    let miny = p
-        .iter()
-        .map(|p| p.y)
-        .fold(f32::INFINITY, f32::min)
-        .floor()
-        .max(0.)
-        .max(band.start_row as f32) as usize;
-    let maxy = p
-        .iter()
-        .map(|p| p.y)
-        .fold(f32::NEG_INFINITY, f32::max)
-        .ceil()
-        .min(band.height as f32)
-        .min(band.end_row as f32) as usize;
+    let p = prepared.p;
+    let minx = prepared.min_x;
+    let maxx = prepared.max_x;
+    let miny = prepared.min_y.max(band.start_row);
+    let maxy = prepared.max_y.min(band.end_row);
     if minx >= maxx || miny >= maxy {
         return;
     }
-    let inv_area = area.recip();
-    let ax = -(p[2].y - p[1].y) * inv_area;
-    let ay = (p[2].x - p[1].x) * inv_area;
-    let cx = -(p[1].y - p[0].y) * inv_area;
-    let cy = (p[1].x - p[0].x) * inv_area;
+    // 保留原实现的条带起点浮点初始化，避免改变插值舍入。
     let origin = Vec3::new(minx as f32 + 0.5, miny as f32 + 0.5, 0.);
-    let a0 = edge(p[1], p[2], origin) * inv_area;
-    let c0 = edge(p[0], p[1], origin) * inv_area;
-    let za = p[0].z - p[1].z;
-    let zc = p[2].z - p[1].z;
-    // 透视校正：屏幕线性插值 (u/w, v/w, 1/w)，逐像素除回。
-    // 仿射路径 w 全 1，插值退化为直通（x*1.0 逐位精确）。
-    let persp = w[0] != 0.;
-    let (iw0, iw1, iw2) = if persp {
-        (1. / w[0], 1. / w[1], 1. / w[2])
-    } else {
-        (1., 1., 1.)
-    };
-    let iwa = iw0 - iw1;
-    let iwc = iw2 - iw1;
-    let uw1 = Vec2::new(uv[1].x * iw1, uv[1].y * iw1);
-    let tuw_a = Vec2::new(uv[0].x * iw0 - uw1.x, uv[0].y * iw0 - uw1.y);
-    let tuw_c = Vec2::new(uv[2].x * iw2 - uw1.x, uv[2].y * iw2 - uw1.y);
-    // 定点、半开覆盖：共享边恰有一个归属者，外层斜边不重复混合。
-    let points = p.map(|v| {
-        (
-            (v.x as f64 * 256.).round() as i64,
-            (v.y as f64 * 256.).round() as i64,
-        )
-    });
-    let edges = [(0, 1), (1, 2), (2, 0)].map(|(i, j)| {
-        let (s, e) = if area > 0. {
-            (points[i], points[j])
-        } else {
-            (points[j], points[i])
-        };
-        let dx = e.0 - s.0;
-        let dy = e.1 - s.1;
-        let bias = if dy < 0 || (dy == 0 && dx > 0) { 0 } else { -1 };
-        (
-            dx,
-            dy,
-            dx * (miny as i64 * 256 + 128 - s.1) - dy * (minx as i64 * 256 + 128 - s.0) + bias,
-        )
-    });
-    // 逐像素 x 步进的覆盖增量（dy·256 为移位常量乘），纯整数增量免乘法
-    let steps = edges.map(|(_, dy, _)| dy * 256);
+    let a0 = edge(p[1], p[2], origin) * prepared.inv_area;
+    let c0 = edge(p[0], p[1], origin) * prepared.inv_area;
     let tex_w = tex.width as usize;
+    let edges = prepared.edges;
+    let steps = prepared.steps;
+    let ax = prepared.ax;
+    let ay = prepared.ay;
+    let cx = prepared.cx;
+    let cy = prepared.cy;
+    let za = prepared.za;
+    let zc = prepared.zc;
+    let iw1 = prepared.iw1;
+    let iwa = prepared.iwa;
+    let iwc = prepared.iwc;
+    let uw1 = prepared.uw1;
+    let tuw_a = prepared.tuw_a;
+    let tuw_c = prepared.tuw_c;
+    let instance = prepared.instance;
     for y in miny..maxy {
         let row = (y - band.start_row) * band.width;
         let depth_row = &mut band.depth[row + minx..row + maxx];
@@ -971,7 +1173,7 @@ fn triangle(
             .instances
             .as_deref_mut()
             .map(|s| &mut s[row + minx..row + maxx]);
-        let step_y = (y - miny) as i64 * 256;
+        let step_y = (y - prepared.min_y) as i64 * 256;
         let mut coverage = edges.map(|(dx, _, start)| start + dx * step_y);
         let row_a = a0 + (y - miny) as f32 * ay;
         let row_c = c0 + (y - miny) as f32 * cy;
@@ -1347,7 +1549,7 @@ mod tests {
             }
         }
         frame.bounds = [2, 1, 5, 3];
-        frame.draw(&[], &[], &light, false);
+        frame.draw_collected(&[], &[], &light, false);
         assert!(frame.pixels.iter().all(|&v| v == 0));
         assert!(frame.depth.iter().all(|d| d.is_infinite()));
     }
@@ -1368,18 +1570,20 @@ mod tests {
             png
         }
 
-        fn stream(threads: usize) -> Vec<u8> {
+        fn stream(threads: usize) -> Vec<Vec<u8>> {
             TEST_THREADS.store(threads, Ordering::Relaxed);
             let mut model = crate::api::PetModel::new(&skin_png(), None).expect("model");
             model.play_animation(crate::animation::AnimationId::Walking, 1., true);
             let (w, h) = (150usize, 170usize);
-            let mut out = vec![0u8; w * h * 4];
+            let mut frames = Vec::new();
             for i in 0..40 {
+                let mut out = vec![0u8; w * h * 4];
                 model
                     .render(w, h, i as f32 / 60., 1. / 60., &mut out)
                     .unwrap();
+                frames.push(out);
             }
-            out
+            frames
         }
 
         let serial = stream(1);

@@ -561,6 +561,43 @@ pub extern "system" fn Java_com_movtery_petlib_PetLibNative_nativeRender<'local>
 }
 
 #[no_mangle]
+pub extern "system" fn Java_com_movtery_petlib_PetLibNative_nativeGlRender<'local>(
+    mut env: JNIEnv<'local>,
+    _class: JClass,
+    ptr: jlong,
+    width: jint,
+    height: jint,
+    dt: jfloat,
+) -> JString<'local> {
+    let error = catch_unwind(AssertUnwindSafe(|| {
+        // SAFETY: GL 调用与模型句柄均由当前 EGL 渲染线程独占。
+        let Some(model) = (unsafe { model_from(ptr) }) else {
+            return Some("Invalid model handle.".to_string());
+        };
+        if width <= 0 || height <= 0 {
+            return Some("OpenGL output dimensions must be positive.".to_string());
+        }
+        model.render_gl(width as usize, height as usize, dt).err()
+    }))
+    .unwrap_or_else(|_| Some("OpenGL render panicked.".to_string()));
+    error_or_null(&mut env, error)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_movtery_petlib_PetLibNative_nativeGlRelease(
+    _env: JNIEnv,
+    _class: JClass,
+    ptr: jlong,
+) {
+    guard(|| {
+        // SAFETY: 宿主在当前 EGL 上下文所在渲染线程调用释放。
+        if let Some(model) = unsafe { model_from(ptr) } {
+            model.release_gl();
+        }
+    })
+}
+
+#[no_mangle]
 pub extern "system" fn Java_com_movtery_petlib_PetLibNative_nativeHitTest(
     _env: JNIEnv,
     _class: JClass,
@@ -570,7 +607,7 @@ pub extern "system" fn Java_com_movtery_petlib_PetLibNative_nativeHitTest(
 ) -> jboolean {
     guard(|| {
         // SAFETY: 句柄由宿主渲染线程独占使用。
-        unsafe { model_from(ptr) }.is_some_and(|model| model.hit_test(x, y)) as jboolean
+        unsafe { model_from(ptr) }.is_some_and(|model| model.hit_test_current(x, y)) as jboolean
     })
 }
 
@@ -647,7 +684,9 @@ pub extern "system" fn Java_com_movtery_petlib_PetLibNative_nativeModelCreatePro
 }
 
 #[no_mangle]
-pub extern "system" fn Java_com_movtery_petlib_PetLibNative_nativeModelCreatePropWithSkin<'local>(
+pub extern "system" fn Java_com_movtery_petlib_PetLibNative_nativeModelCreatePropWithSkin<
+    'local,
+>(
     mut env: JNIEnv<'local>,
     _class: JClass,
     glb: JByteArray,
@@ -831,7 +870,9 @@ pub extern "system" fn Java_com_movtery_petlib_PetLibNative_nativeSceneSetCape<'
     let error = guard(|| {
         // SAFETY: 句柄由宿主渲染线程独占使用。
         match unsafe { scene_model(scene, id) } {
-            Ok(model) => model.set_cape(read_bytes(&mut env, &bytes).as_deref()).err(),
+            Ok(model) => model
+                .set_cape(read_bytes(&mut env, &bytes).as_deref())
+                .err(),
             Err(message) => Some(message),
         }
     });
@@ -963,7 +1004,11 @@ pub extern "system" fn Java_com_movtery_petlib_PetLibNative_nativeSceneSetGazeSc
     guard(|| {
         // SAFETY: 句柄由宿主渲染线程独占使用。
         if let Ok(model) = unsafe { scene_model(scene, id) } {
-            model.set_gaze_scene(if has_target != 0 { Some([x, y, z]) } else { None });
+            model.set_gaze_scene(if has_target != 0 {
+                Some([x, y, z])
+            } else {
+                None
+            });
         }
     })
 }
@@ -1060,9 +1105,7 @@ pub extern "system" fn Java_com_movtery_petlib_PetLibNative_nativeSceneClipIsPla
         let Ok(model) = (unsafe { scene_model(scene, id) }) else {
             return 0;
         };
-        model
-            .animation(&name)
-            .is_some_and(|anim| anim.is_playing()) as jboolean
+        model.animation(&name).is_some_and(|anim| anim.is_playing()) as jboolean
     })
 }
 

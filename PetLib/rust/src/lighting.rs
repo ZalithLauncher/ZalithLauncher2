@@ -4,9 +4,9 @@ use glam::Vec3;
 
 use crate::api::LightingParams;
 
-const LIGHT_LEVELS: usize = 128;
-const LIGHT_RANGE: f32 = 1.5;
-const LIGHT_FLOOR: f32 = 0.35;
+pub(crate) const LIGHT_LEVELS: usize = 128;
+pub(crate) const LIGHT_RANGE: f32 = 1.5;
+pub(crate) const LIGHT_FLOOR: f32 = 0.35;
 
 pub struct Lighting {
     signature: [u32; 4],
@@ -88,6 +88,31 @@ impl Lighting {
             .round()
             .clamp(0., (LIGHT_LEVELS - 1) as f32) as usize;
         &self.levels[level]
+    }
+
+    #[cfg(target_os = "android")]
+    pub(crate) fn signature(&self) -> [u32; 4] {
+        self.signature
+    }
+
+    #[cfg(target_os = "android")]
+    pub(crate) fn levels(&self) -> &[[[u8; 256]; 3]] {
+        &self.levels
+    }
+
+    #[cfg(target_os = "android")]
+    pub(crate) fn direction(&self) -> Vec3 {
+        self.direction
+    }
+
+    #[cfg(target_os = "android")]
+    pub(crate) fn contrast(&self) -> f32 {
+        self.contrast
+    }
+
+    #[cfg(target_os = "android")]
+    pub(crate) fn brightness(&self) -> f32 {
+        self.brightness
     }
 }
 

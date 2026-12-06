@@ -71,7 +71,8 @@ private fun wrapPi(angle: Float): Float {
 class PetController(
     skin: ByteArray,
     arm: ArmModel?,
-    private val defaultYaw: Float = 0f
+    private val defaultYaw: Float = 0f,
+    private val useGpu: Boolean = false
 ) : AutoCloseable {
     private val thread = HandlerThread("PetLibRender").apply { start() }
     private val handler = Handler(thread.looper)
@@ -103,6 +104,9 @@ class PetController(
     private var attachedSurface: Surface? = null
     private val surfaceRef = AtomicReference<Surface?>(null)
     private val frameInFlight = AtomicBoolean(false)
+    private var glContext: PetGlContext? = null
+    private var gpuFailed = false
+    private var gpuActive = false
     private val widthHint = AtomicInteger(0)
     private val heightHint = AtomicInteger(0)
 
@@ -323,6 +327,8 @@ class PetController(
                 startFrameLoop()
                 return@post
             }
+            // 新 surface 需要新的 EGL window surface，旧 GL 资源先在当前线程释放。
+            releaseGpuResources()
             // surface 由宿主视图持有，这里只借用，不负责释放
             surfaceRef.set(surface)
             attachedSurface = surface
@@ -342,6 +348,7 @@ class PetController(
             if (surfaceRef.getAndSet(null) != null) {
                 attachedSurface = null
             }
+            releaseGpuResources()
             stopFrameLoop()
         }
     }
@@ -357,12 +364,22 @@ class PetController(
         handler.post {
             surfaceRef.set(null)
             attachedSurface = null
+            releaseGpuResources()
             PetLibNative.nativeDestroy(ptr)
             ptr = 0
             backBuffer = null
             frontBuffer = null
         }
         handler.looper.quitSafely()
+    }
+
+    private fun releaseGpuResources() {
+        if (useGpu && ptr != 0L) {
+            PetLibNative.nativeGlRelease(ptr)
+        }
+        glContext?.release()
+        glContext = null
+        gpuActive = false
     }
 
     private fun post(block: () -> Unit) {
@@ -437,6 +454,12 @@ class PetController(
         }
         lastRenderNanos = startedNanos
 
+        if (useGpu && !gpuFailed && renderOneGlFrame(surface, width, height, dt)) {
+            surfaceFailures = 0
+            logSlowFrame(startedNanos, width, height)
+            return
+        }
+
         // surface 被系统侧失效时，lockCanvas 可能抛异常，也可能只返回 null 并由
         // native 层打印错误。先锁画布再渲染，失败帧不产生渲染开销。
         val canvas = try {
@@ -485,7 +508,30 @@ class PetController(
             return
         }
         surfaceFailures = 0
+        logSlowFrame(startedNanos, width, height)
+    }
 
+    private fun renderOneGlFrame(surface: Surface, width: Int, height: Int, dt: Float): Boolean {
+        return try {
+            val gl = glContext ?: PetGlContext.create(surface).also { glContext = it }
+            PetLibNative.nativeGlRender(ptr, width, height, dt)?.let { error ->
+                throw IllegalStateException(error)
+            }
+            check(gl.swapBuffers()) { "eglSwapBuffers failed" }
+            if (!gpuActive) {
+                gpuActive = true
+                Log.i(TAG, "GPU rendering active")
+            }
+            true
+        } catch (error: Exception) {
+            gpuFailed = true
+            Log.w(TAG, "GPU rendering failed, falling back to CPU", error)
+            releaseGpuResources()
+            false
+        }
+    }
+
+    private fun logSlowFrame(startedNanos: Long, width: Int, height: Int) {
         val costMs = (System.nanoTime() - startedNanos) / 1_000_000L
         if (costMs > 100 && startedNanos - lastSlowLogNanos > 3_000_000_000L) {
             lastSlowLogNanos = startedNanos
@@ -504,14 +550,15 @@ class PetController(
         fun create(
             skin: ByteArray,
             arm: ArmModel?,
-            defaultYaw: Float = 0f
+            defaultYaw: Float = 0f,
+            useGpu: Boolean = false
         ): PetController? {
             if (!PetLibNative.isAvailable()) {
                 Log.w(TAG, "Native library unavailable, pet preview disabled", PetLibNative.loadError())
                 return null
             }
             return try {
-                PetController(skin, arm, defaultYaw)
+                PetController(skin, arm, defaultYaw, useGpu)
             } catch (e: LinkageError) {
                 // loadLibrary 成功但首次调用解析 JNI 符号失败等边界情况
                 Log.w(TAG, "Native initialization failed, pet preview disabled", e)

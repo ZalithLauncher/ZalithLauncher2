@@ -5,6 +5,8 @@ use std::sync::Arc;
 use glam::{Vec2, Vec3};
 
 use crate::animation::AnimationId;
+#[cfg(target_os = "android")]
+use crate::android_gl::GlRenderer;
 use crate::clip::clip_duration;
 use crate::lighting::Lighting;
 use crate::model::{self, ModelData};
@@ -46,6 +48,12 @@ pub struct PetModel {
     super_sample: f32,
     /// 旧固定机位的相对距离；1 为原始取景
     camera_distance: f32,
+    #[cfg(target_os = "android")]
+    gl_renderer: Option<GlRenderer>,
+    #[cfg(target_os = "android")]
+    gl_active: bool,
+    #[cfg(target_os = "android")]
+    gl_output_size: (usize, usize),
 }
 
 impl PetModel {
@@ -69,10 +77,16 @@ impl PetModel {
             textures,
             lighting: Lighting::new(&LightingParams::default()),
             lighting_params: LightingParams::default(),
-            frame: Frame::new(1, 1),
+            frame: Frame::new_without_instances(1, 1),
             outer_layer: true,
             super_sample: 2.,
             camera_distance: 1.,
+            #[cfg(target_os = "android")]
+            gl_renderer: None,
+            #[cfg(target_os = "android")]
+            gl_active: false,
+            #[cfg(target_os = "android")]
+            gl_output_size: (0, 0),
         })
     }
 
@@ -195,6 +209,22 @@ impl PetModel {
         &mut self,
         width: usize,
         height: usize,
+        now: f32,
+        dt: f32,
+        out: &mut [u8],
+    ) -> Result<(), String> {
+        let result = self.render_impl(width, height, now, dt, out);
+        #[cfg(target_os = "android")]
+        if result.is_ok() {
+            self.gl_active = false;
+        }
+        result
+    }
+
+    fn render_impl(
+        &mut self,
+        width: usize,
+        height: usize,
         _now: f32,
         dt: f32,
         out: &mut [u8],
@@ -217,7 +247,7 @@ impl PetModel {
         let fw = ((width as f32 * self.super_sample).round() as usize).max(1);
         let fh = ((height as f32 * self.super_sample).round() as usize).max(1);
         if self.frame.width != fw || self.frame.height != fh {
-            self.frame = Frame::new(fw, fh);
+            self.frame = Frame::new_without_instances(fw, fh);
         }
         let skeleton = &self.skeleton;
         self.frame.draw_scene(
@@ -232,6 +262,74 @@ impl PetModel {
         );
         self.frame.present_into(out, width, height);
         Ok(())
+    }
+
+    /// 在当前 EGL 上下文渲染到默认 framebuffer。
+    #[cfg(target_os = "android")]
+    pub fn render_gl(&mut self, width: usize, height: usize, dt: f32) -> Result<(), String> {
+        self.gl_active = false;
+        if width == 0 || height == 0 {
+            return Err("OpenGL output dimensions must be positive.".into());
+        }
+        let view = Vec2::new(width as f32, height as f32);
+        self.skeleton.update_with_rig(
+            &GazeRig::legacy_with_distance(view, self.camera_distance),
+            dt,
+        );
+        self.lighting.prepare(&self.lighting_params);
+        if self.gl_renderer.is_none() {
+            self.gl_renderer = Some(GlRenderer::new()?);
+        }
+        let renderer = self.gl_renderer.as_mut().unwrap();
+        renderer.render(
+            &self.skeleton,
+            &self.textures,
+            &self.lighting,
+            self.outer_layer,
+            width,
+            height,
+            self.camera_distance,
+            self.super_sample,
+        )?;
+        self.gl_output_size = (width, height);
+        self.gl_active = true;
+        Ok(())
+    }
+
+    /// 显式释放 GL 对象；之后 GPU 渲染会重新 lazy 初始化。
+    #[cfg(target_os = "android")]
+    pub fn release_gl(&mut self) {
+        self.gl_active = false;
+        self.gl_output_size = (0, 0);
+        if let Some(mut renderer) = self.gl_renderer.take() {
+            renderer.release();
+        }
+    }
+
+    /// GPU 帧仅在点击时生成同姿态 CPU 命中图，不推进动画时间。
+    #[cfg(target_os = "android")]
+    pub fn hit_test_current(&mut self, x: f32, y: f32) -> bool {
+        if !self.gl_active {
+            return self.hit_test(x, y);
+        }
+        if !(0. ..1.).contains(&x) || !(0. ..1.).contains(&y) {
+            return false;
+        }
+        let (width, height) = self.gl_output_size;
+        let Some(length) = width
+            .checked_mul(height)
+            .and_then(|pixels| pixels.checked_mul(4))
+        else {
+            return false;
+        };
+        let mut out = vec![0; length];
+        if self
+            .render_impl(width, height, 0., 0., &mut out)
+            .is_err()
+        {
+            return false;
+        }
+        self.hit_test(x, y)
     }
 
     /// 归一化坐标 (0..1) 的不透明命中测试，供点按判定。
@@ -886,6 +984,64 @@ mod tests {
     }
 
     #[test]
+    fn outer_layer_is_collected_once() {
+        let (w, h) = (96usize, 96usize);
+        let mut model = test_model();
+        let mut out = vec![0u8; w * h * 4];
+        model.set_outer_layer(false);
+        model.render(w, h, 0., 0., &mut out).unwrap();
+        let base_count = model.debug_tri_count();
+        model.set_outer_layer(true);
+        model.render(w, h, 0., 0., &mut out).unwrap();
+        // 六个外层均为双面盒体，每个固定贡献 12 个三角形。
+        assert_eq!(model.debug_tri_count() - base_count, 6 * 12);
+    }
+
+    #[test]
+    fn duplicate_outer_pass_preserves_current_pixels() {
+        let mut img = image::RgbaImage::new(64, 64);
+        for p in img.pixels_mut() {
+            *p = image::Rgba([120, 90, 60, 128]);
+        }
+        let mut png = Vec::new();
+        img.write_to(&mut Cursor::new(&mut png), image::ImageFormat::Png)
+            .unwrap();
+        let mut model = PetModel::new(&png, None).unwrap();
+        model.play_animation(AnimationId::Walking, 1., true);
+        let (w, h) = (73usize, 91usize);
+        let mut expected = vec![0u8; w * h * 4];
+        let mut actual = vec![0u8; w * h * 4];
+        for frame_index in 0..30 {
+            model
+                .render(w, h, frame_index as f32 / 60., 1. / 60., &mut expected)
+                .unwrap();
+            let scene = render::SceneParams {
+                data: model.skeleton.model.as_ref(),
+                textures: &model.textures,
+                outer_layer: model.outer_layer,
+            };
+            let mut reference = render::Frame::new(model.frame.width, model.frame.height);
+            let mut scratch = render::CollectScratch::default();
+            let mut textures = Vec::new();
+            let mut triangles = Vec::new();
+            render::collect_tris_with_duplicate_layers(
+                &model.skeleton,
+                &scene,
+                &model.lighting,
+                reference.width,
+                reference.height,
+                model.camera_distance,
+                &mut scratch,
+                &mut textures,
+                &mut triangles,
+            );
+            reference.draw_collected(&triangles, &textures, &model.lighting, false);
+            reference.present_into(&mut actual, w, h);
+            assert_eq!(actual, expected, "frame {frame_index}");
+        }
+    }
+
+    #[test]
     fn constructor_requires_valid_skin() {
         assert!(PetModel::new(&[137, 80, 78, 71], None).is_err());
         assert!(PetModel::new(&skin_png(), None).is_ok());
@@ -948,9 +1104,9 @@ mod tests {
     }
 
     #[test]
-    fn cape_adds_pixels_behind_body() {
+    fn hd_cape_adds_pixels_behind_body() {
         let mut model = test_model();
-        let mut img = image::RgbaImage::new(64, 32);
+        let mut img = image::RgbaImage::new(2048, 1024);
         for p in img.pixels_mut() {
             *p = image::Rgba([30, 60, 200, 255]);
         }

@@ -19,7 +19,9 @@
 package com.movtery.zalithlauncher.ui.screens.content.download.addon.elements
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeOut
@@ -28,6 +30,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.FlowRowScope
@@ -44,17 +47,16 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExposedDropdownMenu
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
-import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -63,10 +65,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
@@ -159,7 +165,6 @@ fun SearchFilter(
                     onSearchNameChange(
                         item.subName().ifEmpty { item.abbrName() }
                     )
-                    onSearch()
                     onSearch()
                 }
             )
@@ -269,6 +274,14 @@ enum class FilterSelectionMode {
     Multiple
 }
 
+/**
+ * 输入框与推荐列表共用的圆角半径，列表的描边需要据此补全轮廓
+ */
+private val SuggestionCornerSize = 16.dp
+
+/**
+ * 带推荐列表的输入框，推荐列表在输入框下方于布局内展开，并与输入框共用同一段外轮廓
+ */
 @Composable
 private fun <E> SuggestionsText(
     value: String,
@@ -280,41 +293,82 @@ private fun <E> SuggestionsText(
     onSuggestionClick: (E) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val focusManager = LocalFocusManager.current
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused = interactionSource.collectIsFocusedAsState().value
-    val showSuggestions = isFocused && suggestions.isNotEmpty()
-    ExposedDropdownMenuBox(
-        expanded = showSuggestions,
-        onExpandedChange = {
-            focusManager.clearFocus(false)
-        }
-    ) {
-        val fieldShape by animateShapeAsState(
-            if (showSuggestions) RoundedCornerShape(
-                topStart = 16.0.dp, topEnd = 16.0.dp,
-                bottomStart = 0.dp, bottomEnd = 0.dp
-            )
-            else RoundedCornerShape(16.0.dp)
+
+    var expanded by remember { mutableStateOf(false) }
+    val showSuggestions = expanded && suggestions.isNotEmpty()
+
+    val colors = OutlinedTextFieldDefaults.colors()
+    val borderWidth by animateDpAsState(
+        if (isFocused) 2.dp else 1.dp
+    )
+    val borderColor by animateColorAsState(
+        if (isFocused) colors.focusedIndicatorColor else colors.unfocusedIndicatorColor
+    )
+
+    val fieldShape by animateShapeAsState(
+        if (showSuggestions) RoundedCornerShape(
+            topStart = SuggestionCornerSize, topEnd = SuggestionCornerSize,
+            bottomStart = 0.dp, bottomEnd = 0.dp
         )
+        else RoundedCornerShape(SuggestionCornerSize)
+    )
+    val listShape = RoundedCornerShape(
+        bottomStart = SuggestionCornerSize, bottomEnd = SuggestionCornerSize
+    )
+
+    Column(modifier = modifier.fillMaxWidth()) {
         OwnOutlinedTextField(
-            modifier = modifier
-                .fillMaxWidth()
-                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable),
+            modifier = Modifier.fillMaxWidth(),
             value = value,
             onValueChange = onValueChange,
             shape = fieldShape,
+            colors = colors,
             label = {
                 Text(text = label)
             },
             trailingIcon = {
-                IconButton(
-                    onClick = onSearch
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_search),
-                        contentDescription = stringResource(R.string.generic_search)
-                    )
+                    CompositionLocalProvider(
+                        LocalMinimumInteractiveComponentSize provides 0.dp
+                    ) {
+                        //展开/收起推荐列表
+                        if (suggestions.isNotEmpty()) {
+                            IconButton(
+                                modifier = Modifier.size(36.dp),
+                                enabled = suggestions.isNotEmpty(),
+                                onClick = { expanded = !expanded }
+                            ) {
+                                val rotation by animateFloatAsState(
+                                    targetValue = if (showSuggestions) -180f else 0f,
+                                    animationSpec = getAnimateTween()
+                                )
+                                Icon(
+                                    modifier = Modifier.rotate(rotation),
+                                    painter = painterResource(R.drawable.ic_arrow_drop_down_rounded),
+                                    contentDescription = stringResource(
+                                        if (expanded) R.string.generic_collapse else R.string.generic_expand
+                                    )
+                                )
+                            }
+                        }
+
+                        IconButton(
+                            modifier = Modifier
+                                .padding(end = 4.dp)
+                                .size(36.dp),
+                            onClick = onSearch
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_search),
+                                contentDescription = stringResource(R.string.generic_search)
+                            )
+                        }
+                    }
                 }
             },
             singleLine = true,
@@ -329,35 +383,67 @@ private fun <E> SuggestionsText(
             interactionSource = interactionSource
         )
 
-        ExposedDropdownMenu(
-            expanded = showSuggestions,
-            onDismissRequest = {
-                focusManager.clearFocus(false)
-            },
-            shape = RoundedCornerShape(
-                topStart = 0.dp, topEnd = 0.dp,
-                bottomStart = 16.0.dp, bottomEnd = 16.0.dp,
-            )
+        AnimatedVisibility(
+            visible = showSuggestions,
+            enter = expandVertically(expandFrom = Alignment.Top, animationSpec = getAnimateTween()),
+            exit = shrinkVertically(animationSpec = getAnimateTween()) + fadeOut()
         ) {
-            suggestions.forEach { item ->
-                DropdownMenuItem(
-                    text = {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .drawWithContent {
+                        drawContent()
+                        drawSuggestionListOutline(borderWidth.toPx(), borderColor, SuggestionCornerSize)
+                    }
+                    .clip(listShape)
+                    .heightIn(max = 200.dp),
+                contentPadding = PaddingValues(vertical = 4.dp)
+            ) {
+                items(suggestions) { item ->
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .clip(MaterialTheme.shapes.medium)
+                            .clickable(
+                                onClick = {
+                                    onSuggestionClick(item)
+                                    expanded = false
+                                }
+                            )
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        contentAlignment = Alignment.CenterStart
+                    ) {
                         FlowRow(
-                            modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                             verticalArrangement = Arrangement.Center
                         ) {
                             suggestionLabel(item)
                         }
-                    },
-                    onClick = {
-                        onSuggestionClick(item)
-                        focusManager.clearFocus(false)
                     }
-                )
+                }
             }
         }
     }
+}
+
+private fun DrawScope.drawSuggestionListOutline(width: Float, color: Color, cornerSize: Dp) {
+    val half = width / 2
+    val corner = cornerSize.toPx()
+    val radius = corner - half
+    val sideEnd = size.height - corner
+    val path = Path().apply {
+        moveTo(half, 0f)
+        lineTo(half, sideEnd)
+        arcTo(Rect(half, sideEnd - radius, half + radius * 2, size.height - half), 180f, -90f, false)
+        lineTo(size.width - corner, size.height - half)
+        arcTo(
+            Rect(size.width - half - radius * 2, sideEnd - radius, size.width - half, size.height - half),
+            90f, -90f, false
+        )
+        lineTo(size.width - half, 0f)
+    }
+    drawPath(path, color, style = Stroke(width))
 }
 
 /**

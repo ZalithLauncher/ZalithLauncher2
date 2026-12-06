@@ -318,7 +318,7 @@ class MainActivity : BaseAppCompatActivity() {
                             context = this@MainActivity,
                             rootPath = event.rootPath,
                             currentPath = event.currentPath,
-                            logsDir = PathManager.DIR_LAUNCHER_LOGS.absolutePath
+                            logsDir = PathManager.getLauncherLogsDir(this@MainActivity).absolutePath
                         )
                     }
                     else -> {

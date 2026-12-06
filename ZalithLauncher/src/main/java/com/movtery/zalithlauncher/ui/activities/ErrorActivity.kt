@@ -119,7 +119,7 @@ class ErrorActivity : BaseAppCompatActivity() {
                     message = message,
                     messageBody = messageBody,
                     crashType = CrashType.LAUNCHER_CRASH,
-                    logFile = PathManager.FILE_CRASH_REPORT
+                    logFile = PathManager.getLauncherCrashFile(this)
                 )
             }
         }

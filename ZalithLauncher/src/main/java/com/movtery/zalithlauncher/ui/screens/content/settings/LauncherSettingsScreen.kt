@@ -113,6 +113,7 @@ import com.movtery.zalithlauncher.ui.theme.ColorThemeType
 import com.movtery.zalithlauncher.ui.theme.cardColor
 import com.movtery.zalithlauncher.ui.theme.onCardColor
 import com.movtery.zalithlauncher.utils.file.shareFile
+import com.movtery.zalithlauncher.utils.file.zipDirectory
 import com.movtery.zalithlauncher.utils.isChinaMainland
 import com.movtery.zalithlauncher.utils.logging.Logger
 import com.movtery.zalithlauncher.utils.string.getMessageOrToString
@@ -120,6 +121,7 @@ import com.movtery.zalithlauncher.viewmodel.BackgroundViewModel
 import com.movtery.zalithlauncher.viewmodel.ErrorViewModel
 import com.movtery.zalithlauncher.viewmodel.LocalBackgroundViewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.File
 
 private const val TAG = "LauncherSettingsScreen"
@@ -408,7 +410,12 @@ fun LauncherSettingsScreen(
                                         task.updateProgress(-1f)
                                         task.updateMessage(androidText(R.string.settings_launcher_log_share_packing))
                                         val logsFile = File(PathManager.DIR_CACHE, "logs.zip")
-                                        Logger.pack(logsFile)
+                                        withContext(Dispatchers.IO) {
+                                            zipDirectory(
+                                                sourceDir = PathManager.getLauncherLogsDir(context),
+                                                outputZipFile = logsFile,
+                                            )
+                                        }
                                         task.updateProgress(1f)
                                         task.updateMessage(null)
                                         //分享压缩包

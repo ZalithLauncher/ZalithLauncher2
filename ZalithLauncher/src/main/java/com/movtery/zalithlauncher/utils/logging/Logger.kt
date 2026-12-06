@@ -23,7 +23,6 @@ import android.util.Log
 import com.movtery.zalithlauncher.BuildKeys
 import com.movtery.zalithlauncher.path.PathManager
 import com.movtery.zalithlauncher.setting.LauncherSettings
-import com.movtery.zalithlauncher.utils.file.zipDirectory
 import com.movtery.zalithlauncher.utils.printLauncherInfo
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -37,8 +36,7 @@ import java.io.File
 import java.io.IOException
 import java.io.PrintWriter
 import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import java.util.*
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.CoroutineContext
 
@@ -70,15 +68,16 @@ object Logger : CoroutineScope {
     fun initialize(context: Context) {
         PACKAGE_PREFIX = "${context.packageName}."
         PROCESS_TAG = getProcessTag(context)
+        val launcherLogsDir = PathManager.getLauncherLogsDir(context)
 
         if (!isInitialized.compareAndSet(false, true)) return
 
         launch(Dispatchers.IO) {
-            setupLogWriter()
+            setupLogWriter(launcherLogsDir)
 
             //由于安卓不存在“退出”这种设置
             //所以清理旧的日志的工作需要放到初始化阶段
-            deleteOldLogs()
+            deleteOldLogs(launcherLogsDir)
 
             printLauncherInfo()
 
@@ -106,9 +105,9 @@ object Logger : CoroutineScope {
         }
     }
 
-    private suspend fun setupLogWriter() = withContext(Dispatchers.IO) {
+    private suspend fun setupLogWriter(dirPath: File) = withContext(Dispatchers.IO) {
         try {
-            currentLogFile = createLogFile()
+            currentLogFile = createLogFile(dirPath)
             logWriter = PrintWriter(currentLogFile!!.writer())
         } catch (e: IOException) {
             val logMessage = LogMessage(
@@ -123,14 +122,14 @@ object Logger : CoroutineScope {
         }
     }
 
-    private fun createLogFile(): File {
+    private fun createLogFile(dirPath: File): File {
         val dateFormat = SimpleDateFormat("yyyy-MM-dd'T'HH-mm-ss", Locale.US)
         var file: File
         var counter = 0
 
         do {
             val suffix = if (counter == 0) "" else ".$counter"
-            file = File(PathManager.DIR_LAUNCHER_LOGS, "log_${dateFormat.format(Date())}_$PROCESS_TAG$suffix.log")
+            file = File(dirPath, "log_${dateFormat.format(Date())}_$PROCESS_TAG$suffix.log")
             counter++
         } while (!file.createNewFile())
 
@@ -193,8 +192,8 @@ object Logger : CoroutineScope {
         }
     }
 
-    private suspend fun deleteOldLogs() = withContext(Dispatchers.IO) {
-        PathManager.DIR_LAUNCHER_LOGS.listFiles()?.let { files ->
+    private suspend fun deleteOldLogs(dirPath: File) = withContext(Dispatchers.IO) {
+        dirPath.listFiles()?.let { files ->
             val cutoff = System.currentTimeMillis() - logRetentionDays * 86400000L
             //清理遗留的 0kb 空日志
             val emptyLogCutoff = System.currentTimeMillis() - 60 * 1000L
@@ -235,18 +234,6 @@ object Logger : CoroutineScope {
 
         launch {
             channel.send(logMessage)
-        }
-    }
-
-    /**
-     * 打包所有日志文件
-     */
-    suspend fun pack(target: File) {
-        withContext(Dispatchers.IO) {
-            zipDirectory(
-                sourceDir = PathManager.DIR_LAUNCHER_LOGS,
-                outputZipFile = target
-            )
         }
     }
 }

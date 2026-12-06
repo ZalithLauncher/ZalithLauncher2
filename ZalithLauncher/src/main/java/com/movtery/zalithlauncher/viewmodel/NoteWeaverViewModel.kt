@@ -173,7 +173,7 @@ class NoteWeaverViewModel : ViewModel() {
             context = context,
             rootPath = PathManager.DIR_FILES_EXTERNAL.absolutePath,
             currentPath = libraryDirectory.absolutePath,
-            logsDir = PathManager.DIR_LAUNCHER_LOGS.absolutePath
+            logsDir = PathManager.getLauncherLogsDir(context).absolutePath
         )
     }
 

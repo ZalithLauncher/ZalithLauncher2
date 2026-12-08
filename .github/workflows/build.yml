@@ -26,6 +26,10 @@ jobs:
     strategy:
       matrix:
         arch: ["all", "arm", "arm64", "x86", "x86_64"]
+        benchmark: [false]
+        include:
+          - arch: arm64
+            benchmark: true
       fail-fast: false
 
     env:
@@ -89,18 +93,18 @@ jobs:
       - name: Build APK for ${{ matrix.arch }}
         run: |
           chmod +x gradlew
-          ./gradlew ZalithLauncher:assemble${{ inputs.variant }} -Darch=${{ matrix.arch }}
+          ./gradlew ZalithLauncher:assemble${{ inputs.variant }} -Darch=${{ matrix.arch }} -Pbenchmark_variant=${{ matrix.benchmark }}
 
       - name: Upload Release APK for ${{ matrix.arch }}
         if: inputs.variant == 'Release'
         continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
-          name: release apk (${{ matrix.arch }})
+          name: release apk (${{ matrix.arch }}${{ matrix.benchmark && ', benchmark' || '' }})
           path: ZalithLauncher/build/outputs/apk/release/*.apk
 
       - name: Upload Release Mapping for ${{ matrix.arch }}
-        if: inputs.variant == 'Release'
+        if: inputs.variant == 'Release' && !matrix.benchmark
         continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
@@ -112,5 +116,5 @@ jobs:
         continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
-          name: debug apk (${{ matrix.arch }})
+          name: debug apk (${{ matrix.arch }}${{ matrix.benchmark && ', benchmark' || '' }})
           path: ZalithLauncher/build/outputs/apk/debug/*.apk

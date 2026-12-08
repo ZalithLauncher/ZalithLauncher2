@@ -19,6 +19,9 @@ plugins {
 }
 
 val zalithPackageName = "com.movtery.zalithlauncher"
+// HyperOS lifts its per-app CPU frequency caps only for packages on its benchmark list
+val benchmarkPackageName = "com.futuremark.dmandroid.application"
+val isBenchmarkVariant = project.findProperty("benchmark_variant")?.toString() == "true"
 val launcherAPPName = project.findProperty("launcher_app_name") as? String ?: error("The \"launcher_app_name\" property is not set in gradle.properties.")
 val launcherName = project.findProperty("launcher_name") as? String ?: error("The \"launcher_name\" property is not set in gradle.properties.")
 val launcherShortName = project.findProperty("launcher_short_name") as? String ?: error("The \"launcher_short_name\" property is not set in gradle.properties.")
@@ -233,14 +236,18 @@ android {
     }
 
     defaultConfig {
-        applicationId = zalithPackageName
-        applicationIdSuffix = ".v2"
+        if (isBenchmarkVariant) {
+            applicationId = benchmarkPackageName
+        } else {
+            applicationId = zalithPackageName
+            applicationIdSuffix = ".v2"
+        }
         minSdk = 26
         targetSdk = 34
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         versionCode = launcherVersionCode
         versionName = launcherVersionName
-        manifestPlaceholders["launcher_name"] = launcherAPPName
+        manifestPlaceholders["launcher_name"] = if (isBenchmarkVariant) "$launcherAPPName Benchmark" else launcherAPPName
     }
 
     buildTypes {
@@ -255,7 +262,7 @@ android {
         }
         debug {
             isMinifyEnabled = false
-            applicationIdSuffix = ".debug"
+            if (!isBenchmarkVariant) applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
             signingConfig = signingConfigs.getByName("debugBuild")
         }
@@ -381,7 +388,8 @@ androidComponents {
                 }
 
                 (output.getFilter(ABI)?.identifier ?: "all").let { abi ->
-                    val baseName = "$launcherName-${if (variant.buildType == "release") launcherVersionName else "Debug-$launcherVersionName"}"
+                    val versionPart = if (variant.buildType == "release") launcherVersionName else "Debug-$launcherVersionName"
+                    val baseName = "$launcherName-$versionPart${if (isBenchmarkVariant) "-Benchmark" else ""}"
                     output.outputFileName = if (abi == "all") "$baseName.apk" else "$baseName-$abi.apk"
                 }
             }

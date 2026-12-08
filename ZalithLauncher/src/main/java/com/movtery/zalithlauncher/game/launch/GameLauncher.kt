@@ -477,7 +477,7 @@ private fun setRendererEnv(
     val rendererId = renderer.getRendererId()
 
     // SDL 环境变量
-    envMap["SDL_OPENGL_LIBRARY"] = rendererId
+    envMap["SDL_OPENGL_LIBRARY"] = renderer.getRendererLibrary()
 
     if (rendererId.startsWith("opengles2")) {
         envMap["LIBGL_ES"] = "2"
@@ -487,12 +487,12 @@ private fun setRendererEnv(
         envMap["LIBGL_NORMALIZE"] = "1"
     }
 
-    if (renderer is ConfigurableRenderer) {
-        envMap += checkNotNull(configuredRenderer) {
+    envMap += if (renderer is ConfigurableRenderer) {
+        checkNotNull(configuredRenderer) {
             "Renderer configuration has not been prepared"
         }.environment
     } else {
-        envMap += renderer.getRendererEnv().value
+        renderer.getRendererEnv().value
     }
 
     renderer.getRendererEGL()?.let { eglName ->

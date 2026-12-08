@@ -8,6 +8,7 @@
 #include <ctxbridges/common.h>
 #include <ctxbridges/gl_bridge.h>
 #include <ctxbridges/osm_bridge.h>
+#include <ctxbridges/vkgl_bridge.h>
 
 typedef basic_render_window_t* (*br_init_context_t)(basic_render_window_t* share);
 typedef void (*br_make_current_t)(basic_render_window_t* bundle);
@@ -40,6 +41,16 @@ void set_gl_bridge_tbl() {
     br_swap_buffers = gl_swap_buffers;
     br_setup_window = gl_setup_window;
     br_swap_interval = gl_swap_interval;
+}
+
+void set_vkgl_bridge_tbl() {
+    br_init = vkgl_init;
+    br_init_context = vkgl_init_context;
+    br_make_current = vkgl_make_current;
+    br_get_current = vkgl_get_current;
+    br_swap_buffers = vkgl_swap_buffers;
+    br_setup_window = vkgl_setup_window;
+    br_swap_interval = vkgl_swap_interval;
 }
 
 #endif //POJAVLAUNCHER_BRIDGE_TBL_H

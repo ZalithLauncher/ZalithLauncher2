@@ -25,6 +25,7 @@ import com.movtery.zalithlauncher.game.renderer.renderers.MobileGluesRenderer
 import com.movtery.zalithlauncher.game.renderer.renderers.NGGL4ESRenderer
 import com.movtery.zalithlauncher.game.renderer.renderers.PanfrostRenderer
 import com.movtery.zalithlauncher.game.renderer.renderers.VirGLRenderer
+import com.movtery.zalithlauncher.game.renderer.renderers.VKGLRenderer
 import com.movtery.zalithlauncher.utils.logging.Logger
 
 private const val TAG = "Renderers"
@@ -55,7 +56,8 @@ object Renderers {
             MobileGluesRenderer,
             VirGLRenderer,
             FreedrenoRenderer,
-            PanfrostRenderer
+            PanfrostRenderer,
+            VKGLRenderer
         )
     }
 

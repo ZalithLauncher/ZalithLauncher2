@@ -58,6 +58,9 @@ EXTERNAL_API void pojavTerminate() {
     printf("EGLBridge: Terminating\n");
 
     switch (pojav_environ->config_renderer) {
+        case RENDERER_VKGL:
+            vkgl_terminate();
+            break;
         case RENDERER_GL4ES: {
             EGLBoolean (*terminate_make_current)(EGLDisplay, EGLSurface, EGLSurface, EGLContext) =
                     sfpew_eglMakeCurrent_p != NULL ? sfpew_eglMakeCurrent_p : eglMakeCurrent_p;
@@ -95,6 +98,12 @@ JNIEXPORT void JNICALL Java_com_movtery_zalithlauncher_bridge_ZLBridge_setupBrid
 
 JNIEXPORT void JNICALL
 Java_com_movtery_zalithlauncher_bridge_ZLBridge_releaseBridgeWindow(ABI_COMPAT JNIEnv *env, ABI_COMPAT jclass clazz) {
+    if (pojav_environ->config_renderer == RENDERER_VKGL) {
+        vkgl_release_window();
+        if (pojav_environ->pojavWindow) ANativeWindow_release(pojav_environ->pojavWindow);
+        pojav_environ->pojavWindow = NULL;
+        return;
+    }
     ANativeWindow_release(pojav_environ->pojavWindow);
 }
 
@@ -137,6 +146,14 @@ void load_vulkan() {
 
 int pojavInitOpenGL() {
     const char *renderer = getenv("POJAV_RENDERER");
+
+    if (!strcmp(renderer, "vkgl")) {
+        pojav_environ->config_renderer = RENDERER_VKGL;
+        set_vkgl_bridge_tbl();
+        if (!br_init()) return -1;
+        br_setup_window();
+        return 0;
+    }
 
     if (!strncmp("opengles", renderer, 8))
     {
@@ -215,6 +232,10 @@ static JNIEnv *get_attached_env_for_renderer(JavaVM *jvm) {
 }
 
 EXTERNAL_API int pojavInit() {
+    if (!strcmp(getenv("POJAV_RENDERER"), "vkgl") && !pojav_environ->pojavWindow) {
+        printf("VKGL: a native window is required\n");
+        return 0;
+    }
     pojav_environ->glfwThreadVmEnv = get_attached_env_for_renderer(pojav_environ->runtimeJavaVMPtr);
     if (pojav_environ->glfwThreadVmEnv == NULL) {
         printf("Failed to attach Java-side JNIEnv to GLFW thread\n");
@@ -235,6 +256,7 @@ EXTERNAL_API int pojavInit() {
     if (pojav_environ->config_renderer != RENDERER_VULKAN && !getenv("POJAV_VSYNC_IN_ZINK")) {
         setNativeWindowSwapInterval(pojav_environ->pojavWindow, 0);
     }
+    if (pojavInitOpenGL() < 0) return 0;
     return 1;
 }
 
@@ -267,7 +289,8 @@ EXTERNAL_API void pojavSwapBuffers() {
     calculateFPS();
 
     if (pojav_environ->config_renderer == RENDERER_VK_ZINK
-     || pojav_environ->config_renderer == RENDERER_GL4ES)
+     || pojav_environ->config_renderer == RENDERER_GL4ES
+     || pojav_environ->config_renderer == RENDERER_VKGL)
     {
         br_swap_buffers();
     }
@@ -281,7 +304,8 @@ EXTERNAL_API void pojavSwapBuffers() {
 
 EXTERNAL_API void pojavMakeCurrent(void* window) {
     if (pojav_environ->config_renderer == RENDERER_VK_ZINK
-     || pojav_environ->config_renderer == RENDERER_GL4ES)
+     || pojav_environ->config_renderer == RENDERER_GL4ES
+     || pojav_environ->config_renderer == RENDERER_VKGL)
     {
         br_make_current((basic_render_window_t*)window);
     }
@@ -362,7 +386,8 @@ EXTERNAL_API void pojavSwapInterval(int interval) {
     lastSwapInterval = interval;
 
     if (pojav_environ->config_renderer == RENDERER_VK_ZINK
-     || pojav_environ->config_renderer == RENDERER_GL4ES)
+     || pojav_environ->config_renderer == RENDERER_GL4ES
+     || pojav_environ->config_renderer == RENDERER_VKGL)
     {
         br_swap_interval(interval);
     }

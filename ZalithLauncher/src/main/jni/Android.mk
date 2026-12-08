@@ -28,6 +28,7 @@ LOCAL_SRC_FILES := \
     ctxbridges/osmesa_loader.c \
     ctxbridges/swap_interval_no_egl.c \
     ctxbridges/virgl_bridge.c \
+    ctxbridges/vkgl_bridge.c \
     environ/environ.c \
     glfw/event_wait.c \
     glfw/glfw_event_wait.c \

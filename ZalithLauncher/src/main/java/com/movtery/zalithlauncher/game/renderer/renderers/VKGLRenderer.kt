@@ -31,7 +31,11 @@ object VKGLRenderer : RendererInterface {
 
     override fun getDisplayMaxMCVersion(): String = "1.21.11"
 
-    override fun getRendererEnv(): Lazy<Map<String, String>> = lazy { emptyMap() }
+    override fun getRendererEnv(): Lazy<Map<String, String>> = lazy {
+        mapOf(
+            "POJAV_VKGL_LIB" to "libVKGL32.so"
+        )
+    }
 
     override fun getDlopenLibrary(): Lazy<List<String>> = lazy {
         listOf(

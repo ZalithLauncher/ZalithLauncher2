@@ -1024,7 +1024,6 @@
     <string name="download_install_warning_mobile_data">Đang dùng mạng di động, tốn data đó.</string>
     <string name="game_vulkan_check_title">Kiểm tra Vulkan</string>
     <string name="game_vulkan_check_version">Vulkan: %s</string>
-    <string name="game_vulkan_check_turnip">Dùng Turnip: %s</string>
     <string name="game_vulkan_check_versions">Hỗ trợ theo phiên bản:</string>
     <string name="game_vulkan_check_profile_supp">Được hỗ trợ</string>
     <string name="game_vulkan_check_profile_unsupp">Không được hỗ trợ</string>

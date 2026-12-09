@@ -416,7 +416,9 @@
     <string name="game_vulkan_check_title">Vulkan 檢測</string>
     <string name="game_vulkan_check_text">檢查您的裝置是否支援使用 Vulkan 執行 Minecraft 26.2+，結果僅供參考</string>
     <string name="game_vulkan_check_version">Vulkan 版本：%s</string>
-    <string name="game_vulkan_check_turnip">使用 Turnip：%s</string>
+    <string name="game_vulkan_check_driver">驅動：%s</string>
+    <string name="game_vulkan_check_driver_system">系統驅動</string>
+    <string name="game_vulkan_check_driver_fallback">所選驅動 %s 未生效</string>
     <string name="game_vulkan_check_versions">各版本支援情況：</string>
     <string name="game_vulkan_check_profile_supp">支援</string>
     <string name="game_vulkan_check_profile_unsupp">不支援</string>

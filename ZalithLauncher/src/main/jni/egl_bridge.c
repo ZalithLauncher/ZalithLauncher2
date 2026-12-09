@@ -48,7 +48,8 @@ struct PotatoBridge potatoBridge;
 // MC 最近一次请求的交换间隔；-1 表示尚未请求
 static int lastSwapInterval = -1;
 
-void* loadTurnipVulkan(const char* driver_path, const char* native_dir, const char* cache_dir);
+void* loadCustomVulkan(const char* driver_lib, const char* native_dir, const char* cache_dir, const char* gpu_family);
+const char* getCustomDriverError(void);
 void calculateFPS();
 
 extern void updateMonitorSize(int width, int height);
@@ -115,17 +116,24 @@ void load_vulkan() {
     const char* zinkPreferSystemDriver = getenv("POJAV_ZINK_PREFER_SYSTEM_DRIVER");
     int deviceApiLevel = android_get_device_api_level();
     if ((zinkPreferSystemDriver == NULL || strcmp(zinkPreferSystemDriver, "1") != 0) && deviceApiLevel >= 28) {
-#ifdef ADRENO_POSSIBLE
+#ifdef CUSTOM_VKDRIVER_POSSIBLE
+        const char* driver_lib = getenv("DRIVER_LIB");
+        const char* driver_gpu = getenv("DRIVER_GPU");
         const char* native_dir = getenv("DRIVER_PATH");
         const char* cache_dir = getenv("TMPDIR");
 
-        void* result = loadTurnipVulkan(NULL, native_dir, cache_dir);
+        void* result = loadCustomVulkan(driver_lib, native_dir, cache_dir, driver_gpu);
         if (result != NULL)
         {
-            printf("AdrenoSupp: Loaded Turnip, loader address: %p\n", result);
+            printf("DriverSupp: Loaded custom driver (%s), loader address: %p\n",
+                   (driver_lib && *driver_lib) ? driver_lib : "libvulkan_freedreno.so", result);
             set_vulkan_ptr(result);
             return;
         }
+
+        const char* driverError = getCustomDriverError();
+        printf("DriverSupp: Custom driver was not used, falling back to the system loader: %s\n",
+               (driverError && *driverError) ? driverError : "unknown reason");
 #endif
     }
 

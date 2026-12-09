@@ -1163,7 +1163,6 @@
     <string name="game_vulkan_check_title">Vulkan проверен</string>
     <string name="game_vulkan_check_text">Проверьте, поддерживает ли ваше устройство запуск Minecraft 26.2+ с Vulkan. Результаты приведены только для справки.</string>
     <string name="game_vulkan_check_version">Vulkan версия: %s</string>
-    <string name="game_vulkan_check_turnip">Использование Turnip: %s</string>
     <string name="game_vulkan_check_versions">Поддержка версий:</string>
     <string name="game_vulkan_check_profile_supp">Поддерживается</string>
     <string name="game_vulkan_check_profile_unsupp">Не поддерживается</string>

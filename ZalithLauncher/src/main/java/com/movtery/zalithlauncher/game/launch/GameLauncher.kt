@@ -204,7 +204,10 @@ class GameLauncher(
     override fun initEnv(screenSize: IntSize): MutableMap<String, String> {
         val envMap = super.initEnv(screenSize)
 
-        envMap["DRIVER_PATH"] = DriverPluginManager.getDriver(version.getDriver()).path
+        val driver = DriverPluginManager.getDriver(version.getDriver())
+        envMap["DRIVER_PATH"] = driver.path
+        envMap["DRIVER_LIB"] = driver.lib
+        envMap["DRIVER_GPU"] = driver.gpu.id
         envMap["POJAV_ZINK_PREFER_SYSTEM_DRIVER"] = if (version.isZinkPreferSystemDriverEnabled()) "1" else "0"
 
         checkAndUsedJSPH(envMap, runtime)

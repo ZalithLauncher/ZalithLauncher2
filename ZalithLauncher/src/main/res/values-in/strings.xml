@@ -1144,7 +1144,6 @@
     <string name="game_vulkan_check_title">Cek Vulkan</string>
     <string name="game_vulkan_check_text">Periksa apakah perangkat kamu bisa menjalankan Minecraft 26.2+ dengan Vulkan. Hasil ini hanya untuk referensi saja.</string>
     <string name="game_vulkan_check_version">Versi Vulkan: %s</string>
-    <string name="game_vulkan_check_turnip">Menggunakan Turnip: %s</string>
     <string name="game_vulkan_check_versions">Dukungan per versi:</string>
     <string name="game_vulkan_check_profile_supp">Didukung</string>
     <string name="game_vulkan_check_profile_unsupp">Tidak didukung</string>

@@ -34,10 +34,12 @@ sealed interface VCOperation {
 
     /**
      * @param data 检查结果
-     * @param useTurnip 是否使用了 Turnip
+     * @param driverName 所选驱动名，使用系统驱动检测时为 null
+     * @param usedCustomDriver 检测结果是否来自所选驱动
      */
     data class Result(
         val data: VulkanCapabilities?,
-        val useTurnip: Boolean = false
+        val driverName: String? = null,
+        val usedCustomDriver: Boolean = false
     ): VCOperation
 }

@@ -84,7 +84,6 @@ import com.movtery.zalithlauncher.ui.theme.festivals.FestivalEffects
 import com.movtery.zalithlauncher.ui.theme.festivals.FestivalTapObserver
 import com.movtery.zalithlauncher.ui.theme.showThemed
 import com.movtery.zalithlauncher.ui.toAndroidString
-import com.movtery.zalithlauncher.ui.vulkan_checker.VCOperation
 import com.movtery.zalithlauncher.ui.vulkan_checker.VulkanChecker
 import com.movtery.zalithlauncher.upgrade.TooFrequentOperationException
 import com.movtery.zalithlauncher.upgrade.UpgradePrefs
@@ -594,8 +593,7 @@ class MainActivity : BaseAppCompatActivity() {
      */
     private suspend fun checkVulkan(version: Version) {
         withContext(Dispatchers.Main) {
-            val (result, useTurnip) = vulkanCheckerViewModel.check(version)
-            vulkanCheckerViewModel.changeOperation(VCOperation.Result(result, useTurnip))
+            vulkanCheckerViewModel.changeOperation(vulkanCheckerViewModel.check(version))
         }
     }
 

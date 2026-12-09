@@ -1145,7 +1145,6 @@
     <string name="game_vulkan_check_title">Vulkan Kontrolü</string>
     <string name="game_vulkan_check_text">Cihazınızın Minecraft 26.2+ sürümünü Vulkan ile çalıştırmayı destekleyip desteklemediğini kontrol edin. Sonuçlar yalnızca referans amaçlıdır.</string>
     <string name="game_vulkan_check_version">Vulkan sürümü: %s</string>
-    <string name="game_vulkan_check_turnip">Turnip Kullanımı: %s</string>
     <string name="game_vulkan_check_versions">Sürüm desteği:</string>
     <string name="game_vulkan_check_profile_supp">Destekleniyor</string>
     <string name="game_vulkan_check_profile_unsupp">Desteklenmiyor</string>

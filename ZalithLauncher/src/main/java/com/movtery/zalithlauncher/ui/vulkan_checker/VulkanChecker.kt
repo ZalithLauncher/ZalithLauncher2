@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -39,6 +40,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
@@ -166,8 +168,26 @@ fun VulkanChecker(
 
                                         //版本号
                                         Text(stringResource(R.string.game_vulkan_check_version, data.versionString))
-                                        //是否使用 Turnip
-                                        Text(stringResource(R.string.game_vulkan_check_turnip, operation.useTurnip))
+                                        // 实际使用的驱动
+                                        if (operation.usedCustomDriver) {
+                                            val driverName = operation.driverName ?: stringResource(R.string.game_vulkan_check_driver_system)
+                                            Text(stringResource(R.string.game_vulkan_check_driver, driverName))
+                                        } else {
+                                            FlowRow(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                verticalArrangement = Arrangement.Center
+                                            ) {
+                                                Text(stringResource(R.string.game_vulkan_check_driver, stringResource(R.string.game_vulkan_check_driver_system)))
+                                                operation.driverName?.let { name ->
+                                                    // 使用了自定义的驱动，但后端判断/回落到了系统驱动上进行检测
+                                                    Text(
+                                                        modifier = Modifier.alpha(0.8f),
+                                                        text = stringResource(R.string.game_vulkan_check_driver_fallback, name)
+                                                    )
+                                                }
+                                            }
+                                        }
 
                                         //各功能/扩展的支持情况与版本依赖标注
                                         TextGroup(text = stringResource(R.string.game_vulkan_check_extensions)) {

@@ -21,6 +21,26 @@ package com.movtery.zalithlauncher.game.plugin.driver
 import com.movtery.zalithlauncher.game.plugin.ApkPlugin
 import com.movtery.zalithlauncher.game.plugin.Plugin
 
+/** 内置 Turnip 的驱动库文件名 */
+const val DEFAULT_DRIVER_LIB = "libvulkan_freedreno.so"
+
+/**
+ * 驱动适配的 GPU 家族，原生侧据此门控自定义驱动加载
+ */
+enum class DriverGpu(val id: String) {
+    ADRENO("adreno"),
+    MALI("mali"),
+    ANY("any");
+
+    companion object {
+        /** 插件未声明或声明了无法识别的家族时按 Adreno 处理 */
+        fun fromMeta(value: String?): DriverGpu {
+            val id = value?.trim()?.lowercase()
+            return entries.find { it.id == id } ?: ADRENO
+        }
+    }
+}
+
 class Driver(
     val id: String,
     appName: String,
@@ -29,6 +49,10 @@ class Driver(
     val summary: String? = null,
     val path: String,
     val isLauncher: Boolean,
+    /** 驱动库文件名 */
+    val lib: String = DEFAULT_DRIVER_LIB,
+    /** 适配的 GPU 家族，与设备不匹配时原生侧回落到系统驱动 */
+    val gpu: DriverGpu = DriverGpu.ADRENO,
 ): ApkPlugin(
     packageName = id,
     appName = appName,

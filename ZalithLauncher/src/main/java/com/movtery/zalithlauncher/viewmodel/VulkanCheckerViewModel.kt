@@ -51,8 +51,14 @@ private const val KEY_VULKAN_CHECK_RECORD = "vulkanCheckRecord"
 
 @Keep
 data class VulkanCheckRecord(
-    val useTurnip: Boolean,
-    val driverPath: String,
+//    val useTurnip: Boolean,
+    /** 默认 false 兼容旧数据：useTurnip 改名前的记录按系统驱动状态解码 */
+    val useCustomDriver: Boolean = false,
+    val driverPath: String = "",
+    /** 检测所用驱动库文件名，用于区分同目录下换库的插件 */
+    val driverLib: String = "",
+    /** 检测所用驱动适配的 GPU 家族 */
+    val driverGpu: String = "",
     /** 设备可支持的 Minecraft 版本范围，[Range.until] 为排他上界，null 表示无上界 */
     val supportedRanges: List<Range> = emptyList(),
     val version: Int = 0,
@@ -101,15 +107,17 @@ class VulkanCheckerViewModel: ViewModel() {
         vulkanCheckerCont = null
     }
 
-    suspend fun check(version: Version): Pair<VulkanCapabilities?, Boolean> {
+    suspend fun check(version: Version): VCOperation.Result {
         return mutex.withLock {
             val driver = DriverPluginManager.getDriver(version.getDriver())
-            val useTurnip = useTurnip(version, driver)
-            val capabilities = doCheck(useTurnip, driver)
+            val useCustomDriver = useCustomDriver(version)
+            val capabilities = doCheck(useCustomDriver, driver)
             saveRecord(
                 VulkanCheckRecord(
-                    useTurnip = useTurnip,
-                    driverPath = driverPath(useTurnip, driver),
+                    useCustomDriver = useCustomDriver,
+                    driverPath = driverPath(useCustomDriver, driver),
+                    driverLib = driverLib(useCustomDriver, driver),
+                    driverGpu = driverGpu(useCustomDriver, driver),
                     supportedRanges = capabilities?.profileSupport()
                         ?.filter { it.supported }
                         ?.map { VulkanCheckRecord.Range(since = it.since, until = it.until) }
@@ -117,21 +125,27 @@ class VulkanCheckerViewModel: ViewModel() {
                     version = VulkanRequirements.VULKAN_REQUIREMENTS_VERSION
                 )
             )
-            capabilities to useTurnip
+            VCOperation.Result(
+                data = capabilities,
+                driverName = driver.name.takeIf { useCustomDriver },
+                usedCustomDriver = capabilities?.usedCustomDriver == true,
+            )
         }
     }
 
     suspend fun ensureSupported(version: Version): Boolean {
         val driver = DriverPluginManager.getDriver(version.getDriver())
-        val useTurnip = useTurnip(version, driver)
+        val useCustomDriver = useCustomDriver(version)
         val mcVersion = version.getVersionInfo()?.minecraftVersion?.let(::normalizeMcVersion)
-        val path = driverPath(useTurnip, driver)
 
         loadRecord()?.takeIf { last ->
             //判断是否使用当前版本的检查器进行检测，版本不一致则数据失效重新检查
             last.version == VulkanRequirements.VULKAN_REQUIREMENTS_VERSION &&
-            //判断Turnip环境是否不一致，不一致则数据失效重新检查
-            last.useTurnip == useTurnip && last.driverPath == path
+            // 判断自定义驱动环境是否不一致，不一致则数据失效重新检查
+            last.useCustomDriver == useCustomDriver &&
+            last.driverPath == driverPath(useCustomDriver, driver) &&
+            last.driverLib == driverLib(useCustomDriver, driver) &&
+            last.driverGpu == driverGpu(useCustomDriver, driver)
         }?.let {
             //同一驱动状态下设备能力不变，直接按已支持的版本范围判定
             return mcVersion != null && it.isSupported(mcVersion)
@@ -143,23 +157,30 @@ class VulkanCheckerViewModel: ViewModel() {
         return mcVersion != null && record.isSupported(mcVersion)
     }
 
-    private fun driverPath(useTurnip: Boolean, driver: Driver): String {
-        return if (useTurnip) driver.path else ""
+    private fun driverPath(useCustomDriver: Boolean, driver: Driver): String {
+        return if (useCustomDriver) driver.path else ""
     }
 
-    private fun useTurnip(version: Version, driver: Driver): Boolean {
-        // 选择驱动插件且未要求使用系统驱动时，才按 Turnip 环境检测
-        return !driver.isLauncher && !version.isZinkPreferSystemDriverEnabled()
+    private fun driverLib(useCustomDriver: Boolean, driver: Driver): String {
+        return if (useCustomDriver) driver.lib else ""
     }
 
-    private suspend fun doCheck(useTurnip: Boolean, driver: Driver): VulkanCapabilities? {
+    private fun driverGpu(useCustomDriver: Boolean, driver: Driver): String {
+        return if (useCustomDriver) driver.gpu.id else ""
+    }
+
+    private fun useCustomDriver(version: Version): Boolean {
+        // 未要求使用系统驱动时，按实际会加载的驱动（含内置 Turnip）检测
+        return !version.isZinkPreferSystemDriverEnabled()
+    }
+
+    private suspend fun doCheck(useCustomDriver: Boolean, driver: Driver): VulkanCapabilities? {
         return withContext(Dispatchers.IO) {
-            if (useTurnip) {
-                val tempDir = File(PathManager.DIR_CACHE, "vulkan_temp")
-                VulkanChecker.checkCapabilities(null, driver.path, tempDir.absolutePath)
-            } else {
-                VulkanChecker.checkCapabilities(null, null, null)
-            }
+            VulkanChecker.checkCapabilities(
+                useCustomDriver = useCustomDriver,
+                driver = driver.takeIf { useCustomDriver },
+                cacheDir = File(PathManager.DIR_CACHE, "vulkan_temp").takeIf { useCustomDriver }
+            )
         }
     }
 

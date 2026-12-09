@@ -22,13 +22,13 @@ import androidx.annotation.Keep
 import androidx.lifecycle.ViewModel
 import com.movtery.zalithlauncher.game.plugin.driver.Driver
 import com.movtery.zalithlauncher.game.plugin.driver.DriverPluginManager
-import com.movtery.zalithlauncher.game.version.installed.Version
 import com.movtery.zalithlauncher.game.version.installed.utils.isLowerVer
 import com.movtery.zalithlauncher.path.PathManager
 import com.movtery.zalithlauncher.setting.launcherMMKV
 import com.movtery.zalithlauncher.ui.vulkan_checker.VCOperation
 import com.movtery.zalithlauncher.utils.GSON
 import com.movtery.zalithlauncher.utils.device.VulkanCapabilities
+import com.movtery.zalithlauncher.utils.device.VulkanCheckRequest
 import com.movtery.zalithlauncher.utils.device.VulkanChecker
 import com.movtery.zalithlauncher.utils.device.VulkanRequirements
 import com.movtery.zalithlauncher.utils.device.normalizeMcVersion
@@ -91,10 +91,10 @@ class VulkanCheckerViewModel: ViewModel() {
         _vcOperation.update { operation }
     }
 
-    suspend fun waitForVulkanChecker(version: Version) {
+    suspend fun waitForVulkanChecker(request: VulkanCheckRequest) {
         suspendCancellableCoroutine { cont ->
             vulkanCheckerCont = cont
-            changeOperation(VCOperation.Tip(version))
+            changeOperation(VCOperation.Tip(request))
 
             cont.invokeOnCancellation {
                 vulkanCheckerCont = null
@@ -107,10 +107,10 @@ class VulkanCheckerViewModel: ViewModel() {
         vulkanCheckerCont = null
     }
 
-    suspend fun check(version: Version): VCOperation.Result {
+    suspend fun check(request: VulkanCheckRequest): VCOperation.Result {
         return mutex.withLock {
-            val driver = DriverPluginManager.getDriver(version.getDriver())
-            val useCustomDriver = useCustomDriver(version)
+            val driver = DriverPluginManager.getDriver(request.driverId)
+            val useCustomDriver = request.useCustomDriver
             val capabilities = doCheck(useCustomDriver, driver)
             saveRecord(
                 VulkanCheckRecord(
@@ -133,10 +133,10 @@ class VulkanCheckerViewModel: ViewModel() {
         }
     }
 
-    suspend fun ensureSupported(version: Version): Boolean {
-        val driver = DriverPluginManager.getDriver(version.getDriver())
-        val useCustomDriver = useCustomDriver(version)
-        val mcVersion = version.getVersionInfo()?.minecraftVersion?.let(::normalizeMcVersion)
+    suspend fun ensureSupported(mcVersion: String?, request: VulkanCheckRequest): Boolean {
+        val driver = DriverPluginManager.getDriver(request.driverId)
+        val useCustomDriver = request.useCustomDriver
+        val normalizedMcVersion = mcVersion?.let(::normalizeMcVersion)
 
         loadRecord()?.takeIf { last ->
             //判断是否使用当前版本的检查器进行检测，版本不一致则数据失效重新检查
@@ -148,13 +148,13 @@ class VulkanCheckerViewModel: ViewModel() {
             last.driverGpu == driverGpu(useCustomDriver, driver)
         }?.let {
             //同一驱动状态下设备能力不变，直接按已支持的版本范围判定
-            return mcVersion != null && it.isSupported(mcVersion)
+            return normalizedMcVersion != null && it.isSupported(normalizedMcVersion)
         }
 
         //记录不存在或驱动状态不一致时走完整的检测流程，检测完成后结果已保存
-        waitForVulkanChecker(version)
+        waitForVulkanChecker(request)
         val record = loadRecord() ?: return false
-        return mcVersion != null && record.isSupported(mcVersion)
+        return normalizedMcVersion != null && record.isSupported(normalizedMcVersion)
     }
 
     private fun driverPath(useCustomDriver: Boolean, driver: Driver): String {
@@ -167,11 +167,6 @@ class VulkanCheckerViewModel: ViewModel() {
 
     private fun driverGpu(useCustomDriver: Boolean, driver: Driver): String {
         return if (useCustomDriver) driver.gpu.id else ""
-    }
-
-    private fun useCustomDriver(version: Version): Boolean {
-        // 未要求使用系统驱动时，按实际会加载的驱动（含内置 Turnip）检测
-        return !version.isZinkPreferSystemDriverEnabled()
     }
 
     private suspend fun doCheck(useCustomDriver: Boolean, driver: Driver): VulkanCapabilities? {

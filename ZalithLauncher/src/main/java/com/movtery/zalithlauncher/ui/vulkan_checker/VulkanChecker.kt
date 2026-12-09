@@ -47,7 +47,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import com.movtery.zalithlauncher.R
-import com.movtery.zalithlauncher.game.version.installed.Version
 import com.movtery.zalithlauncher.ui.components.AppDialog
 import com.movtery.zalithlauncher.ui.components.SimpleAlertDialog
 import com.movtery.zalithlauncher.ui.components.fadeEdge
@@ -56,6 +55,7 @@ import com.movtery.zalithlauncher.ui.components.verticalScrollWithBar
 import com.movtery.zalithlauncher.ui.theme.cardColor
 import com.movtery.zalithlauncher.ui.theme.onCardColor
 import com.movtery.zalithlauncher.utils.device.McVersionSpan
+import com.movtery.zalithlauncher.utils.device.VulkanCheckRequest
 import com.movtery.zalithlauncher.utils.device.VulkanDependency
 import com.movtery.zalithlauncher.utils.device.VulkanRequirements
 import com.movtery.zalithlauncher.utils.device.profileSupport
@@ -65,7 +65,7 @@ import com.movtery.zalithlauncher.utils.device.supports
 fun VulkanChecker(
     operation: VCOperation,
     onChange: (VCOperation) -> Unit,
-    startCheck: (Version) -> Unit,
+    startCheck: (VulkanCheckRequest) -> Unit,
     confirmResult: () -> Unit,
 ) {
     when (operation) {
@@ -76,7 +76,7 @@ fun VulkanChecker(
                 text = stringResource(R.string.game_vulkan_check_text),
                 dismissByDialog = false,
                 onDismiss = {
-                    startCheck(operation.version)
+                    startCheck(operation.request)
                 }
             )
         }

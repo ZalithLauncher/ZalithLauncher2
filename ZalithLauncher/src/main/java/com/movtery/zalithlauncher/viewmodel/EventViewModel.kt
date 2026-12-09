@@ -27,6 +27,7 @@ import com.movtery.zalithlauncher.game.version.installed.Version
 import com.movtery.zalithlauncher.ui.AndroidStringText
 import com.movtery.zalithlauncher.ui.control.input.TextInputMode
 import com.movtery.zalithlauncher.ui.guide.GuideKeys
+import com.movtery.zalithlauncher.utils.device.VulkanCheckRequest
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
@@ -116,7 +117,7 @@ class EventViewModel : ViewModel() {
             data class ShareGameLog(val logFile: File) : LogShare
         }
         /** 设备 Vulkan 检查 */
-        data class VulkanCheck(val version: Version): Event
+        data class VulkanCheck(val request: VulkanCheckRequest): Event
 
         /** 在 MainActivity 中显示 Toast */
         data class ShowToast(

@@ -18,8 +18,8 @@
 
 package com.movtery.zalithlauncher.ui.vulkan_checker
 
-import com.movtery.zalithlauncher.game.version.installed.Version
 import com.movtery.zalithlauncher.utils.device.VulkanCapabilities
+import com.movtery.zalithlauncher.utils.device.VulkanCheckRequest
 
 /**
  * Vulkan 检查器 UI 操作状态
@@ -30,7 +30,7 @@ sealed interface VCOperation {
     /**
      * Vulkan 检查提示对话框
      */
-    data class Tip(val version: Version): VCOperation
+    data class Tip(val request: VulkanCheckRequest): VCOperation
 
     /**
      * @param data 检查结果

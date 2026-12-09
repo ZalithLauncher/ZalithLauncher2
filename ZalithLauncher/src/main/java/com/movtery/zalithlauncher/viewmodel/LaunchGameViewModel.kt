@@ -27,6 +27,7 @@ import com.movtery.zalithlauncher.game.version.installed.Version
 import com.movtery.zalithlauncher.game.version.installed.VersionsManager
 import com.movtery.zalithlauncher.ui.screens.content.elements.LaunchGameOperation
 import com.movtery.zalithlauncher.ui.screens.content.elements.QuickPlay
+import com.movtery.zalithlauncher.utils.device.VulkanCheckRequest
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -57,7 +58,7 @@ class LaunchGameViewModel : ViewModel() {
         submitError: (ErrorViewModel.ThrowableMessage) -> Unit,
         quickPlay: QuickPlay?,
         skipAccountRefresh: Boolean,
-        ensureVulkanSupported: suspend (Version) -> Boolean = { true }
+        ensureVulkanSupported: suspend (String?, VulkanCheckRequest) -> Boolean = { _, _ -> true }
     ) {
         _launchFlow.update {
             GameLaunchFlow(viewModelScope).also {

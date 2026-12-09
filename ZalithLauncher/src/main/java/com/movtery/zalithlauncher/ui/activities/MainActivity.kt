@@ -89,6 +89,7 @@ import com.movtery.zalithlauncher.upgrade.TooFrequentOperationException
 import com.movtery.zalithlauncher.upgrade.UpgradePrefs
 import com.movtery.zalithlauncher.utils.compareLangTag
 import com.movtery.zalithlauncher.utils.copyText
+import com.movtery.zalithlauncher.utils.device.VulkanCheckRequest
 import com.movtery.zalithlauncher.utils.festival.getTodayFestivals
 import com.movtery.zalithlauncher.ui.components.LocalFileRevisions
 import com.movtery.zalithlauncher.utils.file.shareFile
@@ -303,7 +304,7 @@ class MainActivity : BaseAppCompatActivity() {
                         }
                     }
                     is EventViewModel.Event.VulkanCheck -> {
-                        checkVulkan(event.version)
+                        checkVulkan(event.request)
                     }
                     is EventViewModel.Event.ShowToast -> {
                         Toast.makeText(
@@ -546,9 +547,9 @@ class MainActivity : BaseAppCompatActivity() {
                     onChange = {
                         vulkanCheckerViewModel.changeOperation(it)
                     },
-                    startCheck = { version ->
+                    startCheck = { request ->
                         eventViewModel.sendEvent(
-                            EventViewModel.Event.VulkanCheck(version)
+                            EventViewModel.Event.VulkanCheck(request)
                         )
                     },
                     confirmResult = {
@@ -591,9 +592,9 @@ class MainActivity : BaseAppCompatActivity() {
     /**
      * 检查设备 Vulkan 支持情况
      */
-    private suspend fun checkVulkan(version: Version) {
+    private suspend fun checkVulkan(request: VulkanCheckRequest) {
         withContext(Dispatchers.Main) {
-            vulkanCheckerViewModel.changeOperation(vulkanCheckerViewModel.check(version))
+            vulkanCheckerViewModel.changeOperation(vulkanCheckerViewModel.check(request))
         }
     }
 

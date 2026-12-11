@@ -59,7 +59,7 @@ static void* find_branch_label(void* func_start) {
 }
 
 bool linker_ns_load(const char* lib_search_path) {
-#ifdef ADRENO_POSSIBLE
+#ifdef CUSTOM_VKDRIVER_POSSIBLE
     loader_dlopen_t loader_dlopen = find_branch_label(&dlopen);
     mprotect(loader_dlopen, PAGE_SIZE, PROT_READ | PROT_WRITE | PROT_EXEC);
 
@@ -93,7 +93,7 @@ bool linker_ns_load(const char* lib_search_path) {
 }
 
 void* linker_ns_dlopen(const char* name, int flag) {
-#ifdef ADRENO_POSSIBLE
+#ifdef CUSTOM_VKDRIVER_POSSIBLE
     android_dlextinfo dlextinfo = {
         .flags = ANDROID_DLEXT_USE_NAMESPACE,
         .library_namespace = driver_namespace
@@ -105,7 +105,7 @@ void* linker_ns_dlopen(const char* name, int flag) {
 }
 
 void* linker_ns_dlopen_unique(const char* tmpdir, const char* name, int flags) {
-#ifdef ADRENO_POSSIBLE
+#ifdef CUSTOM_VKDRIVER_POSSIBLE
     char pathbuf[PATH_MAX];
     static uint16_t patch_id;
     int patch_fd, real_fd;

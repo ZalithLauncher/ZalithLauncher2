@@ -270,9 +270,9 @@ private fun NavigationUI(
                         versionsScreenKey = versionsScreenKey,
                         version = version,
                         backToMainScreen = backToMainScreen,
-                        onCheckVulkan = { version ->
+                        onCheckVulkan = { request ->
                             eventViewModel.sendEvent(
-                                EventViewModel.Event.VulkanCheck(version)
+                                EventViewModel.Event.VulkanCheck(request)
                             )
                         },
                         showToast = { text ->

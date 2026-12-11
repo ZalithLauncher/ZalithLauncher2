@@ -885,7 +885,6 @@
     <string name="game_vulkan_check_title">Verificar Vulkan</string>
     <string name="game_vulkan_check_text">Verifique se o seu dispositivo é compatível com a execução do Minecraft 26.2 ou superior com Vulkan. Os resultados são apenas para referência.</string>
     <string name="game_vulkan_check_version">Versão do Vulkan: %s</string>
-    <string name="game_vulkan_check_turnip">A usar Turnip: %s</string>
     <string name="game_vulkan_check_versions">Suporte por versão:</string>
     <string name="game_vulkan_check_profile_supp">Suportado</string>
     <string name="game_vulkan_check_profile_unsupp">Não suportado</string>

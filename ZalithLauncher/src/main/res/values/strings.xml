@@ -864,8 +864,12 @@
     <string name="game_vulkan_check_text">Check whether your device supports running Minecraft 26.2+ with Vulkan. Results are for reference only.</string>
     <!-- Line in the Vulkan check result dialog; %s is the Vulkan version of the device -->
     <string name="game_vulkan_check_version">Vulkan version: %s</string>
-    <!-- Line in the Vulkan check result dialog stating whether the Turnip driver is in use; %s is yes or no -->
-    <string name="game_vulkan_check_turnip">Using Turnip: %s</string>
+    <!-- Line in the Vulkan check result dialog showing the driver actually in use; %s is the driver name or the system driver label -->
+    <string name="game_vulkan_check_driver">Driver: %s</string>
+    <!-- Label for the driver line in the Vulkan check result dialog when the system driver is in use -->
+    <string name="game_vulkan_check_driver_system">System driver</string>
+    <!-- Label for the driver line in the Vulkan check result dialog when the selected driver could not be used; %s is its name -->
+    <string name="game_vulkan_check_driver_fallback">%s is not active</string>
     <!-- Header in the Vulkan check dialog, above the per Minecraft version support list -->
     <string name="game_vulkan_check_versions">Version support:</string>
     <!-- Label marking a Minecraft version range as supported in the Vulkan check dialog -->

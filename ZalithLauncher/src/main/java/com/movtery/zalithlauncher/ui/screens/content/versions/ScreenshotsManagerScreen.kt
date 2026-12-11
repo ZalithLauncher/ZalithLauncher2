@@ -67,7 +67,6 @@ import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -86,9 +85,11 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.movtery.zalithlauncher.BuildKeys
 import com.movtery.zalithlauncher.R
+import com.movtery.zalithlauncher.game.version.ManagedContent
 import com.movtery.zalithlauncher.game.version.installed.Version
 import com.movtery.zalithlauncher.game.version.installed.VersionFolders
 import com.movtery.zalithlauncher.setting.MiscSettings
@@ -115,6 +116,7 @@ import com.movtery.zalithlauncher.ui.screens.content.versions.elements.DeleteAll
 import com.movtery.zalithlauncher.ui.screens.content.versions.elements.LoadingState
 import com.movtery.zalithlauncher.ui.screens.content.versions.elements.MinecraftColorTextNormal
 import com.movtery.zalithlauncher.ui.screens.content.versions.layouts.VersionChunkBackground
+import com.movtery.zalithlauncher.ui.screens.content.versions.manager.ContentManager
 import com.movtery.zalithlauncher.ui.theme.itemColor
 import com.movtery.zalithlauncher.ui.theme.onItemColor
 import com.movtery.zalithlauncher.utils.animation.getAnimateTween
@@ -125,11 +127,9 @@ import com.movtery.zalithlauncher.viewmodel.EventViewModel
 import com.movtery.zalithlauncher.viewmodel.sendToast
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -142,13 +142,16 @@ private const val TAG = "ScreenshotsManager"
  * 游戏内截图信息
  */
 data class ScreenshotInfo(
-    val file: File,
+    override val file: File,
     val name: String = file.nameWithoutExtension,
     val lastModified: Long = file.lastModified(),
     val size: Long = file.length()
-)
+) : ManagedContent {
+    override val key: String get() = file.absolutePath
 
-data class ScreenshotFilter(val filterName: String)
+    override fun matchesQuery(query: String, context: Context?): Boolean =
+        query.isBlank() || name.contains(query, ignoreCase = true)
+}
 
 sealed interface ExportOperation {
     data object None : ExportOperation
@@ -162,17 +165,8 @@ class ScreenshotsManageViewModel @Inject constructor(
 
     private var screenshotDir: File? = null
 
-    var filter by mutableStateOf(ScreenshotFilter(""))
+    var contentManager by mutableStateOf<ContentManager<ScreenshotInfo>?>(null)
         private set
-
-    var allScreenshots by mutableStateOf<List<ScreenshotInfo>>(emptyList())
-        private set
-    var filteredScreenshots by mutableStateOf<List<ScreenshotInfo>?>(null)
-        private set
-    var listState by mutableStateOf<LoadingState>(LoadingState.None)
-        private set
-
-    val selectedShots = mutableStateListOf<ScreenshotInfo>()
 
     var deleteAllOperation by mutableStateOf<DeleteAllOperation>(DeleteAllOperation.None)
     var exportOperation by mutableStateOf<ExportOperation>(ExportOperation.None)
@@ -183,25 +177,34 @@ class ScreenshotsManageViewModel @Inject constructor(
     fun initDirectory(dir: File) {
         if (screenshotDir != dir) {
             screenshotDir = dir
-            refresh()
-        }
-    }
-
-    /**
-     * 全选当前已过滤的结果
-     */
-    fun selectAllFiles() {
-        filteredScreenshots?.forEach { shot ->
-            if (!selectedShots.contains(shot)) selectedShots.add(shot)
-        }
-    }
-
-    /**
-     * 取消选择当前已过滤的结果
-     */
-    fun clearSelected() {
-        filteredScreenshots?.let {
-            selectedShots.removeAll(it)
+            contentManager = ContentManager(
+                scope = viewModelScope,
+                contentDir = dir,
+                readAll = {
+                    withContext(Dispatchers.IO) {
+                        val tempList = mutableListOf<ScreenshotInfo>()
+                        if (dir.exists() && dir.isDirectory) {
+                            dir.listFiles { file ->
+                                file.isFile && file.extension.lowercase() == "png"
+                            }?.forEach { file ->
+                                ensureActive()
+                                tempList.add(ScreenshotInfo(file))
+                            }
+                        }
+                        tempList
+                    }
+                },
+                supportedSortBy = listOf(SortByEnum.Name, SortByEnum.FileModifiedTime),
+                sortKeyProvider = { info, sortBy ->
+                    when (sortBy) {
+                        SortByEnum.Name -> listOf(info.name)
+                        SortByEnum.FileModifiedTime -> listOf(info.lastModified)
+                        else -> error("This sorting method is not supported: $sortBy")
+                    }
+                },
+                sortByUnit = MiscSettings.screenshotsSortBy,
+                ascendingUnit = MiscSettings.screenshotsSortAscending
+            )
         }
     }
 
@@ -209,40 +212,10 @@ class ScreenshotsManageViewModel @Inject constructor(
      * 发起删除选择的截图的请求，先警告用户
      */
     fun requestDeleteSelected() {
-        if (deleteAllOperation == DeleteAllOperation.None && selectedShots.isNotEmpty()) {
-            deleteAllOperation = DeleteAllOperation.Warning(selectedShots.map { it.file })
-        }
-    }
-
-    private var refreshJob: Job? = null
-
-    fun refresh() {
-        val dir = screenshotDir ?: return
-
-        refreshJob = viewModelScope.launch {
-            listState = LoadingState.Loading
-            selectedShots.clear()
-
-            withContext(Dispatchers.IO) {
-                val tempList = mutableListOf<ScreenshotInfo>()
-                try {
-                    if (dir.exists() && dir.isDirectory) {
-                        dir.listFiles { file ->
-                            file.isFile && file.extension.lowercase() == "png"
-                        }?.forEach { file ->
-                            ensureActive()
-                            tempList.add(ScreenshotInfo(file))
-                        }
-                    }
-                } catch (_: CancellationException) {
-                    return@withContext
-                }
-                allScreenshots = tempList
-                applyFilterAndSort()
-            }
-
-            listState = LoadingState.None
-            refreshJob = null
+        val manager = contentManager ?: return
+        val selected = manager.selected.value
+        if (deleteAllOperation == DeleteAllOperation.None && selected.isNotEmpty()) {
+            deleteAllOperation = DeleteAllOperation.Warning(selected.map { it.file })
         }
     }
 
@@ -252,7 +225,9 @@ class ScreenshotsManageViewModel @Inject constructor(
         onSuccess: suspend () -> Unit,
         onFailed: suspend (e: Exception) -> Unit
     ) {
-        val infos = selectedShots.takeIf { it.isNotEmpty() } ?: allScreenshots
+        val manager = contentManager ?: return
+        val infos = manager.selected.value.takeIf { it.isNotEmpty() }?.toList()
+            ?: manager.allItems.value
         exportsJob = viewModelScope.launch(Dispatchers.IO) {
             withContext(Dispatchers.Main) {
                 exportOperation = ExportOperation.None
@@ -357,58 +332,7 @@ class ScreenshotsManageViewModel @Inject constructor(
         return null
     }
 
-    init {
-        refresh()
-    }
-
-    fun updateFilter(newFilter: ScreenshotFilter) {
-        this.filter = newFilter
-        applyFilterAndSort()
-    }
-
-    fun updateSortBy(sortByEnum: SortByEnum) {
-        MiscSettings.screenshotsSortBy.save(sortByEnum)
-        applyFilterAndSort()
-    }
-
-    fun updateSortOrder() {
-        val ascending = MiscSettings.screenshotsSortAscending
-        ascending.save(!ascending.flow.value)
-        applyFilterAndSort()
-    }
-
-    val supportedSortByEnums = listOf(
-        SortByEnum.Name, SortByEnum.FileModifiedTime
-    )
-
-    private var filterJob: Job? = null
-
-    private fun applyFilterAndSort() {
-        filterJob?.cancel()
-        filterJob = viewModelScope.launch(Dispatchers.Default) {
-            val sortByEnum = MiscSettings.screenshotsSortBy.flow.value
-            val isAscending = MiscSettings.screenshotsSortAscending.flow.value
-            val result = allScreenshots
-                .takeIf { it.isNotEmpty() }
-                ?.filter { info ->
-                    filter.filterName.isBlank() || info.name.contains(filter.filterName, ignoreCase = true)
-                }
-                ?.sortedWith { o1, o2 ->
-                    val value = when (sortByEnum) {
-                        SortByEnum.Name -> o1.name.compareTo(o2.name)
-                        SortByEnum.FileModifiedTime -> o1.lastModified.compareTo(o2.lastModified)
-                        else -> error("This sorting method is not supported: $sortByEnum")
-                    }
-                    if (isAscending) value else -value
-                }
-            if (!isActive) return@launch
-            filteredScreenshots = result
-        }
-    }
-
     override fun onCleared() {
-        refreshJob?.cancel()
-        refreshJob = null
         exportsJob?.cancel()
         exportsJob = null
     }
@@ -448,17 +372,23 @@ fun ScreenshotsManagerScreen(
             viewModel.initDirectory(screenshotDir)
         }
 
+        val contentManager = viewModel.contentManager
+
         DeleteAllOperation(
             operation = viewModel.deleteAllOperation,
             changeOperation = { viewModel.deleteAllOperation = it },
             submitError = submitError,
-            onRefresh = { viewModel.refresh() }
+            onDeleted = {
+                contentManager?.let { manager ->
+                    manager.removeAllByFile(manager.selected.value.map { it.file })
+                }
+            }
         )
 
         ExportDialogHandler(
             operation = viewModel.exportOperation,
             updateOperation = { viewModel.exportOperation = it },
-            selectedShots = viewModel.selectedShots,
+            selectedShots = contentManager?.selected?.value?.toList() ?: emptyList(),
             onExport = {
                 viewModel.exports(
                     onSuccess = {
@@ -488,72 +418,87 @@ fun ScreenshotsManagerScreen(
             paddingValues = PaddingValues()
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
-                Column(modifier = Modifier.fillMaxSize()) {
-                    ScreenshotHeader(
-                        modifier = Modifier.fillMaxWidth(),
-                        filter = viewModel.filter,
-                        changeFilter = { viewModel.updateFilter(it) },
-                        supportedSortByEnums = viewModel.supportedSortByEnums,
-                        sortByEnum = MiscSettings.screenshotsSortBy.state,
-                        onSortByChanged = { viewModel.updateSortBy(it) },
-                        isAscending = MiscSettings.screenshotsSortAscending.state,
-                        onToggleSortOrder = { viewModel.updateSortOrder() },
-                        onDeleteAll = { viewModel.requestDeleteSelected() },
-                        isFilesSelected = viewModel.selectedShots.isNotEmpty(),
-                        onSelectAll = { viewModel.selectAllFiles() },
-                        onClearFilesSelected = { viewModel.clearSelected() },
-                        onRefresh = { viewModel.refresh() },
-                        enabled = viewModel.listState is LoadingState.None,
-                    )
-
-                    PullToRefreshLayout(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
-                        isRefreshing = false,
-                        enabled = viewModel.listState !is LoadingState.Loading,
-                        onRefresh = viewModel::refresh,
+                if (contentManager == null) {
+                    // 目录尚未初始化
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
                     ) {
-                        when (viewModel.listState) {
-                            is LoadingState.None -> {
-                                ScreenshotGrid(
-                                    modifier = Modifier.fillMaxSize(),
-                                    list = viewModel.filteredScreenshots,
-                                    selected = viewModel.selectedShots,
-                                    removeFromSelected = { viewModel.selectedShots.remove(it) },
-                                    addToSelected = { viewModel.selectedShots.add(it) }
-                                )
-                            }
-                            is LoadingState.Loading -> {
-                                Box(
-                                    modifier = Modifier.fillMaxSize(),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    LoadingIndicator()
+                        LoadingIndicator()
+                    }
+                } else {
+                    val loadingState by contentManager.loadingState.collectAsStateWithLifecycle()
+                    val allItems by contentManager.allItems.collectAsStateWithLifecycle()
+                    val filteredItems by contentManager.filteredItems.collectAsStateWithLifecycle()
+                    val selectedItems by contentManager.selected.collectAsStateWithLifecycle()
+                    val nameQuery by contentManager.nameQuery.collectAsStateWithLifecycle()
+
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        ScreenshotHeader(
+                            modifier = Modifier.fillMaxWidth(),
+                            filterName = nameQuery,
+                            onFilterNameChange = { contentManager.updateQuery(it) },
+                            supportedSortByEnums = contentManager.supportedSortBy,
+                            sortByEnum = MiscSettings.screenshotsSortBy.state,
+                            onSortByChanged = { contentManager.updateSortBy(it) },
+                            isAscending = MiscSettings.screenshotsSortAscending.state,
+                            onToggleSortOrder = { contentManager.toggleSortOrder() },
+                            onDeleteAll = { viewModel.requestDeleteSelected() },
+                            isFilesSelected = selectedItems.isNotEmpty(),
+                            onSelectAll = { contentManager.selectAll() },
+                            onClearFilesSelected = { contentManager.clearSelection() },
+                            onRefresh = { contentManager.refresh() },
+                            enabled = loadingState is LoadingState.None,
+                        )
+
+                        PullToRefreshLayout(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f),
+                            isRefreshing = false,
+                            enabled = loadingState !is LoadingState.Loading,
+                            onRefresh = { contentManager.refresh() },
+                        ) {
+                            when (loadingState) {
+                                is LoadingState.None -> {
+                                    ScreenshotGrid(
+                                        modifier = Modifier.fillMaxSize(),
+                                        list = filteredItems,
+                                        selected = selectedItems,
+                                        onToggleSelect = { contentManager.toggleSelected(it) }
+                                    )
+                                }
+                                is LoadingState.Loading -> {
+                                    Box(
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        LoadingIndicator()
+                                    }
                                 }
                             }
                         }
                     }
-                }
 
-                //导出图片悬浮按钮
-                if (viewModel.allScreenshots.isNotEmpty()) {
-                    FloatingActionButton(
-                        onClick = {
-                            if (viewModel.listState != LoadingState.Loading) {
-                                viewModel.exportOperation = ExportOperation.Ask
-                            }
-                        },
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .padding(16.dp),
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_file_export_outlined),
-                            contentDescription = stringResource(R.string.screenshots_manage_export)
-                        )
+                    // 导出图片悬浮按钮
+                    if (allItems.isNotEmpty()) {
+                        FloatingActionButton(
+                            onClick = {
+                                if (loadingState != LoadingState.Loading) {
+                                    viewModel.exportOperation = ExportOperation.Ask
+                                }
+                            },
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .padding(16.dp),
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_file_export_outlined),
+                                contentDescription = stringResource(R.string.screenshots_manage_export)
+                            )
+                        }
                     }
                 }
             }
@@ -599,8 +544,8 @@ private fun ExportDialogHandler(
 @Composable
 private fun ScreenshotHeader(
     modifier: Modifier = Modifier,
-    filter: ScreenshotFilter,
-    changeFilter: (ScreenshotFilter) -> Unit,
+    filterName: String,
+    onFilterNameChange: (String) -> Unit,
     supportedSortByEnums: List<SortByEnum>,
     sortByEnum: SortByEnum,
     onSortByChanged: (SortByEnum) -> Unit,
@@ -650,8 +595,8 @@ private fun ScreenshotHeader(
                     modifier = Modifier
                         .weight(1f)
                         .padding(start = 4.dp),
-                    value = filter.filterName,
-                    onValueChange = { changeFilter(ScreenshotFilter(it)) },
+                    value = filterName,
+                    onValueChange = { onFilterNameChange(it) },
                     hint = {
                         Text(
                             text = stringResource(R.string.generic_search),
@@ -733,9 +678,8 @@ private fun ScreenshotHeader(
 private fun ScreenshotGrid(
     modifier: Modifier = Modifier,
     list: List<ScreenshotInfo>?,
-    selected: List<ScreenshotInfo>,
-    removeFromSelected: (ScreenshotInfo) -> Unit,
-    addToSelected: (ScreenshotInfo) -> Unit
+    selected: Set<ScreenshotInfo>,
+    onToggleSelect: (ScreenshotInfo) -> Unit
 ) {
     list?.let { items ->
         if (items.isNotEmpty()) {
@@ -749,17 +693,16 @@ private fun ScreenshotGrid(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                items(items) { info ->
+                items(
+                    items = items,
+                    key = { it.key }
+                ) { info ->
                     ScreenshotItemLayout(
                         info = info,
                         selected = selected.contains(info),
                         isSelectionMode = isSelectionMode,
                         onToggleSelect = {
-                            if (selected.contains(info)) {
-                                removeFromSelected(info)
-                            } else {
-                                addToSelected(info)
-                            }
+                            onToggleSelect(info)
                         },
                         onOpen = {
                             try {

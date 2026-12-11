@@ -76,6 +76,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.movtery.zalithlauncher.R
@@ -122,8 +123,8 @@ import com.movtery.zalithlauncher.ui.screens.content.versions.elements.Minecraft
 import com.movtery.zalithlauncher.ui.screens.content.versions.elements.SavesCompressOperation
 import com.movtery.zalithlauncher.ui.screens.content.versions.elements.SavesFilter
 import com.movtery.zalithlauncher.ui.screens.content.versions.elements.SavesOperation
-import com.movtery.zalithlauncher.ui.screens.content.versions.elements.filterSaves
 import com.movtery.zalithlauncher.ui.screens.content.versions.layouts.VersionChunkBackground
+import com.movtery.zalithlauncher.ui.screens.content.versions.manager.ContentManager
 import com.movtery.zalithlauncher.ui.theme.itemColor
 import com.movtery.zalithlauncher.ui.theme.onItemColor
 import com.movtery.zalithlauncher.utils.animation.getAnimateTween
@@ -136,6 +137,7 @@ import com.movtery.zalithlauncher.viewmodel.ErrorViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -149,18 +151,50 @@ private const val TAG = "SavesManagerScreen"
 
 private class SavesManageViewModel(
     val minecraftVersion: String,
-    val savesDir: File
+    private val savesDir: File
 ) : ViewModel() {
+    val contentManager = ContentManager(
+        scope = viewModelScope,
+        contentDir = savesDir,
+        readAll = {
+            withContext(Dispatchers.IO) {
+                val tempList = mutableListOf<SaveData>()
+                savesDir.listFiles()?.filter { it.isDirectory }?.forEach { dir ->
+                    ensureActive()
+                    // 解析存档 level.dat，读取必要数据
+                    val data = parseLevelDatFile(
+                        saveFile = dir,
+                        levelDatFile = File(dir, "level.dat"),
+                        worldGenDatFile = File(dir, "data/minecraft/world_gen_settings.dat")
+                            .takeIf { it.isFile && it.exists() }
+                    )
+                    tempList.add(data)
+                }
+                tempList
+            }
+        },
+        supportedSortBy = listOf(SortByEnum.Name, SortByEnum.FileName, SortByEnum.LastPlayed),
+        sortKeyProvider = { save, sortBy ->
+            val file = save.saveFile
+            when (sortBy) {
+                SortByEnum.Name -> listOf(save.levelName ?: file.name)
+                SortByEnum.FileName -> listOf(file.name)
+                SortByEnum.LastPlayed -> listOf(-(save.lastPlayed ?: file.lastModified()))
+                else -> error("This sorting method is not supported: $sortBy")
+            }
+        },
+        sortByUnit = MiscSettings.savesSortBy,
+        ascendingUnit = MiscSettings.savesSortAscending
+    )
+
     var savesFilter by mutableStateOf(SavesFilter(onlyShowCompatible = false, saveName = ""))
         private set
 
-    var allSaves by mutableStateOf<List<SaveData>>(emptyList())
-        private set
-    var filteredSaves by mutableStateOf<List<SaveData>?>(null)
-        private set
-
-    var savesState by mutableStateOf<LoadingState>(LoadingState.Loading)
-        private set
+    fun updateFilter(filter: SavesFilter) {
+        savesFilter = filter
+        contentManager.updateQuery(filter.saveName)
+        contentManager.setExtraFilter { !filter.onlyShowCompatible || it.isCompatible(minecraftVersion) }
+    }
 
     var compressOperation by mutableStateOf<SavesCompressOperation>(SavesCompressOperation.None)
         private set
@@ -202,87 +236,15 @@ private class SavesManageViewModel(
         }
     }
 
-    private var job: Job? = null
-
-    fun refresh() {
-        job?.cancel()
-        job = viewModelScope.launch {
-            savesState = LoadingState.Loading
-
-            withContext(Dispatchers.IO) {
-                val tempList = mutableListOf<SaveData>()
-                savesDir.listFiles()?.filter { it.isDirectory }?.takeIf { it.isNotEmpty() }?.let { dirs ->
-                    try {
-                        dirs.forEach { dir ->
-                            ensureActive()
-                            //解析存档 level.dat，读取必要数据
-                            val data = parseLevelDatFile(
-                                saveFile = dir,
-                                levelDatFile = File(dir, "level.dat"),
-                                worldGenDatFile = File(dir, "data/minecraft/world_gen_settings.dat")
-                                    .takeIf { it.isFile && it.exists() }
-                            )
-                            tempList.add(data)
-                        }
-                    } catch (_: CancellationException) {
-                        return@withContext
-                    }
-                }
-                allSaves = tempList.sortedBy { it.saveFile.name }
-                filterSaves()
-            }
-
-            savesState = LoadingState.None
+    /** 在 ViewModel 的生命周期协程内调用 */
+    fun doInScope(block: suspend () -> Unit) {
+        viewModelScope.launch {
+            block()
         }
     }
 
-    init {
-        refresh()
-    }
-
-    fun updateFilter(filter: SavesFilter) {
-        this.savesFilter = filter
-        filterSaves()
-    }
-
-    fun updateSortBy(sortByEnum: SortByEnum) {
-        MiscSettings.savesSortBy.save(sortByEnum)
-        filterSaves()
-    }
-
-    fun updateSortOrder() {
-        val ascending = MiscSettings.savesSortAscending
-        ascending.save(!ascending.flow.value)
-        filterSaves()
-    }
-
-    val supportedSortByEnums = listOf(
-        SortByEnum.Name, SortByEnum.FileName, SortByEnum.LastPlayed
-    )
-
-    private fun filterSaves() {
-        val sortByEnum = MiscSettings.savesSortBy.flow.value
-        val isAscending = MiscSettings.savesSortAscending.flow.value
-        filteredSaves = allSaves
-            .takeIf { it.isNotEmpty() }
-            ?.filterSaves(minecraftVersion, savesFilter)
-            ?.sortedWith { o1, o2 ->
-                val file1 = o1.saveFile
-                val file2 = o2.saveFile
-                val lastPlayed1 = o1.lastPlayed ?: file1.lastModified()
-                val lastPlayed2 = o2.lastPlayed ?: file2.lastModified()
-                val value = when (sortByEnum) {
-                    SortByEnum.Name -> (o1.levelName ?: file1.name).compareTo(o2.levelName ?: file2.name)
-                    SortByEnum.FileName -> file1.name.compareTo(file2.name)
-                    SortByEnum.LastPlayed -> lastPlayed2.compareTo(lastPlayed1)
-                    else -> error("This sorting method is not supported: $sortByEnum")
-                }
-                if (isAscending) {
-                    value
-                } else {
-                    -value
-                }
-            }
+    override fun onCleared() {
+        viewModelScope.cancel()
     }
 }
 
@@ -336,6 +298,10 @@ fun SavesManagerScreen(
         Triple(NormalNavKey.Versions.SavesManager, versionsScreenKey, false),
     ) { isVisible ->
         val viewModel = rememberSavesManageViewModel(minecraftVersion, savesDir, version)
+        val contentManager = viewModel.contentManager
+
+        val loadingState by contentManager.loadingState.collectAsStateWithLifecycle()
+        val filteredItems by contentManager.filteredItems.collectAsStateWithLifecycle()
 
         val context = LocalContext.current
         val ctx = rememberAnimatedContext(isVisible = isVisible)
@@ -347,7 +313,7 @@ fun SavesManagerScreen(
                 savesOperation = SavesOperation.Progress
                 task()
                 savesOperation = SavesOperation.None
-                viewModel.refresh()
+                contentManager.refresh()
             }
         }
         SaveOperation(
@@ -358,18 +324,25 @@ fun SavesManagerScreen(
                 onQuickPlay(version, saveName)
             },
             renameSave = { saveData, newName ->
-                runProgress {
-                    saveData.saveFile.renameTo(File(savesDir, newName))
+                viewModel.doInScope {
+                    withContext(Dispatchers.IO) {
+                        val newFile = File(savesDir, newName)
+                        if (saveData.saveFile.renameTo(newFile)) {
+                            //重命名成功后局部替换，不做全量刷新
+                            contentManager.replaceItem(saveData, saveData.copy(saveFile = newFile))
+                        }
+                    }
                 }
             },
             backupSave = { saveData, name ->
+                // 备份会产生新存档，完成后需要全量刷新
                 runProgress {
                     FileUtils.copyDirectory(saveData.saveFile, File(savesDir, name))
                 }
             },
             deleteSave = { saveData ->
-                runProgress {
-                    FileUtils.deleteQuietly(saveData.saveFile)
+                viewModel.doInScope {
+                    contentManager.delete(saveData)
                 }
             }
         )
@@ -391,16 +364,16 @@ fun SavesManagerScreen(
                     modifier = Modifier.fillMaxWidth(),
                     savesFilter = viewModel.savesFilter,
                     onSavesFilterChange = { viewModel.updateFilter(it) },
-                    supportedSortByEnums = viewModel.supportedSortByEnums,
+                    supportedSortByEnums = contentManager.supportedSortBy,
                     sortByEnum = MiscSettings.savesSortBy.state,
-                    onSortByChanged = { viewModel.updateSortBy(it) },
+                    onSortByChanged = { contentManager.updateSortBy(it) },
                     isAscending = MiscSettings.savesSortAscending.state,
-                    onToggleSortOrder = { viewModel.updateSortOrder() },
+                    onToggleSortOrder = { contentManager.toggleSortOrder() },
                     savesDir = savesDir,
                     swapToDownload = swapToDownload,
-                    refreshSaves = { viewModel.refresh() },
+                    refreshSaves = { contentManager.refresh() },
                     submitError = submitError,
-                    enabled = viewModel.savesState is LoadingState.None,
+                    enabled = loadingState is LoadingState.None,
                 )
 
                 PullToRefreshLayout(
@@ -408,14 +381,14 @@ fun SavesManagerScreen(
                         .fillMaxWidth()
                         .weight(1f),
                     isRefreshing = false,
-                    enabled = viewModel.savesState !is LoadingState.Loading,
-                    onRefresh = viewModel::refresh,
+                    enabled = loadingState !is LoadingState.Loading,
+                    onRefresh = { contentManager.refresh() },
                 ) {
-                    when (viewModel.savesState) {
+                    when (loadingState) {
                         is LoadingState.None -> {
                             SavesList(
                                 modifier = Modifier.fillMaxSize(),
-                                savesList = viewModel.filteredSaves,
+                                savesList = filteredItems,
                                 quickPlay = quickPlay,
                                 minecraftVersion = minecraftVersion,
                                 updateOperation = { savesOperation = it },
@@ -605,7 +578,10 @@ private fun SavesList(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 state = scrollState,
             ) {
-                items(list) { saveData ->
+                items(
+                    items = list,
+                    key = { it.key }
+                ) { saveData ->
                     SaveItemLayout(
                         modifier = Modifier.fillMaxWidth(),
                         saveData = saveData,

@@ -29,6 +29,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -889,6 +890,11 @@ private fun Modifier.mouseEventModifier(
         mutableIntStateOf(0)
     }
 
+    //记录 hover 事件 raw 坐标与局部坐标的偏差（窗口在屏幕上的位置）
+    var hoverRawDelta by remember(*inputChange) {
+        mutableStateOf(Offset.Zero)
+    }
+
     pointerInteropFilter { event ->
         if (currentDisabled) {
             return@pointerInteropFilter false
@@ -900,6 +906,16 @@ private fun Modifier.mouseEventModifier(
         //触控笔（Chromebook、三星等）
         if (!isMouse && !isStylus) {
             return@pointerInteropFilter false
+        }
+
+        val rawDelta = Offset(event.rawX - event.x, event.rawY - event.y)
+        if (rawDelta.getDistanceSquared() > 1f) {
+            // 真实事件：raw 为屏幕坐标、局部坐标为窗口坐标，更新偏差记录
+            hoverRawDelta = rawDelta
+        } else if (hoverRawDelta.getDistanceSquared() > 1f) {
+            // Compose 在布局变化后合成的 hover 事件坐标被转成了屏幕坐标
+            // （raw==local），指针位置未变化，直接丢弃
+            return@pointerInteropFilter true
         }
 
         currentOnMouse()

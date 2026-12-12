@@ -19,8 +19,6 @@
 package com.movtery.zalithlauncher.ui.screens.content.versions.elements
 
 import com.movtery.zalithlauncher.game.version.saves.SaveData
-import com.movtery.zalithlauncher.game.version.saves.isCompatible
-import com.movtery.zalithlauncher.utils.string.stripColorCodes
 
 sealed interface SavesOperation {
     data object None : SavesOperation
@@ -51,23 +49,3 @@ sealed interface SavesCompressOperation {
  * 存档过滤器
  */
 data class SavesFilter(val onlyShowCompatible: Boolean, val saveName: String = "")
-
-/**
- * 简易过滤器，过滤特定的存档
- * @param minecraftVersion 当前 MC 的版本，用于比较版本兼容性
- * @param savesFilter 存档过滤器
- */
-fun List<SaveData>.filterSaves(
-    minecraftVersion: String,
-    savesFilter: SavesFilter
-) = this.filter {
-    val isCompatible = !savesFilter.onlyShowCompatible || it.isCompatible(minecraftVersion)
-
-    val nameMatches = savesFilter.saveName.isEmpty() ||
-            //存档名、存档文件夹名均可参与搜索
-            //自动过滤掉颜色占位符
-            it.levelName?.stripColorCodes()?.contains(savesFilter.saveName, true) == true ||
-            it.saveFile.name.stripColorCodes().contains(savesFilter.saveName, true)
-
-    isCompatible && nameMatches
-}

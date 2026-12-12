@@ -18,6 +18,9 @@
 
 package com.movtery.zalithlauncher.game.version.saves
 
+import android.content.Context
+import com.movtery.zalithlauncher.game.version.ManagedContent
+import com.movtery.zalithlauncher.utils.string.stripColorCodes
 import java.io.File
 
 /**
@@ -51,4 +54,12 @@ data class SaveData(
     val allowCommands: Boolean? = null,
     /** 世界种子 */
     val worldSeed: Long? = null
-)
+) : ManagedContent {
+    override val file: File get() = saveFile
+
+    override val key: String get() = saveFile.absolutePath
+
+    override fun matchesQuery(query: String, context: Context?): Boolean =
+        levelName?.stripColorCodes()?.contains(query, ignoreCase = true) == true ||
+                saveFile.name.stripColorCodes().contains(query, ignoreCase = true)
+}

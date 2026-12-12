@@ -18,7 +18,6 @@
 
 package com.movtery.zalithlauncher.ui.screens.content.versions
 
-import android.content.Context
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
@@ -70,8 +69,6 @@ import androidx.compose.material3.nonInteractiveScrollbar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -94,6 +91,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.movtery.zalithlauncher.R
@@ -145,32 +143,32 @@ import com.movtery.zalithlauncher.ui.screens.content.versions.elements.ModStateF
 import com.movtery.zalithlauncher.ui.screens.content.versions.elements.ModsConfirmOperation
 import com.movtery.zalithlauncher.ui.screens.content.versions.elements.ModsOperation
 import com.movtery.zalithlauncher.ui.screens.content.versions.elements.ModsUpdateOperation
-import com.movtery.zalithlauncher.ui.screens.content.versions.elements.filterMods
 import com.movtery.zalithlauncher.ui.screens.content.versions.layouts.VersionChunkBackground
+import com.movtery.zalithlauncher.ui.screens.content.versions.manager.ContentManager
 import com.movtery.zalithlauncher.ui.theme.itemColor
 import com.movtery.zalithlauncher.ui.theme.onItemColor
 import com.movtery.zalithlauncher.utils.animation.getAnimateTween
-import com.movtery.zalithlauncher.utils.file.FolderFileCounter
 import com.movtery.zalithlauncher.utils.file.formatFileSize
 import com.movtery.zalithlauncher.utils.string.isNotEmptyOrBlank
 import com.movtery.zalithlauncher.viewmodel.ErrorViewModel
 import com.movtery.zalithlauncher.viewmodel.EventViewModel
 import com.movtery.zalithlauncher.viewmodel.sendKeepScreen
 import com.movtery.zalithlauncher.viewmodel.sendToast
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.isActive
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import org.apache.commons.io.FileUtils
 import java.io.File
 import java.util.*
 import kotlin.coroutines.Continuation
@@ -180,35 +178,74 @@ import kotlin.time.Duration.Companion.milliseconds
 private class ModsManageViewModel(
     modsDir: File
 ) : ViewModel() {
-    val modReader = AllModReader(modsDir)
+    private val modReader = AllModReader(modsDir)
 
-    var nameFilter by mutableStateOf("")
-        private set
+    val contentManager = ContentManager<RemoteMod>(
+        scope = viewModelScope,
+        contentDir = modsDir,
+        readAll = { modReader.readAllForRemote() },
+        supportedSortBy = listOf(SortByEnum.FileName, SortByEnum.FileModifiedTime),
+        sortKeyProvider = { mod, sortBy ->
+            val file = mod.localMod.file
+            when (sortBy) {
+                // 文件名忽略大小写排序，原始文件名用于细分大小写不同的同名文件
+                SortByEnum.FileName -> listOf(file.name.lowercase(Locale.ROOT), file.name)
+                // 修改时间在升序时最新优先
+                SortByEnum.FileModifiedTime -> listOf(-file.lastModified())
+                else -> error("This sorting method is not supported: $sortBy")
+            }
+        },
+        sortByUnit = MiscSettings.modsSortBy,
+        ascendingUnit = MiscSettings.modsSortAscending
+    )
+
+    /** 模组状态过滤 */
     var stateFilter by mutableStateOf(ModStateFilter.All)
         private set
 
-    var allMods by mutableStateOf<List<RemoteMod>>(emptyList())
-        private set
-    var filteredMods by mutableStateOf<List<RemoteMod>?>(null)
-        private set
+    fun updateStateFilter(filter: ModStateFilter) {
+        stateFilter = filter
+        contentManager.setExtraFilter { mod ->
+            when (filter) {
+                ModStateFilter.All -> true
+                ModStateFilter.Enabled -> mod.localMod.file.isEnabled()
+                ModStateFilter.Disabled -> mod.localMod.file.isDisabled()
+            }
+        }
+    }
 
-    /** 已启用的模组数量 */
-    var enabledCount by mutableIntStateOf(-1)
-        private set
-    /** 已禁用的模组数量 */
-    var disabledCount by mutableIntStateOf(-1)
-        private set
+    /** 已启用的模组数量，加载中或未统计时为 -1 */
+    val enabledCount: StateFlow<Int> = combine(
+        contentManager.allItems,
+        contentManager.loadingState,
+        contentManager.mutationTick
+    ) { mods, state, _ ->
+        if (state is LoadingState.Loading) -1
+        else mods.count { it.localMod.file.isEnabled() }
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.Eagerly,
+        initialValue = -1
+    )
 
-    /**
-     * 已选择的模组
-     */
-    val selectedMods = mutableStateListOf<RemoteMod>()
+    /** 已禁用的模组数量，加载中或未统计时为 -1 */
+    val disabledCount: StateFlow<Int> = combine(
+        contentManager.allItems,
+        contentManager.loadingState,
+        contentManager.mutationTick
+    ) { mods, state, _ ->
+        if (state is LoadingState.Loading) -1
+        else mods.count { it.localMod.file.isDisabled() }
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.Eagerly,
+        initialValue = -1
+    )
 
-    /**
-     * 是否可以更新选中的模组
-     */
-    var canUpdate by mutableStateOf(false)
-        private set
+    /** 是否可以更新选中的模组：列表中存在能检查远端的模组 */
+    val canUpdate: StateFlow<Boolean> = contentManager.selected
+        .map { selected -> selected.any { it.localMod.checkRemote } }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     /**
      * 删除所有已选择模组的操作流程
@@ -221,147 +258,6 @@ private class ModsManageViewModel(
     private val semaphore = Semaphore(8) //一次最多允许同时加载8个模组
     private var initialQueueSize = 0
     private val queueMutex = Mutex()
-
-    var modsState by mutableStateOf<LoadingState>(LoadingState.None)
-
-
-    /** 临时记录的模组数量 */
-    private var modsCount = FolderFileCounter(modsDir)
-
-    private var job: Job? = null
-    /**
-     * @param checkCount 刷新目录内文件数量记录
-     */
-    fun refresh(
-        context: Context? = null,
-        checkCount: Boolean = true
-    ) {
-        job?.cancel()
-        job = viewModelScope.launch {
-            withContext(Dispatchers.Main) {
-                enabledCount = -1
-                disabledCount = -1
-            }
-            modsState = LoadingState.Loading
-            selectedMods.clear() //清空所有已选择的模组
-            canUpdate = false
-
-            if (checkCount) modsCount.checkDir()
-            try {
-                allMods = modReader.readAllForRemote()
-                filterMods(context)
-            } catch (_: CancellationException) {
-                //已取消
-            }
-            modsState = LoadingState.None
-            job = null
-        }
-    }
-
-    fun checkCountAndRefresh(
-        context: Context? = null,
-    ) {
-        val isUnchecked = modsCount.isUnchecked()
-        if (modsCount.checkDir() && !isUnchecked && job == null) {
-            refresh(context = context, checkCount = false)
-        }
-    }
-
-    /**
-     * 刷新模组计数
-     */
-    fun refreshCounter() {
-        allMods.also { list ->
-            val counts = list.fold(Pair(0, 0)) { (enabled, disabled), mod ->
-                when {
-                    mod.localMod.file.isEnabled() -> Pair(enabled + 1, disabled)
-                    mod.localMod.file.isDisabled() -> Pair(enabled, disabled + 1)
-                    else -> Pair(enabled, disabled)
-                }
-            }
-            enabledCount = counts.first
-            disabledCount = counts.second
-        }
-    }
-
-    init {
-        refresh(checkCount = false)
-        startQueueProcessor()
-    }
-
-    fun updateFilter(name: String, context: Context? = null) {
-        this.nameFilter = name
-        filterMods(context)
-    }
-
-    fun updateStateFilter(filter: ModStateFilter, context: Context? = null) {
-        this.stateFilter = filter
-        filterMods(context)
-    }
-
-    fun updateSortBy(sortByEnum: SortByEnum, context: Context? = null) {
-        MiscSettings.modsSortBy.save(sortByEnum)
-        filterMods(context)
-    }
-
-    fun updateSortOrder(context: Context? = null) {
-        val ascending = MiscSettings.modsSortAscending
-        ascending.save(!ascending.flow.value)
-        filterMods(context)
-    }
-
-    val supportedSortByEnums = listOf(
-        SortByEnum.FileName, SortByEnum.FileModifiedTime
-    )
-
-    private var filterJob: Job? = null
-
-    private fun filterMods(context: Context? = null) {
-        filterJob?.cancel()
-        filterJob = viewModelScope.launch(Dispatchers.Default) {
-            refreshCounter()
-            val result = allMods
-                .takeIf { it.isNotEmpty() }
-                ?.filterMods(nameFilter, stateFilter, context)
-                ?.let { mods ->
-                    //排序前先快照排序键，排序过程中键值不再变化，保证比较结果前后一致
-                    val entries = mods.map { mod ->
-                        val file = mod.localMod.file
-                        mod to ModsSortKey(
-                            name = file.name,
-                            lowercaseName = file.name.lowercase(Locale.ROOT),
-                            lastModified = file.lastModified()
-                        )
-                    }
-                    entries
-                        .sortedWith(compareBy(modsComparator(MiscSettings.modsSortBy.flow.value, MiscSettings.modsSortAscending.flow.value)) { it.second })
-                        .map { (mod, _) -> mod }
-                }
-            if (!isActive) return@launch
-            filteredMods = result
-        }
-    }
-
-    fun selectAllMods() {
-        filteredMods?.forEach { mod ->
-            if (!selectedMods.contains(mod)) {
-                selectedMods.add(mod)
-            }
-        }
-        checkCanUpdate()
-    }
-
-    fun clearSelected() {
-        filteredMods?.let {
-            selectedMods.removeAll(it)
-        }
-        checkCanUpdate()
-    }
-
-    fun checkCanUpdate() {
-        // 寻找列表中是否存在能够检查远端的模组
-        canUpdate = selectedMods.any { it.localMod.checkRemote }
-    }
 
     /** 在ViewModel的生命周期协程内调用 */
     fun doInScope(block: suspend () -> Unit) {
@@ -436,30 +332,11 @@ private class ModsManageViewModel(
     override fun onCleared() {
         viewModelScope.cancel()
     }
-}
 
-/** 模组列表的排序键，排序前一次性读取，保证排序过程中的比较结果稳定 */
-private data class ModsSortKey(
-    /** 原始文件名，用于细分大小写不同的同名文件 */
-    val name: String,
-    /** 转为小写后的文件名，用于忽略大小写的主排序 */
-    val lowercaseName: String,
-    val lastModified: Long
-)
-
-/**
- * 构建模组列表的比较器：文件名忽略大小写排序；修改时间在升序时最新优先，保持原有展示行为
- */
-private fun modsComparator(sortByEnum: SortByEnum, isAscending: Boolean): Comparator<ModsSortKey> {
-    val comparator: Comparator<ModsSortKey> = when (sortByEnum) {
-        SortByEnum.FileName -> compareBy({ it.lowercaseName }, { it.name })
-        SortByEnum.FileModifiedTime -> compareByDescending { it.lastModified }
-        else -> error("This sorting method is not supported: $sortByEnum")
+    init {
+        startQueueProcessor()
     }
-    //通过 reversed() 翻转顺序，而非对比较结果取反（取反无法翻转 Int.MIN_VALUE 的符号）
-    return if (isAscending) comparator else comparator.reversed()
 }
-
 
 // ------------
 // 模组更新
@@ -615,18 +492,30 @@ fun ModsManagerScreen(
     ) { isVisible ->
         val viewModel = rememberModsManageViewModel(version, modsDir)
         val updaterViewModel = rememberModsUpdaterViewModel(version, modsDir)
+        val contentManager = viewModel.contentManager
+
+        val loadingState by contentManager.loadingState.collectAsStateWithLifecycle()
+        val allItems by contentManager.allItems.collectAsStateWithLifecycle()
+        val filteredItems by contentManager.filteredItems.collectAsStateWithLifecycle()
+        val selectedItems by contentManager.selected.collectAsStateWithLifecycle()
+        val nameQuery by contentManager.nameQuery.collectAsStateWithLifecycle()
+        val enabledCount by viewModel.enabledCount.collectAsStateWithLifecycle()
+        val disabledCount by viewModel.disabledCount.collectAsStateWithLifecycle()
+        val canUpdate by viewModel.canUpdate.collectAsStateWithLifecycle()
 
         //页面创建时，检查一次模组数量，如果不同，则说明有增删
         //可自动刷新一次模组列表
         LaunchedEffect(Unit) {
-            viewModel.checkCountAndRefresh(context)
+            contentManager.checkCountAndRefresh()
         }
 
         DeleteAllOperation(
             operation = viewModel.deleteAllOperation,
             changeOperation = { viewModel.deleteAllOperation = it },
             submitError = submitError,
-            onRefresh = { viewModel.refresh(context) }
+            onDeleted = {
+                contentManager.removeAllByFile(selectedItems.map { it.file })
+            }
         )
 
         ModsUpdateOperation(
@@ -638,7 +527,7 @@ fun ModsManagerScreen(
                     mods = mods,
                     refreshMods = {
                         //刷新模组
-                        viewModel.refresh(context)
+                        contentManager.refresh()
                     },
                     showToast = { text, duration ->
                         eventViewModel.sendToast(text, duration)
@@ -670,24 +559,15 @@ fun ModsManagerScreen(
         val ctx = rememberAnimatedContext(isVisible = isVisible)
 
         var modsOperation by remember { mutableStateOf<ModsOperation>(ModsOperation.None) }
-        /** 运行任务并刷新模组列表 */
-        fun runProgress(task: () -> Unit) {
-            viewModel.doInScope {
-                withContext(Dispatchers.IO) {
-                    modsOperation = ModsOperation.Progress
-                    task()
-                    modsOperation = ModsOperation.None
-                    viewModel.refresh(context)
-                }
-            }
-        }
 
         ModsOperation(
             modsOperation = modsOperation,
             updateOperation = { modsOperation = it },
             onDelete = { mod ->
-                runProgress {
-                    FileUtils.deleteQuietly(mod.file)
+                viewModel.doInScope {
+                    if (!contentManager.delete(mod)) {
+                        eventViewModel.sendToast(androidText(R.string.fm_error_delete_failed), Toast.LENGTH_SHORT)
+                    }
                 }
             }
         )
@@ -702,25 +582,25 @@ fun ModsManagerScreen(
             Column(modifier = Modifier.fillMaxSize()) {
                 ModsActionsHeader(
                     modifier = Modifier.fillMaxWidth(),
-                    nameFilter = viewModel.nameFilter,
-                    onNameFilterChange = { viewModel.updateFilter(it, context) },
+                    nameFilter = nameQuery,
+                    onNameFilterChange = { contentManager.updateQuery(it, context) },
                     stateFilter = viewModel.stateFilter,
-                    onStateFilterChange = { viewModel.updateStateFilter(it, context) },
-                    allModsCount = viewModel.allMods.size,
-                    enabledModsCount = viewModel.enabledCount.takeIf { it >= 0 },
-                    disabledModsCount = viewModel.disabledCount.takeIf { it >= 0 },
-                    supportedSortByEnums = viewModel.supportedSortByEnums,
+                    onStateFilterChange = { viewModel.updateStateFilter(it) },
+                    allModsCount = allItems.size,
+                    enabledModsCount = enabledCount.takeIf { it >= 0 },
+                    disabledModsCount = disabledCount.takeIf { it >= 0 },
+                    supportedSortByEnums = contentManager.supportedSortBy,
                     sortByEnum = MiscSettings.modsSortBy.state,
-                    onSortByChanged = { viewModel.updateSortBy(it, context) },
+                    onSortByChanged = { contentManager.updateSortBy(it) },
                     isAscending = MiscSettings.modsSortAscending.state,
-                    onToggleSortOrder = { viewModel.updateSortOrder(context) },
+                    onToggleSortOrder = { contentManager.toggleSortOrder() },
                     hasModLoader = hasModLoader,
                     onUpdateMods = {
                         if (
                             updaterViewModel.modsUpdateOperation == ModsUpdateOperation.None &&
                             viewModel.deleteAllOperation == DeleteAllOperation.None
                         ) {
-                            updaterViewModel.modsUpdateOperation = ModsUpdateOperation.Warning(viewModel.selectedMods)
+                            updaterViewModel.modsUpdateOperation = ModsUpdateOperation.Warning(selectedItems.toList())
                         }
                     },
                     modsDir = modsDir,
@@ -728,27 +608,27 @@ fun ModsManagerScreen(
                         if (
                             updaterViewModel.modsUpdateOperation == ModsUpdateOperation.None &&
                             viewModel.deleteAllOperation == DeleteAllOperation.None &&
-                            viewModel.selectedMods.isNotEmpty()
+                            selectedItems.isNotEmpty()
                         ) {
                             viewModel.deleteAllOperation = DeleteAllOperation.Warning(
-                                files = viewModel.selectedMods.map { mod ->
+                                files = selectedItems.map { mod ->
                                     mod.localMod.file
                                 }
                             )
                         }
                     },
-                    isModsSelected = viewModel.selectedMods.isNotEmpty(),
-                    canUpdate = viewModel.canUpdate,
+                    isModsSelected = selectedItems.isNotEmpty(),
+                    canUpdate = canUpdate,
                     onSelectAll = {
-                        viewModel.selectAllMods()
+                        contentManager.selectAll()
                     },
                     onClearModsSelected = {
-                        viewModel.clearSelected()
+                        contentManager.clearSelection()
                     },
                     swapToDownload = swapToDownload,
-                    refresh = { viewModel.refresh(context) },
+                    refresh = { contentManager.refresh() },
                     submitError = submitError,
-                    enabled = viewModel.modsState is LoadingState.None,
+                    enabled = loadingState is LoadingState.None,
                 )
 
                 PullToRefreshLayout(
@@ -756,23 +636,18 @@ fun ModsManagerScreen(
                         .fillMaxWidth()
                         .weight(1f),
                     isRefreshing = false,
-                    enabled = viewModel.modsState !is LoadingState.Loading,
-                    onRefresh = { viewModel.refresh(context) }
+                    enabled = loadingState !is LoadingState.Loading,
+                    onRefresh = { contentManager.refresh() }
                 ) {
-                    when (viewModel.modsState) {
+                    when (loadingState) {
                         LoadingState.None -> {
                             ModsList(
                                 modifier = Modifier.fillMaxSize(),
                                 hasModLoader = hasModLoader,
-                                modsList = viewModel.filteredMods,
-                                selectedMods = viewModel.selectedMods,
-                                removeFromSelected = { mod ->
-                                    viewModel.selectedMods.remove(mod)
-                                    viewModel.checkCanUpdate()
-                                },
-                                addToSelected = { mod ->
-                                    viewModel.selectedMods.add(mod)
-                                    viewModel.checkCanUpdate()
+                                modsList = filteredItems,
+                                selectedMods = selectedItems,
+                                onToggleSelect = { mod ->
+                                    contentManager.toggleSelected(mod)
                                 },
                                 onLoad = { mod ->
                                     viewModel.loadMod(mod)
@@ -786,9 +661,7 @@ fun ModsManagerScreen(
                                         withContext(Dispatchers.IO) {
                                             mod.localMod.enable()
                                         }
-                                        withContext(Dispatchers.Main) {
-                                            viewModel.refreshCounter()
-                                        }
+                                        contentManager.notifyMutation()
                                     }
                                 },
                                 onDisable = { mod ->
@@ -796,15 +669,13 @@ fun ModsManagerScreen(
                                         withContext(Dispatchers.IO) {
                                             mod.localMod.disable()
                                         }
-                                        withContext(Dispatchers.Main) {
-                                            viewModel.refreshCounter()
-                                        }
+                                        contentManager.notifyMutation()
                                     }
                                 },
                                 onSwapMoreInfo = onSwapMoreInfo,
                                 onSwapModifyVersion = onSwapModifyVersion,
                                 onDelete = { mod ->
-                                    modsOperation = ModsOperation.Delete(mod.localMod)
+                                    modsOperation = ModsOperation.Delete(mod)
                                 }
                             )
                         }
@@ -1077,9 +948,8 @@ private fun ModsList(
     modifier: Modifier = Modifier,
     hasModLoader: Boolean,
     modsList: List<RemoteMod>?,
-    selectedMods: List<RemoteMod>,
-    removeFromSelected: (RemoteMod) -> Unit,
-    addToSelected: (RemoteMod) -> Unit,
+    selectedMods: Set<RemoteMod>,
+    onToggleSelect: (RemoteMod) -> Unit,
     onLoad: (RemoteMod) -> Unit,
     onForceRefresh: (RemoteMod) -> Unit,
     onEnable: (RemoteMod) -> Unit,
@@ -1119,7 +989,10 @@ private fun ModsList(
             }
 
             val list = modsList ?: emptyList()
-            items(list) { mod ->
+            items(
+                items = list,
+                key = { it.key }
+            ) { mod ->
                 ModItemLayout(
                     modifier = Modifier.fillMaxWidth(),
                     mod = mod,
@@ -1130,12 +1003,7 @@ private fun ModsList(
                         onForceRefresh(mod)
                     },
                     onClick = {
-                        //仅加载了项目信息的模组允许被选择
-                        if (selectedMods.contains(mod)) {
-                            removeFromSelected(mod)
-                        } else {
-                            addToSelected(mod)
-                        }
+                        onToggleSelect(mod)
                     },
                     onEnable = {
                         onEnable(mod)

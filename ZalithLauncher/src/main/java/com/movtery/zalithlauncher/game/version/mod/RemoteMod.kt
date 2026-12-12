@@ -18,6 +18,7 @@
 
 package com.movtery.zalithlauncher.game.version.mod
 
+import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -31,7 +32,9 @@ import com.movtery.zalithlauncher.game.download.addon.platform.getVersionByLocal
 import com.movtery.zalithlauncher.game.download.addon.platform.modrinth.models.ModrinthModLoaderCategory
 import com.movtery.zalithlauncher.game.download.addon.platform.modrinth.models.ModrinthVersion
 import com.movtery.zalithlauncher.game.download.addon.utils.getMcMod
+import com.movtery.zalithlauncher.game.download.addon.utils.getMcmodTitle
 import com.movtery.zalithlauncher.game.download.addon.utils.getTranslations
+import com.movtery.zalithlauncher.game.version.ManagedContent
 import com.movtery.zalithlauncher.utils.file.calculateFileSha1
 import com.movtery.zalithlauncher.utils.logging.Logger
 import com.tencent.mmkv.MMKV
@@ -40,12 +43,32 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.jackhuang.hmcl.addon.AddonProjectInfo
+import java.io.File
 
 private const val TAG = "RemoteMod"
 
 class RemoteMod(
     val localMod: LocalMod
-) {
+) : ManagedContent {
+    override val file: File
+        get() = localMod.file
+
+    override val key: String
+        get() = localMod.file.absolutePath.let { path ->
+            if (path.endsWith(DISABLED_MOD_SUFFIX, ignoreCase = true)) {
+                path.dropLast(DISABLED_MOD_SUFFIX.length)
+            } else {
+                path
+            }
+        }
+
+    override fun matchesQuery(query: String, context: Context?): Boolean {
+        return localMod.file.name.contains(query, true) ||
+                localMod.name.contains(query, true) ||
+                projectInfo?.title?.contains(query, true) == true ||
+                mcMod?.getMcmodTitle(localMod.name, context)?.contains(query, true) == true
+    }
+
     /**
      * 是否正在加载项目信息
      */

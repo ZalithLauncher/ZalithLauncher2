@@ -176,6 +176,18 @@ fun LauncherSettingsScreen(
                 }
             }
 
+            //Plag Launcher: a fonte do launcher (Sistema, Launcher, Sans, Minecraft, Lilita One ou uma importada)
+            AnimatedItem { ctx ->
+                SettingsCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .animated(ctx),
+                    position = CardPosition.Single
+                ) {
+                    FontSettingsContent(modifier = Modifier.padding(all = 16.dp))
+                }
+            }
+
             AnimatedItem { ctx ->
                 SettingsCardColumn(
                     modifier = Modifier

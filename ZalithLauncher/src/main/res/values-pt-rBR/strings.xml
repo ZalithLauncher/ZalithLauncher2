@@ -2477,5 +2477,30 @@
     <string name="plag_bg_brightness_summary">Mais claro ou mais escuro. 0 deixa como o arquivo é.</string>
     <string name="plag_bg_contrast_title">Contraste do fundo</string>
     <string name="plag_bg_contrast_summary">Mais ou menos diferença entre claro e escuro. 100 deixa como o arquivo é.</string>
+    <string name="plag_font_title">Fonte do launcher</string>
+    <string name="plag_font_summary">Muda as letras do launcher inteiro. Escolha uma ou importe a sua.</string>
+    <string name="plag_font_system">Sistema</string>
+    <string name="plag_font_launcher">Launcher</string>
+    <string name="plag_font_sans">Sans</string>
+    <string name="plag_font_minecraft">Minecraft</string>
+    <string name="plag_font_lilita">Lilita One</string>
+    <string name="plag_font_system_hint">A fonte do seu celular.</string>
+    <string name="plag_font_launcher_hint">O visual do próprio launcher (padrão). Com o layout Minecraft ligado, vira a fonte Minecraft sozinha.</string>
+    <string name="plag_font_sans_hint">Letras simples e limpas, sem serifa.</string>
+    <string name="plag_font_minecraft_hint">Letras quadradas como as do jogo (Monocraft).</string>
+    <string name="plag_font_lilita_hint">Letras redondas e grossas (Lilita One).</string>
+    <string name="plag_font_import">Importar fonte</string>
+    <string name="plag_font_import_hint">Escolha um arquivo .ttf ou .otf do celular. Ele é copiado para o launcher e aparece na lista acima.</string>
+    <string name="plag_font_delete">Remover</string>
+    <string name="plag_font_error">Esse arquivo não é uma fonte que o Android consiga ler.</string>
+    <string name="plag_font_error_big">Esse arquivo de fonte é grande demais (mais de 20 MB).</string>
+    <string name="plag_stats_title">Painel do lado</string>
+    <string name="plag_stats_show">Mostrar o painel do lado</string>
+    <string name="plag_stats_ram">RAM</string>
+    <string name="plag_stats_battery">Bateria</string>
+    <string name="plag_stats_cpu">CPU</string>
+    <string name="plag_stats_gpu">GPU</string>
+    <string name="plag_stats_temp">Temperatura</string>
+    <string name="plag_stats_hint">Arraste a bolinha do menu, a bolinha do FPS e o painel do lado para onde quiser. A luz ao lado de cada número muda de cor: verde está bom, amarelo está esquentando, vermelho está alto. A CPU é o uso do jogo. GPU e temperatura dependem do que o seu celular deixa o app ler; quando não deixa, aparece um traço.</string>
     <!-- ==== Plag p3 end ==== -->
 </resources>

@@ -718,6 +718,12 @@ fun ZalithLauncherTheme(
         baseDensity
     }
 
+    //Plag Launcher: the font that the player chose (the Minecraft font comes by itself with the Minecraft layout)
+    val fontChoice = AllSettings.launcherFont.state
+    val appTypography = remember(fontChoice, launcherStyle, context) {
+        PlagFonts.typography(AppTypography, context, fontChoice, launcherStyle)
+    }
+
     CompositionLocalProvider(
         LocalDensity provides launcherDensity,
         LocalBackgroundViewModel provides backgroundViewModel,
@@ -729,7 +735,7 @@ fun ZalithLauncherTheme(
             colorScheme = currentDisplayScheme,
             shapes = launcherStyle.shapes(),
             motionScheme = MotionScheme.expressive(),
-            typography = AppTypography,
+            typography = appTypography,
             content = content
         )
     }

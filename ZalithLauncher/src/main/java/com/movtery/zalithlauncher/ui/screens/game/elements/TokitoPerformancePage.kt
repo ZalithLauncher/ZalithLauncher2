@@ -65,12 +65,11 @@ import com.movtery.zalithlauncher.setting.unit.floatRange
 import com.movtery.zalithlauncher.tokito.TokitoPerf
 import com.movtery.zalithlauncher.tokito.TokitoRestart
 import com.movtery.zalithlauncher.tokito.TokitoStream
-import com.movtery.zalithlauncher.ui.components.FpsColoredText
+import com.movtery.zalithlauncher.ui.theme.FpsLight
 import com.movtery.zalithlauncher.ui.components.MenuListLayout
 import com.movtery.zalithlauncher.ui.components.MenuSliderLayout
 import com.movtery.zalithlauncher.ui.components.MenuSwitchButton
 import com.movtery.zalithlauncher.ui.components.PlagBoosterCard
-import com.movtery.zalithlauncher.ui.components.gameFpsColor
 import com.movtery.zalithlauncher.ui.screens.content.elements.MemoryPreview
 import com.movtery.zalithlauncher.ui.theme.cardColor
 import com.movtery.zalithlauncher.ui.theme.onCardColor
@@ -126,11 +125,17 @@ internal fun TokitoPerformancePage(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    FpsColoredText(
-                        text = if (fps > 0) fps.toString() else "—",
-                        color = gameFpsColor(fps),
-                        style = MaterialTheme.typography.displayMedium.copy(fontWeight = FontWeight.Black)
-                    )
+                    //the numbers are plain; the light beside them has the color of the level (rainbow from 100 FPS)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        FpsLight(fps = fps, diameter = 16.dp)
+                        Text(
+                            text = if (fps > 0) fps.toString() else "—",
+                            style = MaterialTheme.typography.displayMedium.copy(fontWeight = FontWeight.Black)
+                        )
+                    }
                     Text(
                         text = stringResource(R.string.perf_live_fps_unit),
                         style = MaterialTheme.typography.labelMedium,

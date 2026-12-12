@@ -73,11 +73,10 @@ import com.movtery.zalithlauncher.game.version.installed.Version
 import com.movtery.zalithlauncher.tokito.music.TokitoMusic
 import com.movtery.zalithlauncher.ui.AndroidStringText
 import com.movtery.zalithlauncher.ui.components.BackgroundCard
-import com.movtery.zalithlauncher.ui.components.FpsColoredText
+import com.movtery.zalithlauncher.ui.theme.FpsLight
 import com.movtery.zalithlauncher.ui.components.TokitoStreamGameTab
 import com.movtery.zalithlauncher.tokito.TokitoChat
 import com.movtery.zalithlauncher.ui.components.chat.TokitoChatGameTab
-import com.movtery.zalithlauncher.ui.components.gameFpsColor
 import com.movtery.zalithlauncher.ui.components.music.MiniPlayerChip
 import com.movtery.zalithlauncher.ui.components.music.TokitoMusicPanel
 import com.movtery.zalithlauncher.ui.theme.backgroundColor
@@ -320,7 +319,7 @@ private fun MenuHeader(
     }
 }
 
-/** The FPS in real time, with the color of its level (the rainbow from 100 FPS), like the one beside the ball */
+/** The FPS in real time: the numbers are plain and the light beside them has the color of the level (rainbow from 100 FPS) */
 @Composable
 private fun FpsChip(fps: Int) {
     val cs = MaterialTheme.colorScheme
@@ -328,14 +327,15 @@ private fun FpsChip(fps: Int) {
         modifier = Modifier
             .clip(CircleShape)
             .background(cs.surfaceVariant.copy(alpha = 0.6f))
-            .padding(horizontal = 12.dp, vertical = 5.dp),
+            .padding(horizontal = 10.dp, vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(5.dp)
+        horizontalArrangement = Arrangement.spacedBy(3.dp)
     ) {
-        FpsColoredText(
+        FpsLight(fps = fps, diameter = 10.dp)
+        Text(
             text = if (fps > 0) fps.toString() else "—",
-            color = gameFpsColor(fps),
-            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Black)
+            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Black),
+            color = cs.onSurface
         )
         Text(
             text = stringResource(R.string.perf_live_fps_unit),

@@ -104,7 +104,9 @@ import com.movtery.zalithlauncher.ui.control.gyroscope.isGyroscopeAvailable
 import com.movtery.zalithlauncher.ui.control.hotbarPercentage
 import com.movtery.zalithlauncher.ui.control.input.TextInputMode
 import com.movtery.zalithlauncher.ui.control.mouse.SwitchableMouseLayout
+import com.movtery.zalithlauncher.ui.screens.game.elements.DraggableFpsBall
 import com.movtery.zalithlauncher.ui.screens.game.elements.DraggableGameBall
+import com.movtery.zalithlauncher.ui.screens.game.elements.DraggableStatsPanel
 import com.movtery.zalithlauncher.ui.screens.game.elements.TokitoGameMenu
 import com.movtery.zalithlauncher.ui.screens.game.elements.TokitoLoadingOverlay
 import com.movtery.zalithlauncher.ui.screens.game.elements.TokitoRestartOverlay
@@ -838,8 +840,8 @@ fun GameScreen(
 
         //在这里根据设置决定是否启用帧率捕获协程
         //Plag Launcher: the FPS is also captured while the menu is open (its header and the Performance tab show it)
-        val captureFps = (AllSettings.showMenuBall.state && AllSettings.showFPS.state) ||
-                viewModel.gameMenuState == MenuState.SHOW
+        //Plag Launcher: the FPS has its own bubble now, so it does not depend on the menu ball
+        val captureFps = AllSettings.showFPS.state || viewModel.gameMenuState == MenuState.SHOW
         DisposableEffect(captureFps) {
             if (captureFps) viewModel.startFpsCapture()
             onDispose {
@@ -866,9 +868,8 @@ fun GameScreen(
                 )
             }
         } else {
+            val ballAlpha = AllSettings.menuBallOpacity.state / 100f
             if (AllSettings.showMenuBall.state) {
-                val showFps = AllSettings.showFPS.state
-
                 DraggableGameBall(
                     position = AllSettings.menuBallPos.state,
                     onPositionChanged = {
@@ -877,18 +878,45 @@ fun GameScreen(
                     onSavePos = {
                         AllSettings.menuBallPos.save()
                     },
-                    gameFps = { if (showFps) viewModel.gameFps else null },
-                    fpsDisplayMode = AllSettings.fpsDisplayMode.state,
-                    fpsHistory = { viewModel.fpsHistory },
-                    fpsMax = { viewModel.fpsMax },
-                    fpsMin = { viewModel.fpsMin },
-                    showMemory = AllSettings.showMemory.state,
                     opened = viewModel.gameMenuState == MenuState.SHOW,
-                    alpha = AllSettings.menuBallOpacity.state / 100f,
+                    alpha = ballAlpha,
                     onClick = {
                         viewModel.switchMenu()
                     }
                 )
+            }
+
+            //Plag Launcher: the bubble of the FPS and the side panel (they hide while the menu is open, the menu has its own FPS)
+            if (viewModel.gameMenuState != MenuState.SHOW) {
+                if (AllSettings.showFPS.state) {
+                    DraggableFpsBall(
+                        position = AllSettings.fpsBallPos.state,
+                        onPositionChanged = {
+                            AllSettings.fpsBallPos.updateState(it)
+                        },
+                        onSavePos = {
+                            AllSettings.fpsBallPos.save()
+                        },
+                        gameFps = { viewModel.gameFps },
+                        fpsDisplayMode = AllSettings.fpsDisplayMode.state,
+                        fpsHistory = { viewModel.fpsHistory },
+                        fpsMax = { viewModel.fpsMax },
+                        fpsMin = { viewModel.fpsMin },
+                        alpha = ballAlpha
+                    )
+                }
+                if (AllSettings.showStatsPanel.state) {
+                    DraggableStatsPanel(
+                        position = AllSettings.statsPanelPos.state,
+                        onPositionChanged = {
+                            AllSettings.statsPanelPos.updateState(it)
+                        },
+                        onSavePos = {
+                            AllSettings.statsPanelPos.save()
+                        },
+                        alpha = ballAlpha
+                    )
+                }
             }
         }
     }

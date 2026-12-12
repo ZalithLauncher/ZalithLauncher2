@@ -60,6 +60,11 @@ fun FloatingBall(
     color: Color = Color.Black.copy(alpha = 0.25f),
     contentColor: Color = Color.White.copy(alpha = 0.95f),
     shape: Shape = MaterialTheme.shapes.medium,
+    /**
+     * Plag Launcher: where the piece starts when it has no saved place yet
+     * (width and height of the screen, width and height of the piece). Null is the top center, as it always was.
+     */
+    defaultPosition: ((parentWidth: Int, parentHeight: Int, ballWidth: Int, ballHeight: Int) -> Offset)? = null,
     content: @Composable () -> Unit
 ) {
     var ballSize by remember { mutableStateOf(IntSize.Zero) }
@@ -103,9 +108,10 @@ fun FloatingBall(
                 .onSizeChanged { size ->
                     ballSize = size
                     if (isInitialized || currentPosition != Offset.Zero) return@onSizeChanged
-                    val x = ((parentWidth - ballSize.width) / 2f) //默认位置 TopCenter
+                    val start = defaultPosition?.invoke(parentWidth, parentHeight, ballSize.width, ballSize.height)
+                    val x = start?.x ?: ((parentWidth - ballSize.width) / 2f) //默认位置 TopCenter
                     val positionX = x.coerceIn(0f, (parentWidth - ballSize.width).toFloat().coerceAtLeast(0f))
-                    val positionY = 0f.coerceIn(0f, (parentHeight - ballSize.height).toFloat().coerceAtLeast(0f))
+                    val positionY = (start?.y ?: 0f).coerceIn(0f, (parentHeight - ballSize.height).toFloat().coerceAtLeast(0f))
                     onPositionChanged(Offset(positionX, positionY))
                 }
                 .offset {

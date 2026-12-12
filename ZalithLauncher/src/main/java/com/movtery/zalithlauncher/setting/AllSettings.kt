@@ -394,6 +394,12 @@ object AllSettings : SettingsRegistry() {
     val launcherStyle = enumSetting("launcherStyle", if (Brand.isPlag) LauncherStyle.LIQUID_GLASS else LauncherStyle.TOKITO)
 
     /**
+     * Plag Launcher: the font of the launcher. "launcher" (the own look of the launcher; the Minecraft font comes by itself
+     * with the Minecraft layout), "system", "sans", "minecraft", "lilita" or "custom:<file name>" (a font that the player imported).
+     */
+    val launcherFont = stringSetting("launcherFont", "launcher")
+
+    /**
      * Tokito Launcher: the old on/off PVP switch of 0.11.3. Only kept so the choice is moved to
      * [launcherOptimizationMode] the first time 0.11.4 starts (see `SettingsInitializer`).
      */
@@ -795,6 +801,22 @@ object AllSettings : SettingsRegistry() {
      * 游戏菜单悬浮窗不透明度
      */
     val menuBallOpacity = intSetting("menuBallOpacity", 100, 20..100)
+
+    /**
+     * Plag Launcher: the place of the bubble of the FPS (it is its own bubble, apart from the menu ball)
+     */
+    val fpsBallPos = offsetSetting("fpsBallPos", Offset.Zero)
+
+    /**
+     * Plag Launcher: the side panel over the game with RAM, battery, CPU, GPU and temperature (each one can be turned off)
+     */
+    val showStatsPanel = boolSetting("showStatsPanel", true)
+    val statsPanelPos = offsetSetting("statsPanelPos", Offset.Zero)
+    val statsRam = boolSetting("statsRam", true)
+    val statsBattery = boolSetting("statsBattery", true)
+    val statsCpu = boolSetting("statsCpu", true)
+    val statsGpu = boolSetting("statsGpu", true)
+    val statsTemp = boolSetting("statsTemp", true)
 
     /**
      * 快捷栏判定箱计算规则

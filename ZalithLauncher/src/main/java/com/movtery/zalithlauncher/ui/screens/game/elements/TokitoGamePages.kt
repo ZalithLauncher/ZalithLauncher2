@@ -101,6 +101,26 @@ internal fun SectionTitle(text: String, modifier: Modifier = Modifier) {
     )
 }
 
+/** One item of the side panel over the game: it only matters while the panel itself is on */
+@Composable
+private fun StatsItemSwitch(
+    textRes: Int,
+    checked: Boolean,
+    onChange: (Boolean) -> Unit,
+    color: Color,
+    contentColor: Color
+) {
+    MenuSwitchButton(
+        modifier = Modifier.fillMaxWidth(),
+        text = stringResource(textRes),
+        switch = checked,
+        onSwitch = onChange,
+        color = color,
+        contentColor = contentColor,
+        enabled = AllSettings.showStatsPanel.state
+    )
+}
+
 /** A small rounded button with an icon on top and its name below */
 @Composable
 private fun ActionTile(
@@ -295,8 +315,7 @@ internal fun TokitoGamePage(
                 switch = AllSettings.showFPS.state,
                 onSwitch = { AllSettings.showFPS.save(it) },
                 color = color,
-                contentColor = contentColor,
-                enabled = AllSettings.showMenuBall.state
+                contentColor = contentColor
             )
             //帧率显示模式
             MenuListLayout(
@@ -310,17 +329,27 @@ internal fun TokitoGamePage(
                 getItemText = { stringResource(it.nameRes) },
                 color = color,
                 contentColor = contentColor,
-                enabled = AllSettings.showMenuBall.state && AllSettings.showFPS.state
+                enabled = AllSettings.showFPS.state
             )
-            //内存显示
+            //Plag Launcher: the side panel over the game (RAM, battery, CPU, GPU and temperature), each item can be turned off
+            SectionTitle(stringResource(R.string.plag_stats_title))
             MenuSwitchButton(
                 modifier = Modifier.fillMaxWidth(),
-                text = stringResource(R.string.game_menu_option_switch_memory),
-                switch = AllSettings.showMemory.state,
-                onSwitch = { AllSettings.showMemory.save(it) },
+                text = stringResource(R.string.plag_stats_show),
+                switch = AllSettings.showStatsPanel.state,
+                onSwitch = { AllSettings.showStatsPanel.save(it) },
                 color = color,
-                contentColor = contentColor,
-                enabled = AllSettings.showMenuBall.state
+                contentColor = contentColor
+            )
+            StatsItemSwitch(R.string.plag_stats_ram, AllSettings.statsRam.state, { AllSettings.statsRam.save(it) }, color, contentColor)
+            StatsItemSwitch(R.string.plag_stats_battery, AllSettings.statsBattery.state, { AllSettings.statsBattery.save(it) }, color, contentColor)
+            StatsItemSwitch(R.string.plag_stats_cpu, AllSettings.statsCpu.state, { AllSettings.statsCpu.save(it) }, color, contentColor)
+            StatsItemSwitch(R.string.plag_stats_gpu, AllSettings.statsGpu.state, { AllSettings.statsGpu.save(it) }, color, contentColor)
+            StatsItemSwitch(R.string.plag_stats_temp, AllSettings.statsTemp.state, { AllSettings.statsTemp.save(it) }, color, contentColor)
+            Text(
+                text = stringResource(R.string.plag_stats_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = contentColor.copy(alpha = 0.6f)
             )
             //Plag Launcher: the look of the loading screen of the game (it shows the next time the game opens)
             SectionTitle(stringResource(R.string.boot_theme_title))

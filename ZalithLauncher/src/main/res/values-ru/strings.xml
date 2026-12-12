@@ -1250,4 +1250,9 @@
     <string name="generic_help">Справка</string>
     <string name="duration_format">%s дн. %s ч %s мин</string>
     <string name="error_request_timeout">(%s) Истекло время ожидания запроса сервером</string>
+    <string name="error_conflict">(%s) Запрос конфликтует с текущим состоянием</string>
+    <string name="error_internal_server_error">(%s) Сервер столкнулся с непредвиденной ошибкой</string>
+    <string name="error_bad_gateway">(%s) Сервер получил недействительный ответ от вышестоящего сервера</string>
+    <string name="error_service_unavailable">(%s) Сервер временно не может обработать запрос</string>
+    <string name="error_gateway_timeout">(%s) Сервер не получил ответ в установленный срок</string>
 </resources>

@@ -41,6 +41,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.movtery.zalithlauncher.R
@@ -219,14 +221,27 @@ fun IndicatorSlider(
     @IntRange(from = 0) steps: Int = 0,
     @Suppress("UNUSED_PARAMETER") colors: SliderColors = SliderDefaults.colors()
 ) {
-    NeonSlider(
-        value = value,
-        onValueChange = onValueChange,
+    //the Material slider asks for 48 dp of height to be easy to touch; the neon one is lower, so it is trimmed (the
+    //touch area is still the thumb and the groove, which are in the middle)
+    val cut = with(LocalDensity.current) { 10.dp.roundToPx() }
+    Layout(
         modifier = modifier,
-        enabled = enabled,
-        valueRange = valueRange,
-        steps = steps,
-        onValueChangeFinished = onValueChangeFinished,
-        interactionSource = interactionSource
-    )
+        content = {
+            NeonSlider(
+                value = value,
+                onValueChange = onValueChange,
+                enabled = enabled,
+                valueRange = valueRange,
+                steps = steps,
+                onValueChangeFinished = onValueChangeFinished,
+                interactionSource = interactionSource
+            )
+        }
+    ) { measurables, constraints ->
+        val placeable = measurables.first().measure(constraints)
+        val trimmed = (placeable.height - cut * 2).coerceAtLeast(0)
+        layout(placeable.width, trimmed) {
+            placeable.place(0, -cut)
+        }
+    }
 }

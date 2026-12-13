@@ -234,19 +234,14 @@ internal fun TokitoGamePage(
 ) {
     val color = cardColor(false)
     val contentColor = onCardColor()
-    Row(
+    //Plag Launcher: the menu is a small panel now, so the page is one column that scrolls
+    Column(
         modifier = modifier
             .fillMaxSize()
+            .verticalScroll(rememberScrollState())
             .padding(12.dp),
-        horizontalArrangement = Arrangement.spacedBy(14.dp)
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Column(
-            modifier = Modifier
-                .weight(1.4f)
-                .fillMaxHeight()
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
             SectionTitle(stringResource(R.string.game_section_actions))
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -265,14 +260,6 @@ internal fun TokitoGamePage(
                 )
                 ActionTile(R.drawable.ic_tk_power, stringResource(R.string.game_button_force_close), danger = true, onClick = onForceClose)
             }
-        }
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxHeight()
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
             SectionTitle(stringResource(R.string.game_section_ball))
             //开启菜单悬浮窗
             MenuSwitchButton(
@@ -307,6 +294,27 @@ internal fun TokitoGamePage(
                 color = color,
                 contentColor = contentColor,
                 enabled = AllSettings.showMenuBall.state
+            )
+            //Plag Launcher: how much of the screen the menu takes (smaller shows more of the game around it)
+            MenuSliderLayout(
+                modifier = Modifier.fillMaxWidth(),
+                title = stringResource(R.string.plag_menu_size),
+                value = AllSettings.gameMenuSize.state,
+                valueRange = AllSettings.gameMenuSize.floatRange,
+                onValueChange = { value ->
+                    AllSettings.gameMenuSize.updateState(value)
+                },
+                onValueChangeFinished = { value ->
+                    AllSettings.gameMenuSize.save(value)
+                },
+                suffix = "%",
+                color = color,
+                contentColor = contentColor
+            )
+            Text(
+                text = stringResource(R.string.plag_menu_size_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = contentColor.copy(alpha = 0.6f)
             )
             //帧率显示
             MenuSwitchButton(
@@ -370,7 +378,6 @@ internal fun TokitoGamePage(
                 style = MaterialTheme.typography.bodySmall,
                 color = contentColor.copy(alpha = 0.6f)
             )
-        }
     }
 }
 

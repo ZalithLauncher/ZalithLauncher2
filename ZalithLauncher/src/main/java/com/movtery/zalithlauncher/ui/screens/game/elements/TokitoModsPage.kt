@@ -21,7 +21,9 @@ package com.movtery.zalithlauncher.ui.screens.game.elements
 import com.movtery.zalithlauncher.ui.theme.PlagCorners
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -151,19 +153,12 @@ internal fun TokitoModsPage(
     val noLoader = kind == ModrinthKind.MOD && loaders.isEmpty()
     val status = TokitoModrinth.message ?: searchError
 
-    Row(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(12.dp),
-        horizontalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
+    //Plag Launcher: the menu is a small panel now: two panes when it is wide, one pane at a time (with a switch) when narrow
+    var showSearch by remember { mutableStateOf(true) }
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        val wide = maxWidth >= 640.dp
         //------------------------------------------------------------------------------------------- installed
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxHeight(),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
+        val installedPane: @Composable ColumnScope.() -> Unit = {
             SectionTitle(stringResource(R.string.mods_installed, files.size))
             if (noLoader) {
                 Text(
@@ -212,12 +207,7 @@ internal fun TokitoModsPage(
         }
 
         //---------------------------------------------------------------------------------------------- search
-        Column(
-            modifier = Modifier
-                .weight(1.4f)
-                .fillMaxHeight(),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
+        val searchPane: @Composable ColumnScope.() -> Unit = {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ModrinthKind.entries.forEach { entry ->
                     FilterChip(
@@ -298,6 +288,57 @@ internal fun TokitoModsPage(
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+        }
+
+        if (wide) {
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight(),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    content = installedPane
+                )
+                Column(
+                    modifier = Modifier
+                        .weight(1.4f)
+                        .fillMaxHeight(),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    content = searchPane
+                )
+            }
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = showSearch,
+                        onClick = { showSearch = true },
+                        label = { Text(stringResource(R.string.mods_search)) }
+                    )
+                    FilterChip(
+                        selected = !showSearch,
+                        onClick = { showSearch = false },
+                        label = { Text(stringResource(R.string.mods_installed, files.size)) }
+                    )
+                }
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    content = if (showSearch) searchPane else installedPane
+                )
+            }
         }
     }
 }

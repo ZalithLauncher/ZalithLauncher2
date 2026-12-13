@@ -4029,5 +4029,7 @@
     <string name="plag_stats_gpu">GPU</string>
     <string name="plag_stats_temp">Temperature</string>
     <string name="plag_stats_hint">Drag the menu ball, the FPS bubble and the side panel to where you want. The light beside each number changes color: green is fine, yellow is warming up, red is high. CPU is the use of the game. GPU and temperature depend on what your phone lets the app read; when it does not, a dash shows.</string>
+    <string name="plag_menu_size">Menu size</string>
+    <string name="plag_menu_size_hint">How much of the screen the menu takes. Smaller shows more of the game behind it.</string>
     <!-- ==== Plag p3 end ==== -->
 </resources>

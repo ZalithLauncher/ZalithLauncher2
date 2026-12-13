@@ -28,7 +28,9 @@ import android.os.Build
 import android.text.format.Formatter
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -104,20 +106,11 @@ internal fun TokitoPerformancePage(
     val context = LocalContext.current
     val rule = AllSettings.resolutionRule.state
 
-    Row(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(12.dp),
-        horizontalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
+    //Plag Launcher: two columns when the panel is wide, one column that scrolls when it is narrow (the menu is small now)
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        val wide = maxWidth >= 640.dp
         //--------------------------------------------------------------------------------------- what is happening
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxHeight()
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
+        val live: @Composable ColumnScope.() -> Unit = {
             SectionTitle(stringResource(R.string.perf_live_title))
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -170,13 +163,7 @@ internal fun TokitoPerformancePage(
         }
 
         //-------------------------------------------------------------------------------------- what can be changed
-        Column(
-            modifier = Modifier
-                .weight(1.1f)
-                .fillMaxHeight()
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
+        val change: @Composable ColumnScope.() -> Unit = {
             SectionTitle(stringResource(R.string.tokito_sheet_modes))
             //the modes as cards, two in each row
             OptimizationMode.entries.chunked(2).forEach { pair ->
@@ -288,6 +275,43 @@ internal fun TokitoPerformancePage(
                 color = color,
                 contentColor = contentColor,
             )
+        }
+
+        if (wide) {
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    content = live
+                )
+                Column(
+                    modifier = Modifier
+                        .weight(1.1f)
+                        .fillMaxHeight()
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    content = change
+                )
+            }
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                live()
+                change()
+            }
         }
     }
 }

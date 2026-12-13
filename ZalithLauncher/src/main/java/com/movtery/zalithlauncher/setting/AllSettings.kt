@@ -819,6 +819,11 @@ object AllSettings : SettingsRegistry() {
     val statsTemp = boolSetting("statsTemp", true)
 
     /**
+     * Plag Launcher: how much of the width of the screen the game menu takes (the categories are on both sides of it)
+     */
+    val gameMenuSize = intSetting("gameMenuSize", 56, 40..80)
+
+    /**
      * 快捷栏判定箱计算规则
      */
     val hotbarRule = enumSetting("hotbarRule", HotbarRule.Auto)

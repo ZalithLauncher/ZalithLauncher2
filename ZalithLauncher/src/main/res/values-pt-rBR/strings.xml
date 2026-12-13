@@ -2502,5 +2502,7 @@
     <string name="plag_stats_gpu">GPU</string>
     <string name="plag_stats_temp">Temperatura</string>
     <string name="plag_stats_hint">Arraste a bolinha do menu, a bolinha do FPS e o painel do lado para onde quiser. A luz ao lado de cada número muda de cor: verde está bom, amarelo está esquentando, vermelho está alto. A CPU é o uso do jogo. GPU e temperatura dependem do que o seu celular deixa o app ler; quando não deixa, aparece um traço.</string>
+    <string name="plag_menu_size">Tamanho do menu</string>
+    <string name="plag_menu_size_hint">Quanto da tela o menu ocupa. Menor deixa ver mais do jogo atrás.</string>
     <!-- ==== Plag p3 end ==== -->
 </resources>

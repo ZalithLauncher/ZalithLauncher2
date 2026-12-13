@@ -1,6 +1,7 @@
 /*
- * Tokito Launcher
- * Based on Zalith Launcher 2, Copyright (C) 2025-2026 MovTery <movtery228@qq.com> and contributors
+ * Plag Launcher - unofficial modified version of Zalith Launcher 2
+ * Copyright (C) 2025-2026 MovTery <movtery228@qq.com> and contributors (Zalith Launcher 2)
+ * Modifications Copyright (C) 2026 Plag Launcher contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -18,9 +19,9 @@
 
 package com.movtery.zalithlauncher.ui.screens.game.elements
 
-import com.movtery.zalithlauncher.ui.theme.PlagCorners
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -30,8 +31,11 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -39,51 +43,54 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.movtery.zalithlauncher.R
 import com.movtery.zalithlauncher.game.version.installed.Version
+import com.movtery.zalithlauncher.setting.AllSettings
+import com.movtery.zalithlauncher.tokito.TokitoChat
 import com.movtery.zalithlauncher.tokito.music.TokitoMusic
 import com.movtery.zalithlauncher.ui.AndroidStringText
-import com.movtery.zalithlauncher.ui.components.BackgroundCard
-import com.movtery.zalithlauncher.ui.theme.FpsLight
 import com.movtery.zalithlauncher.ui.components.TokitoStreamGameTab
-import com.movtery.zalithlauncher.tokito.TokitoChat
 import com.movtery.zalithlauncher.ui.components.chat.TokitoChatGameTab
 import com.movtery.zalithlauncher.ui.components.music.MiniPlayerChip
 import com.movtery.zalithlauncher.ui.components.music.TokitoMusicPanel
-import com.movtery.zalithlauncher.ui.theme.backgroundColor
-import com.movtery.zalithlauncher.ui.theme.onBackgroundColor
+import com.movtery.zalithlauncher.ui.components.pixel.NeonCloseButton
+import com.movtery.zalithlauncher.ui.components.pixel.NeonDivider
+import com.movtery.zalithlauncher.ui.components.pixel.PixelColors
+import com.movtery.zalithlauncher.ui.components.pixel.PixelTheme
+import com.movtery.zalithlauncher.ui.theme.FpsLight
+import com.movtery.zalithlauncher.ui.theme.NeonLights
+import com.movtery.zalithlauncher.ui.theme.PlagCorners
+import com.movtery.zalithlauncher.ui.theme.neonGlass
+import com.movtery.zalithlauncher.ui.theme.rememberNeonLights
 import com.movtery.zalithlauncher.viewmodel.GamepadViewModel
 
-/** The tabs of the game menu, in the order of the row at the top */
+/** The tabs of the game menu: the first half is on the left side, the rest on the right side */
 private enum class MenuTab(val labelRes: Int, val iconRes: Int) {
     GAME(R.string.menu_tab_game, R.drawable.ic_videogame_asset_outlined),
     GENERAL(R.string.game_tab_overview, R.drawable.ic_dashboard_filled),
@@ -98,15 +105,16 @@ private enum class MenuTab(val labelRes: Int, val iconRes: Int) {
     CHAT(R.string.game_tab_chat, R.drawable.ic_stream_chat)
 }
 
+/** A rail of categories: a button is 56 dp wide and the rail has room for its glow */
+private val RailWidth = 72.dp
+
 /**
- * Plag Launcher: the game menu. One overlay over the game (a tap outside it, or the Back button, closes it):
+ * Plag Launcher: the game menu, Neon 2. It is a small panel of neon glass in the middle of the screen, with the
+ * categories in two columns, one on each side of the screen (each column scrolls up and down), so the game can be
+ * seen around and behind it. A tap outside the panel, or the Back button, closes it.
  *
- * - At the top: the logo, the FPS in real time beside it, what is playing (when the music is on) and the
- *   tabs in one row (Game, General, Mouse, Mods and Textures, Music, Performance, Controller, Gestures, Gyroscope,
- *   Stream, Chat). The row scrolls sideways, and so do the pages (swipe).
- * - The panel follows the layout the player chose (the same cards, colors and font of the launcher).
- *
- * It replaces the bottom sheet and the two-sided menu of the old versions.
+ * - The panel has the name of the category, the FPS in real time and the close button on top, and the page below.
+ * - The width of the panel is a setting of the player (Game > Menu size).
  */
 @Composable
 fun TokitoGameMenu(
@@ -150,11 +158,11 @@ fun TokitoGameMenu(
             enter = fadeIn(tween(160)),
             exit = fadeOut(tween(140))
         ) {
-            //shadow layer: a tap outside the panel closes the menu
+            //a light shadow over the game: a tap on it (outside the panel and the rails) closes the menu
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.4f))
+                    .background(Color.Black.copy(alpha = 0.18f))
                     .clickable(
                         indication = null,
                         interactionSource = remember { MutableInteractionSource() },
@@ -164,99 +172,122 @@ fun TokitoGameMenu(
         }
 
         AnimatedVisibility(
-            modifier = Modifier
-                .align(Alignment.Center)
-                .safeDrawingPadding()
-                .padding(horizontal = 8.dp, vertical = 6.dp),
+            modifier = Modifier.fillMaxSize(),
             visible = visible,
-            enter = fadeIn(tween(180)) + scaleIn(tween(200), initialScale = 0.94f),
-            exit = fadeOut(tween(140)) + scaleOut(tween(160), targetScale = 0.96f)
+            enter = fadeIn(tween(180)) + scaleIn(tween(200), initialScale = 0.96f),
+            exit = fadeOut(tween(140)) + scaleOut(tween(160), targetScale = 0.97f)
         ) {
-            BackgroundCard(
-                shape = RoundedCornerShape(PlagCorners.of(26.dp)),
-                influencedByBackground = false,
-                modifier = Modifier
-                    .widthIn(max = 940.dp)
-                    .fillMaxWidth()
-                    .fillMaxHeight()
-                    //a tap inside the panel must not reach the shadow layer
-                    .clickable(
-                        indication = null,
-                        interactionSource = remember { MutableInteractionSource() },
-                        onClick = {}
-                    ),
-                colors = CardDefaults.cardColors(
-                    containerColor = backgroundColor(),
-                    contentColor = onBackgroundColor()
-                )
-            ) {
-                MenuHeader(
-                    tabIndex = tabIndex,
-                    onTabChange = onTabChange,
-                    onClose = onClose,
-                    fps = fps
-                )
-                HorizontalDivider()
-
+            PixelTheme {
                 val tabs = MenuTab.entries
-                val pagerState = rememberPagerState(
-                    initialPage = tabIndex.coerceIn(0, tabs.lastIndex),
-                    pageCount = { tabs.size }
-                )
-                LaunchedEffect(tabIndex) {
-                    val target = tabIndex.coerceIn(0, tabs.lastIndex)
-                    if (pagerState.currentPage != target) pagerState.animateScrollToPage(target)
-                }
-                //the pages can be swiped sideways, and the tab follows the page once the swipe settles
-                val currentTab by rememberUpdatedState(tabIndex)
-                LaunchedEffect(pagerState) {
-                    snapshotFlow { pagerState.settledPage }.collect { page ->
-                        if (page != currentTab) onTabChange(page)
-                    }
-                }
+                val tab = tabs[tabIndex.coerceIn(0, tabs.lastIndex)]
+                val half = (tabs.size + 1) / 2
+                val lights = rememberNeonLights()
 
-                HorizontalPager(
-                    state = pagerState,
+                BoxWithConstraints(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f)
-                ) { page ->
-                    when (tabs[page]) {
-                        MenuTab.GAME -> TokitoGamePage(
-                            enableTerracotta = enableTerracotta,
-                            onOpenTerracottaMenu = onOpenTerracottaMenu,
-                            onSwitchLog = onSwitchLog,
-                            onInputMethod = onInputMethod,
-                            onSendKeycode = onSendKeycode,
-                            onForceClose = onForceClose,
-                            onShowToast = onShowToast
-                        )
-                        MenuTab.GENERAL -> ControlOverview(
-                            modifier = Modifier.fillMaxSize(),
-                            closeScreen = onClose,
-                            onInputMethod = onInputMethod,
-                            onSendKeycode = onSendKeycode,
-                            onReplacementControl = onReplacementControl,
-                            onEditLayout = onEditLayout
-                        )
-                        MenuTab.MOUSE -> ControlMouse(modifier = Modifier.fillMaxSize())
-                        MenuTab.MODS -> TokitoModsPage(version = version)
-                        MenuTab.MUSIC -> TokitoMusicPanel(inGame = true)
-                        MenuTab.PERFORMANCE -> TokitoPerformancePage(
-                            fps = fps,
-                            fpsHistory = fpsHistory,
-                            fpsMax = fpsMax,
-                            fpsMin = fpsMin,
-                            onRefreshWindowSize = onRefreshWindowSize
-                        )
-                        MenuTab.GAMEPAD -> ControlGamepad(
-                            modifier = Modifier.fillMaxSize(),
-                            gamepadViewModel = gamepadViewModel
-                        )
-                        MenuTab.GESTURES -> ControlGesture(modifier = Modifier.fillMaxSize())
-                        MenuTab.GYROSCOPE -> ControlGyroscope(modifier = Modifier.fillMaxSize())
-                        MenuTab.STREAM -> TokitoStreamGameTab(modifier = Modifier.fillMaxSize())
-                        MenuTab.CHAT -> TokitoChatGameTab(modifier = Modifier.fillMaxSize(), playerName = playerName)
+                        .fillMaxSize()
+                        .safeDrawingPadding()
+                        .padding(horizontal = 4.dp, vertical = 4.dp)
+                ) {
+                    //the panel takes the part of the width that the player chose, never less than what a page needs
+                    val fraction = AllSettings.gameMenuSize.state / 100f
+                    val upper = maxOf(maxWidth - RailWidth * 2, 260.dp)
+                    val panelWidth = minOf(maxOf(maxWidth * fraction, 340.dp), upper)
+
+                    TabRail(
+                        modifier = Modifier.align(Alignment.CenterStart),
+                        tabs = tabs.subList(0, half),
+                        selected = tab,
+                        lights = lights,
+                        onSelect = { onTabChange(it.ordinal) }
+                    )
+                    TabRail(
+                        modifier = Modifier.align(Alignment.CenterEnd),
+                        tabs = tabs.subList(half, tabs.size),
+                        selected = tab,
+                        lights = lights,
+                        onSelect = { onTabChange(it.ordinal) }
+                    )
+
+                    Column(
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .width(panelWidth)
+                            .fillMaxHeight(0.94f)
+                            .neonGlass(
+                                shape = RoundedCornerShape(PlagCorners.of(22.dp)),
+                                lights = lights,
+                                glow = 7.dp,
+                                line = 1.6.dp,
+                                fillAlpha = 0.86f,
+                                ink = PixelColors.Night,
+                                solid = true
+                            )
+                            .padding(2.dp)
+                            .clip(RoundedCornerShape(PlagCorners.of(20.dp)))
+                            //a tap inside the panel must not reach the shadow layer
+                            .clickable(
+                                indication = null,
+                                interactionSource = remember { MutableInteractionSource() },
+                                onClick = {}
+                            )
+                    ) {
+                        MenuTitleBar(tab = tab, fps = fps, onClose = onClose)
+                        if (tab != MenuTab.MUSIC && TokitoMusic.current != null) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 5.dp)
+                            ) {
+                                MiniPlayerChip(onOpen = { onTabChange(MenuTab.MUSIC.ordinal) })
+                            }
+                        }
+                        Crossfade(
+                            targetState = tab,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f),
+                            animationSpec = tween(120),
+                            label = "gameMenuPage"
+                        ) { current ->
+                            when (current) {
+                                MenuTab.GAME -> TokitoGamePage(
+                                    enableTerracotta = enableTerracotta,
+                                    onOpenTerracottaMenu = onOpenTerracottaMenu,
+                                    onSwitchLog = onSwitchLog,
+                                    onInputMethod = onInputMethod,
+                                    onSendKeycode = onSendKeycode,
+                                    onForceClose = onForceClose,
+                                    onShowToast = onShowToast
+                                )
+                                MenuTab.GENERAL -> ControlOverview(
+                                    modifier = Modifier.fillMaxSize(),
+                                    closeScreen = onClose,
+                                    onInputMethod = onInputMethod,
+                                    onSendKeycode = onSendKeycode,
+                                    onReplacementControl = onReplacementControl,
+                                    onEditLayout = onEditLayout
+                                )
+                                MenuTab.MOUSE -> ControlMouse(modifier = Modifier.fillMaxSize())
+                                MenuTab.MODS -> TokitoModsPage(version = version)
+                                MenuTab.MUSIC -> TokitoMusicPanel(inGame = true)
+                                MenuTab.PERFORMANCE -> TokitoPerformancePage(
+                                    fps = fps,
+                                    fpsHistory = fpsHistory,
+                                    fpsMax = fpsMax,
+                                    fpsMin = fpsMin,
+                                    onRefreshWindowSize = onRefreshWindowSize
+                                )
+                                MenuTab.GAMEPAD -> ControlGamepad(
+                                    modifier = Modifier.fillMaxSize(),
+                                    gamepadViewModel = gamepadViewModel
+                                )
+                                MenuTab.GESTURES -> ControlGesture(modifier = Modifier.fillMaxSize())
+                                MenuTab.GYROSCOPE -> ControlGyroscope(modifier = Modifier.fillMaxSize())
+                                MenuTab.STREAM -> TokitoStreamGameTab(modifier = Modifier.fillMaxSize())
+                                MenuTab.CHAT -> TokitoChatGameTab(modifier = Modifier.fillMaxSize(), playerName = playerName)
+                            }
+                        }
                     }
                 }
             }
@@ -264,57 +295,163 @@ fun TokitoGameMenu(
     }
 }
 
-/** The logo with the FPS beside it, what is playing, the tabs and the close button */
+/** The top of the panel: the logo, the name of the category, the FPS in real time and the close button */
 @Composable
-private fun MenuHeader(
-    tabIndex: Int,
-    onTabChange: (Int) -> Unit,
-    onClose: () -> Unit,
-    fps: Int
+private fun MenuTitleBar(
+    tab: MenuTab,
+    fps: Int,
+    onClose: () -> Unit
 ) {
-    val listState = rememberLazyListState()
-    //the chip of the tab that is open stays in view
-    LaunchedEffect(tabIndex) {
-        listState.animateScrollToItem((tabIndex - 1).coerceAtLeast(0))
-    }
-
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 14.dp, end = 4.dp, top = 8.dp, bottom = 6.dp),
+            .padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Image(
             modifier = Modifier
-                .size(34.dp)
-                .clip(RoundedCornerShape(PlagCorners.of(10.dp))),
+                .size(28.dp)
+                .clip(RoundedCornerShape(PlagCorners.of(9.dp))),
             painter = painterResource(R.drawable.tokito_logo),
             contentDescription = null
         )
-        FpsChip(fps)
-        MiniPlayerChip(onOpen = { onTabChange(MenuTab.MUSIC.ordinal) })
-        LazyRow(
+        Text(
             modifier = Modifier.weight(1f),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            state = listState
+            text = stringResource(tab.labelRes),
+            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        FpsChip(fps)
+        NeonCloseButton(onClick = onClose)
+    }
+    NeonDivider()
+}
+
+/**
+ * One of the two columns of categories: it is as high as the screen and its buttons scroll up and down when they do
+ * not fit (and stay in the middle when they do).
+ */
+@Composable
+private fun TabRail(
+    tabs: List<MenuTab>,
+    selected: MenuTab,
+    lights: NeonLights,
+    onSelect: (MenuTab) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .fillMaxHeight()
+            .width(RailWidth)
+            //a tap between the buttons must not close the menu
+            .clickable(
+                indication = null,
+                interactionSource = remember { MutableInteractionSource() },
+                onClick = {}
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            modifier = Modifier
+                .verticalScroll(rememberScrollState())
+                //room for the glow of the buttons, so the scroll does not cut it
+                .padding(horizontal = 8.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            itemsIndexed(MenuTab.entries) { index, tab ->
-                PillChip(
-                    selected = index == tabIndex,
-                    iconRes = tab.iconRes,
-                    text = stringResource(tab.labelRes),
+            tabs.forEach { tab ->
+                RailButton(
+                    tab = tab,
+                    selected = tab == selected,
                     badge = if (tab == MenuTab.CHAT) TokitoChat.totalUnread else 0,
-                    onClick = { onTabChange(index) }
+                    lights = lights,
+                    onClick = { onSelect(tab) }
                 )
             }
         }
-        IconButton(onClick = onClose) {
+    }
+}
+
+/** A category: a piece of neon glass with the icon and the name; the one that is open is lit */
+@Composable
+private fun RailButton(
+    tab: MenuTab,
+    selected: Boolean,
+    badge: Int,
+    lights: NeonLights,
+    onClick: () -> Unit
+) {
+    val dim = remember(lights) {
+        NeonLights(main = lights.main.copy(alpha = 0.45f), second = lights.second.copy(alpha = 0.32f))
+    }
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val ink = if (selected) Color.White else Color.White.copy(alpha = 0.66f)
+    Box(
+        modifier = Modifier
+            .size(width = 56.dp, height = 58.dp)
+            .graphicsLayer {
+                val scale = if (pressed) 0.94f else 1f
+                scaleX = scale
+                scaleY = scale
+            }
+            .neonGlass(
+                shape = RoundedCornerShape(PlagCorners.of(16.dp)),
+                lights = if (selected) lights else dim,
+                glow = if (selected) 6.dp else 2.dp,
+                fillAlpha = if (selected) 0.84f else 0.70f,
+                flares = selected
+            )
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                role = Role.Tab,
+                onClick = onClick
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)
+        ) {
             Icon(
                 modifier = Modifier.size(22.dp),
-                painter = painterResource(R.drawable.ic_close),
-                contentDescription = stringResource(R.string.generic_close)
+                painter = painterResource(tab.iconRes),
+                contentDescription = null,
+                tint = ink
             )
+            Text(
+                modifier = Modifier.padding(horizontal = 2.dp),
+                text = stringResource(tab.labelRes),
+                color = ink,
+                fontSize = 9.sp,
+                lineHeight = 10.sp,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        if (badge > 0) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(3.dp)
+                    .clip(CircleShape)
+                    .background(PixelColors.Red)
+                    .padding(horizontal = 4.dp, vertical = 1.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = if (badge > 99) "99+" else badge.toString(),
+                    color = Color.White,
+                    fontSize = 8.sp,
+                    lineHeight = 9.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
         }
     }
 }

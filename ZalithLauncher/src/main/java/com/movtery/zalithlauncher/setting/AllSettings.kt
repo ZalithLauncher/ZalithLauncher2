@@ -605,6 +605,41 @@ object AllSettings : SettingsRegistry() {
     val menuMusicRepeat = intSetting("menuMusicRepeat", 1, 0..2)
 
     /**
+     * Plag Launcher: the songs that the player imported (one per line: address, name and artist, with a tab between them)
+     */
+    val menuMusicImported = stringSetting("menuMusicImported", "")
+
+    /**
+     * Plag Launcher: the floating island of the music (a small neon pill on the top of the screen while a song is loaded)
+     */
+    val musicIslandEnabled = boolSetting("musicIslandEnabled", true)
+
+    /**
+     * Plag Launcher: what the island shows when it is closed (0 the rhythm animation, 1 the lyrics, 2 the name of the song)
+     */
+    val musicIslandMode = intSetting("musicIslandMode", 0, 0..2)
+
+    /**
+     * Plag Launcher: the look of the rhythm animation (0 bars, 1 wave, 2 dots)
+     */
+    val musicIslandStyle = intSetting("musicIslandStyle", 0, 0..2)
+
+    /**
+     * Plag Launcher: the equalizer of the music is on
+     */
+    val musicEqEnabled = boolSetting("musicEqEnabled", false)
+
+    /**
+     * Plag Launcher: the preset of the equalizer (-1 the player moved the bands by hand)
+     */
+    val musicEqPreset = intSetting("musicEqPreset", 0, -1..6)
+
+    /**
+     * Plag Launcher: the bands of the equalizer, in percent from -100 to 100 (separated by commas, from the lowest sound to the highest)
+     */
+    val musicEqBands = stringSetting("musicEqBands", "0,0,0,0,0")
+
+    /**
      * Tokito Launcher: the Mini Wallpaper greets the player ("Bem-vindo", the time of the day and a warrior phrase)
      */
     val homeGreeting = boolSetting("homeGreeting", true)

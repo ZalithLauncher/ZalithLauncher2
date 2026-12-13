@@ -18,12 +18,19 @@
 
 package com.movtery.zalithlauncher.tokito.music
 
+import android.content.ContentUris
 import android.content.Context
+import android.content.Intent
 import android.media.AudioAttributes
+import android.media.MediaMetadataRetriever
 import android.media.MediaPlayer
+import android.net.Uri
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.provider.MediaStore
+import android.provider.OpenableColumns
 import androidx.annotation.RawRes
 import androidx.annotation.StringRes
 import androidx.compose.runtime.getValue
@@ -34,13 +41,21 @@ import androidx.compose.ui.graphics.Color
 import com.movtery.zalithlauncher.R
 import com.movtery.zalithlauncher.setting.AllSettings
 import com.movtery.zalithlauncher.utils.logging.Logger
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 private const val TAG = "TokitoMusic"
 
 /** The shelves of the music tab */
 enum class MusicCategory(@StringRes val nameRes: Int, @StringRes val descRes: Int) {
     CHILL(R.string.music_cat_chill, R.string.music_cat_chill_desc),
-    RETRO(R.string.music_cat_retro, R.string.music_cat_retro_desc)
+    RETRO(R.string.music_cat_retro, R.string.music_cat_retro_desc),
+
+    /** Plag Launcher: the songs that the phone already has (the music library of Android) */
+    DEVICE(R.string.music_cat_device, R.string.music_cat_device_desc),
+
+    /** Plag Launcher: the songs that the player imported with the file picker */
+    IMPORTED(R.string.music_cat_imported, R.string.music_cat_imported_desc)
 }
 
 enum class MusicRepeat { OFF, ALL, ONE }
@@ -61,7 +76,12 @@ data class MusicTrack(
     val level: Int,
     val colorA: Color,
     val colorB: Color,
-    val badge: String = ""
+    val badge: String = "",
+    /** Plag Launcher: a song of the phone or imported by the player has its own name (the original ones use [title]) */
+    val name: String? = null,
+    val artist: String = "",
+    /** Plag Launcher: where a song of the phone or imported by the player is (content address); null: it is inside the app */
+    val uri: String? = null
 )
 
 /**
@@ -84,8 +104,25 @@ object TokitoMusic {
             Color(0xFF00C6FF), Color(0xFF0072FF))
     )
 
+    /** Plag Launcher: the songs that the phone has (filled by [scanDevice]) */
+    var deviceTracks by mutableStateOf<List<MusicTrack>>(emptyList())
+        private set
+
+    /** Plag Launcher: the launcher is reading the music library of the phone */
+    var scanning by mutableStateOf(false)
+        private set
+
+    /** Plag Launcher: the songs that the player imported (the launcher keeps where they are, it does not copy the files) */
+    var importedTracks by mutableStateOf<List<MusicTrack>>(emptyList())
+        private set
+
+    private var importedRead = false
+
+    /** The original songs, the imported ones and the ones of the phone */
+    fun allTracks(): List<MusicTrack> = tracks + importedTracks + deviceTracks
+
     fun byCategory(category: MusicCategory?): List<MusicTrack> =
-        if (category == null) tracks else tracks.filter { it.category == category }
+        if (category == null) allTracks() else allTracks().filter { it.category == category }
 
     /** The song that is loaded (null: nothing was played yet) */
     var current by mutableStateOf<MusicTrack?>(null)
@@ -290,6 +327,146 @@ object TokitoMusic {
         stop()
     }
 
+    // ------------------------------------------------------------------------------------------------- the phone and the imports
+
+    /** A cover with colors that come from the name of the song (the same song always has the same cover) */
+    private fun customTrack(id: String, uri: String, name: String, artist: String, category: MusicCategory): MusicTrack {
+        val hue = ((name + artist).hashCode() and 0x7fffffff) % 360
+        val a = Color(android.graphics.Color.HSVToColor(floatArrayOf(hue.toFloat(), 0.62f, 0.86f)))
+        val b = Color(android.graphics.Color.HSVToColor(floatArrayOf(((hue + 45) % 360).toFloat(), 0.72f, 0.62f)))
+        return MusicTrack(
+            id = id, raw = 0, title = 0, category = category, bpm = 0, level = 2,
+            colorA = a, colorB = b, name = name, artist = artist, uri = uri
+        )
+    }
+
+    private fun String.oneLine() = replace('\t', ' ').replace('\n', ' ').replace('\r', ' ')
+
+    /** Reads the list of imported songs (only the first time) */
+    fun loadImported() {
+        if (importedRead) return
+        importedRead = true
+        importedTracks = AllSettings.menuMusicImported.getValue()
+            .lineSequence()
+            .mapNotNull { line ->
+                val parts = line.split('\t')
+                val uri = parts.getOrNull(0)?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                val name = parts.getOrNull(1).orEmpty().ifBlank { Uri.parse(uri).lastPathSegment ?: uri }
+                customTrack("imp:$uri", uri, name, parts.getOrNull(2).orEmpty(), MusicCategory.IMPORTED)
+            }
+            .toList()
+    }
+
+    private fun saveImported() {
+        AllSettings.menuMusicImported.save(
+            importedTracks.joinToString("\n") { track ->
+                listOf(track.uri.orEmpty(), (track.name ?: "").oneLine(), track.artist.oneLine()).joinToString("\t")
+            }
+        )
+    }
+
+    private fun displayNameOf(context: Context, uri: Uri): String {
+        val fromProvider = runCatching {
+            context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                if (cursor.moveToFirst()) cursor.getString(0) else null
+            }
+        }.getOrNull()
+        val whole = fromProvider ?: uri.lastPathSegment ?: uri.toString()
+        return whole.substringBeforeLast('.', whole).ifBlank { whole }
+    }
+
+    /** The player picked songs in the file picker: they go to the "Imported" shelf. Returns how many are new. */
+    suspend fun importSongs(context: Context, uris: List<Uri>): Int {
+        loadImported()
+        val app = context.applicationContext
+        val added = withContext(Dispatchers.IO) {
+            val known = importedTracks.mapNotNull { it.uri }.toMutableSet()
+            val list = ArrayList<MusicTrack>()
+            for (uri in uris) {
+                val text = uri.toString()
+                if (!known.add(text)) continue
+                //the right to read the file stays after the launcher is closed
+                runCatching { app.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+                var tagTitle: String? = null
+                var artist = ""
+                val retriever = MediaMetadataRetriever()
+                try {
+                    retriever.setDataSource(app, uri)
+                    tagTitle = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE)
+                    artist = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST).orEmpty()
+                } catch (t: Throwable) {
+                    Logger.warning(TAG, "No tags in $text", t)
+                } finally {
+                    runCatching { retriever.release() }
+                }
+                val name = tagTitle?.takeIf { it.isNotBlank() } ?: displayNameOf(app, uri)
+                list.add(customTrack("imp:$text", text, name, artist, MusicCategory.IMPORTED))
+            }
+            list
+        }
+        if (added.isNotEmpty()) {
+            importedTracks = importedTracks + added
+            saveImported()
+        }
+        return added.size
+    }
+
+    /** Takes a song out of the "Imported" shelf (the file itself is not touched) */
+    fun removeImported(track: MusicTrack) {
+        if (current?.id == track.id) stop()
+        importedTracks = importedTracks.filter { it.id != track.id }
+        saveImported()
+    }
+
+    /** Reads the music library of the phone (it needs the permission to read audio, the screen asks for it). Returns how many songs. */
+    suspend fun scanDevice(context: Context): Int {
+        val app = context.applicationContext
+        scanning = true
+        val found = withContext(Dispatchers.IO) {
+            val list = ArrayList<MusicTrack>()
+            val collection = if (Build.VERSION.SDK_INT >= 29) {
+                MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
+            } else {
+                MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
+            }
+            val projection = arrayOf(
+                MediaStore.Audio.Media._ID,
+                MediaStore.Audio.Media.TITLE,
+                MediaStore.Audio.Media.ARTIST
+            )
+            //only music (not ringtones or recordings) that lasts at least 20 seconds
+            val selection = "${MediaStore.Audio.Media.IS_MUSIC} != 0 AND ${MediaStore.Audio.Media.DURATION} >= 20000"
+            try {
+                app.contentResolver.query(collection, projection, selection, null, null)?.use { cursor ->
+                    val idColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
+                    val titleColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE)
+                    val artistColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST)
+                    while (cursor.moveToNext() && list.size < 3000) {
+                        val id = cursor.getLong(idColumn)
+                        val title = cursor.getString(titleColumn).orEmpty().ifBlank { "#$id" }
+                        val artist = cursor.getString(artistColumn).orEmpty().let { if (it == "<unknown>") "" else it }
+                        list.add(
+                            customTrack(
+                                "dev:$id",
+                                ContentUris.withAppendedId(collection, id).toString(),
+                                title,
+                                artist,
+                                MusicCategory.DEVICE
+                            )
+                        )
+                    }
+                }
+            } catch (t: Throwable) {
+                Logger.warning(TAG, "Could not read the music of the phone", t)
+            }
+            list.sortBy { it.name.orEmpty().lowercase() }
+            list
+        }
+        deviceTracks = found
+        scanning = false
+        return found.size
+    }
+
     // ------------------------------------------------------------------------------------------------- inside
 
     private fun startFirst() {
@@ -309,8 +486,14 @@ object TokitoMusic {
         playing = false
         val mp = MediaPlayer()
         try {
-            ctx.resources.openRawResourceFd(track.raw).use { afd ->
-                mp.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
+            val custom = track.uri
+            if (custom != null) {
+                //a song of the phone or imported by the player
+                mp.setDataSource(ctx, Uri.parse(custom))
+            } else {
+                ctx.resources.openRawResourceFd(track.raw).use { afd ->
+                    mp.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
+                }
             }
             mp.setAudioAttributes(
                 AudioAttributes.Builder()
@@ -323,6 +506,8 @@ object TokitoMusic {
                 if (player !== p) return@setOnPreparedListener
                 preparing = false
                 durationMs = p.duration.toLong()
+                //Plag Launcher: the equalizer and the rhythm animation work on the audio session of this song
+                runCatching { TokitoMusicFx.attach(ctx, p.audioSessionId) }
                 if (wantPlaying) {
                     fade = 0f
                     applyVolume()
@@ -424,6 +609,7 @@ object TokitoMusic {
         cancelFade()
         val p = player
         player = null
+        TokitoMusicFx.detach()
         if (p != null) {
             runCatching { p.setOnCompletionListener(null) }
             runCatching { p.setOnPreparedListener(null) }

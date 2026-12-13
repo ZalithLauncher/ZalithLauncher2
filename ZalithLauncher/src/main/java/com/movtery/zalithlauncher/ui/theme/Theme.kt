@@ -704,7 +704,7 @@ fun ZalithLauncherTheme(
         }
     }
 
-    //the pixel art windows are made of the colors of the chosen theme
+    //the neon windows (dialogs) are made of the colors of the chosen theme
     SideEffect { PixelState.update(currentDisplayScheme) }
 
     //PVP and Brutal modes: a bit lower DPI of the launcher (everything gets smaller and more of the screen is free)

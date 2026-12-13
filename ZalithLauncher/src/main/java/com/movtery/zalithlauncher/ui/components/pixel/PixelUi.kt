@@ -1,6 +1,7 @@
 /*
- * Tokito Launcher
- * Copyright (C) 2025-2026 MovTery <movtery228@qq.com>, the Tokito Launcher creators and contributors
+ * Plag Launcher - unofficial modified version of Zalith Launcher 2
+ * Copyright (C) 2025-2026 MovTery <movtery228@qq.com> and contributors (Zalith Launcher 2)
+ * Modifications Copyright (C) 2026 Plag Launcher contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -9,8 +10,8 @@
  *
  * This program is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
  *
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/gpl-3.0.txt>.
@@ -19,82 +20,67 @@
 package com.movtery.zalithlauncher.ui.components.pixel
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.ImageShader
-import androidx.compose.ui.graphics.ShaderBrush
-import androidx.compose.ui.graphics.TileMode
-import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.Font
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.movtery.zalithlauncher.R
-import kotlin.math.floor
-import kotlin.math.max
-import kotlin.math.roundToInt
+import com.movtery.zalithlauncher.ui.theme.NeonLights
+import com.movtery.zalithlauncher.ui.theme.PlagCorners
+import com.movtery.zalithlauncher.ui.theme.neonGlass
 
 /*
- * Tokito Launcher: the pixel art kit. It is the look of the window "Mudar mini wallpaper" (square pixels, a pixel font,
- * chunky buttons with a lit top and a dark bottom, segmented bars, sparkles) and it is used by the dialogs of the whole
- * launcher (see PixelDialogs.kt).
+ * Plag Launcher: Neon 2, the look of the windows (dialogs) of the launcher: dark glass, a thin line of light around it
+ * that goes from the main color of the theme to its second color, a soft glow and two small flares of light on the
+ * middle of the top and bottom edges (the look of the photo of the neon pieces). It replaces the old pixel art look
+ * ("Retro") everywhere: the font is the one of the launcher (the one that the player chose) and the corners follow
+ * the corners of the launcher.
  *
- * Quality: everything is drawn on whole device pixels. One "pixel" of the art is [pixelUnit] device pixels (about 1 dp),
- * the font (Silkscreen, SIL Open Font License, see docs/licenses) is sized so one pixel of its grid is a whole number of
- * device pixels too, so edges are sharp on every screen instead of blurred.
+ * The package keeps its old name ("pixel") because the dialogs of the whole launcher import it from here.
  */
 
-/** The pixel font of the photo (Silkscreen: 5 pixels tall capitals, one pixel is 1/8 of the font size) */
-val PixelFont = FontFamily(Font(R.font.silkscreen_regular))
-
 /**
- * The colors of the pixel art. They come from the chosen theme of the launcher (the window of a pink theme is pink, the
- * one of the Plag theme is black, white and gray), see [PixelPalette.from]. The names are the ones of the first window
- * (pink and purple): "Pink" is the accent color of the theme and "Purple" is its second color.
+ * The colors of the windows. They come from the chosen theme of the launcher (the window of a pink theme glows pink, the
+ * one of the Plag theme is black, white and gray), see [PixelPalette.from]. "Accent" is the main color of the theme and
+ * "second" is its second color.
  */
 @Immutable
 class PixelPalette(
@@ -118,14 +104,14 @@ class PixelPalette(
     val toneSecond: PixelTone = toneOf(second)
     val toneDark: PixelTone = PixelTone(
         face = line,
-        light = lerp(line, Color.White, 0.22f),
+        light = lerp(line, Color.White, 0.30f),
         dark = panelAlt,
         edge = night,
         content = textDim
     )
 
     companion object {
-        /** The first window of the art: pink and purple */
+        /** The first colors of the windows: pink and purple */
         val Sakura = PixelPalette(
             night = Color(0xFF140A2B), panel = Color(0xFF231247), panelAlt = Color(0xFF2A1655),
             well = Color(0xFF190B35), line = Color(0xFF4A2A8C),
@@ -159,7 +145,7 @@ class PixelPalette(
     }
 }
 
-/** The palette in use: the theme of the launcher sets it (see ZalithLauncherTheme), the art only reads it */
+/** The palette in use: the theme of the launcher sets it (see ZalithLauncherTheme), the windows only read it */
 object PixelState {
     var palette: PixelPalette by mutableStateOf(PixelPalette.Sakura)
 
@@ -194,7 +180,7 @@ object PixelColors {
     val Red = Color(0xFFE5484D)
 }
 
-/** Colors of a chunky button: the face, the lit top, the dark bottom, the outline and the color of its text */
+/** Colors of a button: the face (the tint of the glass), the lit edge, the dark one and the color of its text */
 @Immutable
 class PixelTone(
     val face: Color,
@@ -204,7 +190,7 @@ class PixelTone(
     val content: Color = Color.White
 )
 
-/** The tone of a button made from one color: lit top, dark bottom, dark outline and a text that can be read on it */
+/** The tone of a button made from one color */
 private fun toneOf(face: Color): PixelTone = PixelTone(
     face = face,
     light = lerp(face, Color.White, 0.45f),
@@ -223,509 +209,250 @@ object PixelTones {
     val Yellow = PixelTone(Color(0xFFFFC72E), Color(0xFFFFE68F), Color(0xFFC98A00), Color(0xFF5C3B00), Color(0xFF3A2400))
 }
 
-// ---------------------------------------------------------------------------------------------------------- units
+// ------------------------------------------------------------------------------------------------------------ text
 
-/** One pixel of the art, in device pixels (never below 2) */
-@Composable
-fun pixelUnit(): Int = max(2, LocalDensity.current.density.roundToInt())
-
-/** The sizes of the pixel text. The number is how many dp one pixel of the font grid is (rounded to whole device pixels) */
-enum class PixelTextSize(val dpPerPixel: Float) {
-    MICRO(1.1f),
-    SMALL(1.45f),
-    NORMAL(1.85f),
-    TITLE(2.4f)
+/** The sizes of the text of the windows, in sp */
+enum class NeonTextSize(val points: Float) {
+    MICRO(10f),
+    SMALL(12f),
+    NORMAL(15f),
+    TITLE(19f)
 }
 
-/** Device pixels of one pixel of the font grid */
+/** A text of the windows: the font is the one of the launcher, in semi bold */
 @Composable
-fun pixelFontPx(size: PixelTextSize): Int = max(2, (LocalDensity.current.density * size.dpPerPixel).roundToInt())
-
-@Composable
-fun pxDp(px: Int): Dp = with(LocalDensity.current) { px.toDp() }
-
-/** The style of the pixel text: the font size is 8 pixels of its grid, a whole number of device pixels */
-@Composable
-fun pixelTextStyle(size: PixelTextSize, color: Color = PixelColors.Text, spaced: Boolean = true): TextStyle {
-    val fp = pixelFontPx(size)
-    val density = LocalDensity.current
-    return remember(fp, color, spaced, density.density, density.fontScale) {
-        with(density) {
-            TextStyle(
-                fontFamily = PixelFont,
-                fontSize = (8 * fp).toSp(),
-                lineHeight = (11 * fp).toSp(),
-                letterSpacing = if (spaced) fp.toSp() else 0.sp,
-                color = color
-            )
-        }
-    }
-}
-
-@Composable
-fun PixelText(
+fun NeonText(
     text: String,
     modifier: Modifier = Modifier,
     color: Color = PixelColors.Text,
-    size: PixelTextSize = PixelTextSize.SMALL,
+    size: NeonTextSize = NeonTextSize.SMALL,
     maxLines: Int = 1,
-    textAlign: TextAlign? = null,
-    spaced: Boolean = true
+    textAlign: TextAlign? = null
 ) {
+    val base = MaterialTheme.typography.bodyMedium
     Text(
-        text = text.uppercase(),
+        text = text,
         modifier = modifier,
-        style = pixelTextStyle(size, color, spaced),
+        color = color,
+        style = base.copy(
+            fontSize = size.points.sp,
+            lineHeight = (size.points * 1.3f).sp,
+            fontWeight = FontWeight.SemiBold
+        ),
         maxLines = maxLines,
         overflow = TextOverflow.Ellipsis,
         textAlign = textAlign
     )
 }
 
-// ---------------------------------------------------------------------------------------------------------- sprites
+// ------------------------------------------------------------------------------------------------------------ icons
 
-/** A small picture made of squares. '.' (or a letter that is not in [colors]) is empty */
-class PixelSprite(val rows: List<String>, val colors: Map<Char, Color>) {
-    val cols: Int = rows.maxOf { it.length }
-    val lines: Int = rows.size
-}
+/** The small icons that the windows need, drawn as lines (not as pixels) */
+enum class NeonIcon { CHECK, CLOSE, PLUS }
 
-object PixelSprites {
-    val Heart = PixelSprite(
-        listOf(".HX.XX.", "XXXXXXX", "XXXXXXX", ".XXXXX.", "..XXX..", "...X..."),
-        mapOf('X' to Color(0xFFFF3F66), 'H' to Color(0xFFFFC2D1))
-    )
-    val Close = PixelSprite(
-        listOf("X...X", ".X.X.", "..X..", ".X.X.", "X...X"),
-        mapOf('X' to Color.White)
-    )
-    val Check = PixelSprite(
-        listOf("....X", "...XX", "X.XX.", "XXX..", ".X..."),
-        mapOf('X' to Color.White)
-    )
-    val Plus = PixelSprite(
-        listOf("..X..", "..X..", "XXXXX", "..X..", "..X.."),
-        mapOf('X' to Color.White)
-    )
-    val PlusSmall = PixelSprite(
-        listOf(".X.", "XXX", ".X."),
-        mapOf('X' to Color.White)
-    )
-    val Arrow = PixelSprite(
-        listOf("..X..", ".XXX.", "XXXXX", "..X..", "..X.."),
-        mapOf('X' to Color.White)
-    )
-    val Play = PixelSprite(
-        listOf("X....", "XX...", "XXX..", "XXXX.", "XXX..", "XX...", "X...."),
-        mapOf('X' to Color.White)
-    )
-    val Star = PixelSprite(
-        listOf("..X..", "..X..", "XXXXX", ".XXX.", "XX.XX"),
-        mapOf('X' to Color.White)
-    )
-}
-
-/** Draws a sprite with its top left corner at ([x], [y]); [p] is the size of one square in device pixels */
-fun DrawScope.drawSprite(sprite: PixelSprite, x: Float, y: Float, p: Float, tint: Color? = null) {
-    sprite.rows.forEachIndexed { r, row ->
-        row.forEachIndexed { c, ch ->
-            val color = sprite.colors[ch] ?: return@forEachIndexed
-            drawRect(
-                color = tint ?: color,
-                topLeft = Offset(x + c * p, y + r * p),
-                size = Size(p, p)
-            )
+private fun DrawScope.drawNeonIcon(icon: NeonIcon, color: Color) {
+    val side = size.minDimension
+    val width = side * 0.14f
+    fun at(x: Float, y: Float) = Offset(x * side, y * side)
+    when (icon) {
+        NeonIcon.CLOSE -> {
+            drawLine(color = color, start = at(0.25f, 0.25f), end = at(0.75f, 0.75f), strokeWidth = width, cap = StrokeCap.Round)
+            drawLine(color = color, start = at(0.75f, 0.25f), end = at(0.25f, 0.75f), strokeWidth = width, cap = StrokeCap.Round)
+        }
+        NeonIcon.PLUS -> {
+            drawLine(color = color, start = at(0.5f, 0.2f), end = at(0.5f, 0.8f), strokeWidth = width, cap = StrokeCap.Round)
+            drawLine(color = color, start = at(0.2f, 0.5f), end = at(0.8f, 0.5f), strokeWidth = width, cap = StrokeCap.Round)
+        }
+        NeonIcon.CHECK -> {
+            val path = Path().apply {
+                moveTo(at(0.2f, 0.54f).x, at(0.2f, 0.54f).y)
+                lineTo(at(0.42f, 0.76f).x, at(0.42f, 0.76f).y)
+                lineTo(at(0.8f, 0.28f).x, at(0.8f, 0.28f).y)
+            }
+            drawPath(path = path, color = color, style = Stroke(width = width, cap = StrokeCap.Round, join = StrokeJoin.Round))
         }
     }
 }
 
 @Composable
-fun PixelSpriteIcon(
-    sprite: PixelSprite,
+fun NeonIconView(
+    icon: NeonIcon,
     modifier: Modifier = Modifier,
-    scale: Int = 1,
-    tint: Color? = null
+    tint: Color = Color.White
 ) {
-    val p = pixelUnit() * scale
-    Canvas(modifier = modifier.size(pxDp(sprite.cols * p), pxDp(sprite.lines * p))) {
-        drawSprite(sprite, 0f, 0f, p.toFloat(), tint)
+    Canvas(modifier = modifier.size(14.dp)) {
+        drawNeonIcon(icon, tint)
     }
 }
 
-// ---------------------------------------------------------------------------------------------------------- shapes
+// ----------------------------------------------------------------------------------------------------------- pieces
 
 /**
- * A rectangle with stepped corners (the round corner of pixel art). [cut] is how many squares the corner takes:
- * 1 cuts only the corner square, 2 makes a two step corner.
- */
-fun DrawScope.drawPixelShape(color: Color, left: Float, top: Float, w: Float, h: Float, cut: Int, p: Float) {
-    if (w <= 0f || h <= 0f) return
-    val c = cut.coerceAtLeast(0)
-    if (c == 0 || h <= 2 * c * p || w <= 2 * c * p) {
-        drawRect(color, Offset(left, top), Size(w, h))
-        return
-    }
-    drawRect(color, Offset(left, top + c * p), Size(w, h - 2 * c * p))
-    for (r in 0 until c) {
-        val inset = (c - r) * p
-        drawRect(color, Offset(left + inset, top + r * p), Size(w - 2 * inset, p))
-        drawRect(color, Offset(left + inset, top + h - (r + 1) * p), Size(w - 2 * inset, p))
-    }
-}
-
-/** The tile of a checkerboard: two squares of [a] and two of [b], each [cell] pixels wide */
-private fun checkerTile(cell: Int, a: Color, b: Color): ImageBitmap {
-    val side = cell * 2
-    val bitmap = ImageBitmap(side, side)
-    val canvas = androidx.compose.ui.graphics.Canvas(bitmap)
-    CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, canvas, Size(side.toFloat(), side.toFloat())) {
-        drawRect(a, Offset.Zero, Size(side.toFloat(), side.toFloat()))
-        drawRect(b, Offset(cell.toFloat(), 0f), Size(cell.toFloat(), cell.toFloat()))
-        drawRect(b, Offset(0f, cell.toFloat()), Size(cell.toFloat(), cell.toFloat()))
-    }
-    return bitmap
-}
-
-/**
- * A panel with a pixel border: the border color, a thin dark line inside it and the fill (a checkerboard when [checker]).
- * The content is kept inside the border.
+ * A panel of neon glass: the dark glass tinted by [tint], the line of light around it and the glow outside of it.
+ * The glow goes outside of the panel, so leave about 8 dp of room around it.
  */
 @Composable
-fun PixelPanel(
+fun NeonPanel(
     modifier: Modifier = Modifier,
-    fill: Color = PixelColors.Panel,
-    border: Color = PixelColors.Pink,
-    line: Color? = PixelColors.Night,
-    cut: Int = 2,
-    borderCells: Int = 2,
-    checker: Boolean = false,
+    tint: Color = PixelColors.Panel,
+    accent: Color = PixelColors.Pink,
     contentAlignment: Alignment = Alignment.TopStart,
     content: @Composable BoxScope.() -> Unit
 ) {
-    val p = pixelUnit()
-    val brush = remember(p, checker, fill) {
-        if (checker) ShaderBrush(ImageShader(checkerTile(p * 4, fill, PixelColors.PanelAlt), TileMode.Repeated, TileMode.Repeated)) else null
-    }
-    val inset = borderCells + (if (line != null) 1 else 0)
+    val second = PixelState.palette.second
+    val lights = remember(accent, second) { NeonLights(main = accent, second = second) }
     Box(
         modifier = modifier
-            .drawBehind {
-                val pf = p.toFloat()
-                val b = borderCells * pf
-                drawPixelShape(border, 0f, 0f, size.width, size.height, cut, pf)
-                var innerLeft = b
-                var innerW = size.width - 2 * b
-                var innerH = size.height - 2 * b
-                var innerTop = b
-                if (line != null) {
-                    drawPixelShape(line, innerLeft, innerTop, innerW, innerH, max(0, cut - 1), pf)
-                    innerLeft += pf; innerTop += pf; innerW -= 2 * pf; innerH -= 2 * pf
-                }
-                if (brush != null) {
-                    drawPixelShape(fill, innerLeft, innerTop, innerW, innerH, 0, pf)
-                    drawRect(brush, Offset(innerLeft, innerTop), Size(innerW, innerH))
-                } else {
-                    drawPixelShape(fill, innerLeft, innerTop, innerW, innerH, 0, pf)
-                }
-            }
-            .padding(pxDp(inset * p)),
+            .neonGlass(
+                shape = RoundedCornerShape(PlagCorners.of(18.dp)),
+                lights = lights,
+                glow = 7.dp,
+                line = 1.6.dp,
+                fillAlpha = 0.95f,
+                ink = tint,
+                solid = true
+            )
+            .padding(2.dp),
         contentAlignment = contentAlignment,
         content = content
     )
 }
 
-// ---------------------------------------------------------------------------------------------------------- buttons
-
-/** A chunky button: lit top, dark bottom, it goes down one pixel when pressed */
+/** A button of neon glass: the glass is tinted by the face of the [tone], the line of light goes from its lit edge to its face */
 @Composable
-fun PixelButton(
+fun NeonButton(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     tone: PixelTone = PixelTones.Pink,
-    icon: PixelSprite? = null,
+    icon: NeonIcon? = null,
     enabled: Boolean = true,
-    size: PixelTextSize = PixelTextSize.SMALL,
+    size: NeonTextSize = NeonTextSize.SMALL,
     selected: Boolean = false
 ) {
-    val p = pixelUnit()
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val side = if (pressed) p else 2 * p
-    val shift = if (pressed) p else 0
+    val lights = remember(tone) { NeonLights(main = tone.light, second = tone.face) }
+    //the glass is a dark tint of the tone (never the plain color), so the white text can be read in every theme
+    val night = PixelColors.Night
+    val ink = remember(tone, night, selected) { lerp(night, tone.face, if (selected) 0.52f else 0.30f) }
     Box(
         modifier = modifier
             .alpha(if (enabled) 1f else 0.45f)
-            .drawBehind {
-                val pf = p.toFloat()
-                val w = this.size.width
-                val h = this.size.height
-                drawPixelShape(tone.edge, 0f, 0f, w, h, 1, pf)
-                drawPixelShape(tone.dark, pf, pf, w - 2 * pf, h - 2 * pf, 0, pf)
-                val faceTop = pf + (2 * p - side)
-                val faceBottom = h - pf - side
-                if (faceBottom > faceTop) {
-                    drawRect(tone.face, Offset(pf, faceTop), Size(w - 2 * pf, faceBottom - faceTop))
-                    drawRect(tone.light, Offset(2 * pf, faceTop), Size(w - 4 * pf, pf))
-                    if (selected) {
-                        //a selected tab gets a lit line at the bottom too
-                        drawRect(tone.light, Offset(2 * pf, faceBottom - pf), Size(w - 4 * pf, pf))
-                    }
-                }
+            .graphicsLayer {
+                val scale = if (pressed) 0.96f else 1f
+                scaleX = scale
+                scaleY = scale
             }
-            .clickable(interactionSource = interaction, indication = null, enabled = enabled, onClick = onClick)
-            .padding(start = pxDp(5 * p), end = pxDp(5 * p), top = pxDp(4 * p), bottom = pxDp(4 * p + 2 * p)),
+            .neonGlass(
+                shape = RoundedCornerShape(PlagCorners.of(12.dp)),
+                lights = lights,
+                glow = if (selected) 7.dp else 4.dp,
+                fillAlpha = if (selected) 0.92f else 0.78f,
+                flares = false,
+                ink = ink
+            )
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                enabled = enabled,
+                role = Role.Button,
+                onClick = onClick
+            )
+            .padding(horizontal = 16.dp, vertical = 9.dp),
         contentAlignment = Alignment.Center
     ) {
         Row(
-            modifier = Modifier.offset { IntOffset(0, shift) },
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(pxDp(3 * p), Alignment.CenterHorizontally)
+            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
         ) {
-            if (icon != null) PixelSpriteIcon(icon, tint = tone.content)
-            PixelText(text = text, color = tone.content, size = size)
+            if (icon != null) NeonIconView(icon = icon)
+            NeonText(text = text, color = Color.White, size = size)
         }
     }
 }
 
-/** A tab: pink when selected, dark purple when not */
+/** The square close button of a title bar: red glass with a cross */
 @Composable
-fun PixelTab(
-    text: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    size: PixelTextSize = PixelTextSize.SMALL
-) {
-    PixelButton(
-        text = text,
-        onClick = onClick,
-        modifier = modifier,
-        tone = if (selected) PixelTones.Pink else PixelTones.Purple,
-        size = size,
-        selected = selected
-    )
-}
-
-/** The square close button of a title bar */
-@Composable
-fun PixelCloseButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val p = pixelUnit()
+fun NeonCloseButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
     val tone = PixelTones.Red
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
+    val lights = remember { NeonLights(main = tone.light, second = tone.face) }
     Box(
         modifier = modifier
-            .size(pxDp(11 * p))
-            .drawBehind {
-                val pf = p.toFloat()
-                drawPixelShape(tone.edge, 0f, 0f, size.width, size.height, 1, pf)
-                drawRect(tone.dark, Offset(pf, pf), Size(size.width - 2 * pf, size.height - 2 * pf))
-                val top = if (pressed) 2 * pf else pf
-                drawRect(tone.face, Offset(pf, top), Size(size.width - 2 * pf, size.height - top - (if (pressed) pf else 2 * pf)))
-                drawRect(tone.light, Offset(2 * pf, top), Size(size.width - 4 * pf, pf))
-            }
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
+            .size(30.dp)
+            .neonGlass(
+                shape = RoundedCornerShape(PlagCorners.of(10.dp)),
+                lights = lights,
+                glow = 4.dp,
+                fillAlpha = 0.50f,
+                flares = false,
+                ink = tone.face
+            )
+            .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        Box(modifier = Modifier.offset { IntOffset(0, if (pressed) p else 0) }) {
-            PixelSpriteIcon(PixelSprites.Close)
-        }
+        NeonIconView(icon = NeonIcon.CLOSE)
     }
 }
 
-// ---------------------------------------------------------------------------------------------------------- bar and check
-
-/**
- * A bar of squares that is also a slider: tap or drag to choose. [percent] goes from [min] to [max]; the squares go
- * from the color [from] to the color [to].
- */
+/** A line of light that goes from the main color to the second one and fades at both ends */
 @Composable
-fun PixelSegmentBar(
-    percent: Int,
-    onChange: (Int) -> Unit,
-    from: Color,
-    to: Color,
-    modifier: Modifier = Modifier,
-    cells: Int = 14,
-    min: Int = 0,
-    max: Int = 100,
-    enabled: Boolean = true
-) {
-    val p = pixelUnit()
-    val span = (max - min).coerceAtLeast(1)
-    val filled = (((percent - min).toFloat() / span) * cells).roundToInt().coerceIn(0, cells)
-    val current by rememberUpdatedState(onChange)
-    Canvas(
-        modifier = modifier
-            .alpha(if (enabled) 1f else 0.45f)
-            .height(pxDp(7 * p))
-            .pointerInput(enabled, min, max) {
-                if (!enabled) return@pointerInput
-                detectTapGestures { offset ->
-                    val fraction = (offset.x / size.width).coerceIn(0f, 1f)
-                    current(min + (fraction * span).roundToInt())
-                }
-            }
-            .pointerInput(enabled, min, max) {
-                if (!enabled) return@pointerInput
-                detectDragGestures { change, _ ->
-                    change.consume()
-                    val fraction = (change.position.x / size.width).coerceIn(0f, 1f)
-                    current(min + (fraction * span).roundToInt())
-                }
-            }
-    ) {
-        val pf = p.toFloat()
-        val gap = pf
-        val cellW = floor((size.width - gap * (cells - 1)) / cells).coerceAtLeast(pf)
-        val total = cells * cellW + gap * (cells - 1)
-        val startX = floor((size.width - total) / 2f)
-        for (i in 0 until cells) {
-            val x = startX + i * (cellW + gap)
-            val on = i < filled
-            val color = if (on) lerp(from, to, if (cells > 1) i / (cells - 1f) else 0f) else PixelColors.EmptyCell
-            drawRect(PixelColors.Night, Offset(x - pf, 0f), Size(cellW + 2 * pf, size.height))
-            drawRect(color, Offset(x, pf), Size(cellW, size.height - 2 * pf))
-            if (on) drawRect(Color.White.copy(alpha = 0.28f), Offset(x, pf), Size(cellW, pf))
-        }
-    }
-}
-
-/** A square box with a label: green with a check when it is on */
-@Composable
-fun PixelCheckRow(
-    label: String,
-    checked: Boolean,
-    onChange: (Boolean) -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true
-) {
-    val p = pixelUnit()
-    Row(
-        modifier = modifier
-            .alpha(if (enabled) 1f else 0.45f)
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                enabled = enabled
-            ) { onChange(!checked) },
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(pxDp(3 * p))
-    ) {
-        Box(
-            modifier = Modifier
-                .size(pxDp(8 * p))
-                .drawBehind {
-                    val pf = p.toFloat()
-                    drawRect(PixelColors.Night, Offset.Zero, size)
-                    drawRect(if (checked) PixelColors.Green else PixelColors.Well, Offset(pf, pf), Size(size.width - 2 * pf, size.height - 2 * pf))
-                    if (!checked) {
-                        drawRect(PixelColors.Line, Offset(pf, pf), Size(size.width - 2 * pf, pf))
-                    }
-                },
-            contentAlignment = Alignment.Center
-        ) {
-            if (checked) PixelSpriteIcon(PixelSprites.Check)
-        }
-        PixelText(text = label, color = PixelColors.TextDim, size = PixelTextSize.SMALL)
-    }
-}
-
-/** A small box with a text, for counters ("FOTO 09/10"): a thin colored border and the text in the same color */
-@Composable
-fun PixelBadge(
-    text: String,
-    modifier: Modifier = Modifier,
-    color: Color = PixelColors.Yellow,
-    size: PixelTextSize = PixelTextSize.SMALL
-) {
-    val p = pixelUnit()
-    Box(
-        modifier = modifier
-            .drawBehind {
-                val pf = p.toFloat()
-                drawPixelShape(color, 0f, 0f, this.size.width, this.size.height, 1, pf)
-                drawPixelShape(PixelColors.Night, pf, pf, this.size.width - 2 * pf, this.size.height - 2 * pf, 0, pf)
-            }
-            .padding(horizontal = pxDp(5 * p), vertical = pxDp(3 * p)),
-        contentAlignment = Alignment.Center
-    ) {
-        PixelText(text = text, color = color, size = size)
-    }
-}
-
-/** A frame with four corner brackets (the viewfinder of the preview) */
-fun Modifier.pixelBrackets(color: Color, p: Int, arm: Int = 5): Modifier = drawBehind {
-    val pf = p.toFloat()
-    val a = arm * pf
-    val t = pf * 1.5f
-    val w = size.width
-    val h = size.height
-    //top left
-    drawRect(color, Offset(0f, 0f), Size(a, t)); drawRect(color, Offset(0f, 0f), Size(t, a))
-    //top right
-    drawRect(color, Offset(w - a, 0f), Size(a, t)); drawRect(color, Offset(w - t, 0f), Size(t, a))
-    //bottom left
-    drawRect(color, Offset(0f, h - t), Size(a, t)); drawRect(color, Offset(0f, h - a), Size(t, a))
-    //bottom right
-    drawRect(color, Offset(w - a, h - t), Size(a, t)); drawRect(color, Offset(w - t, h - a), Size(t, a))
-}
-
-/** Little stars in the corners of the screen around a dialog (they do not move, so they cost nothing) */
-@Composable
-fun PixelSparkles(modifier: Modifier = Modifier) {
-    val p = pixelUnit()
-    Canvas(modifier = modifier) {
-        val pf = p.toFloat()
-        val cyan = PixelColors.Cyan
-        val pink = PixelColors.PinkLight
-        val yellow = PixelColors.Yellow
-        val white = Color.White
-        val stars = listOf(
-            Triple(0.035f to 0.12f, cyan, 5), Triple(0.09f to 0.58f, pink, 3), Triple(0.025f to 0.80f, yellow, 5),
-            Triple(0.15f to 0.94f, cyan, 3), Triple(0.94f to 0.09f, pink, 5), Triple(0.975f to 0.42f, cyan, 3),
-            Triple(0.93f to 0.72f, yellow, 3), Triple(0.88f to 0.95f, pink, 5), Triple(0.52f to 0.025f, white, 3),
-            Triple(0.34f to 0.975f, yellow, 3), Triple(0.67f to 0.965f, cyan, 5), Triple(0.78f to 0.03f, yellow, 3),
-            Triple(0.20f to 0.04f, pink, 3), Triple(0.07f to 0.35f, white, 3), Triple(0.965f to 0.60f, white, 3)
-        )
-        stars.forEach { (pos, color, n) ->
-            val sprite = if (n >= 5) PixelSprites.Plus else PixelSprites.PlusSmall
-            val x = floor(pos.first * size.width / pf) * pf
-            val y = floor(pos.second * size.height / pf) * pf
-            drawSprite(sprite, x, y, pf, color)
-        }
-    }
-}
-
-/** A horizontal gap of [cells] pixels */
-@Composable
-fun PixelGap(cells: Int) {
-    Spacer(modifier = Modifier.width(pxDp(cells * pixelUnit())))
-}
-
-/** A line that stands between rows of a dialog (a dark line with a lit one under it) */
-@Composable
-fun PixelDivider(modifier: Modifier = Modifier) {
-    val p = pixelUnit()
+fun NeonDivider(modifier: Modifier = Modifier) {
+    val palette = PixelState.palette
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(pxDp(2 * p))
+            .height(2.dp)
             .drawBehind {
-                drawRect(PixelColors.Night, Offset.Zero, Size(size.width, size.height / 2f))
-                drawRect(PixelColors.Line, Offset(0f, size.height / 2f), Size(size.width, size.height / 2f))
+                val line = Brush.horizontalGradient(listOf(Color.Transparent, palette.accent, palette.second, Color.Transparent))
+                drawRect(
+                    brush = line,
+                    topLeft = Offset(0f, -2.dp.toPx()),
+                    size = Size(size.width, 6.dp.toPx()),
+                    alpha = 0.18f
+                )
+                drawRect(brush = line)
             }
     )
 }
 
+/** Two soft glows in the corners of the screen around a dialog (they do not move, so they cost nothing) */
 @Composable
-fun RowScope.PixelFill() {
-    Spacer(modifier = Modifier.weight(1f))
+fun NeonBackdrop(modifier: Modifier = Modifier) {
+    val palette = PixelState.palette
+    Canvas(modifier = modifier) {
+        val reach = size.maxDimension * 0.7f
+        drawRect(
+            brush = Brush.radialGradient(
+                colors = listOf(palette.accent.copy(alpha = 0.18f), Color.Transparent),
+                center = Offset.Zero,
+                radius = reach
+            )
+        )
+        drawRect(
+            brush = Brush.radialGradient(
+                colors = listOf(palette.second.copy(alpha = 0.16f), Color.Transparent),
+                center = Offset(size.width, size.height),
+                radius = reach
+            )
+        )
+    }
 }
 
-/** A dark box with a text in it, for the name under a picture */
+/** The bar on top of a window: the title in the middle, the close button at the end and a line of light under it */
 @Composable
-fun PixelCaptionBox(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
-    Box(modifier = modifier.background(PixelColors.Night.copy(alpha = 0.8f)), content = content)
+fun NeonTitleBar(onClose: (() -> Unit)?, title: @Composable () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp, end = if (onClose != null) 10.dp else 16.dp, top = 12.dp, bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        //an empty box as wide as the close button keeps the title in the middle of the window
+        if (onClose != null) Box(modifier = Modifier.size(30.dp))
+        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) { title() }
+        if (onClose != null) NeonCloseButton(onClick = onClose)
+    }
+    NeonDivider()
 }

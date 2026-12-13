@@ -81,7 +81,11 @@ fun Modifier.neonGlass(
     glow: Dp = 6.dp,
     line: Dp = 1.5.dp,
     fillAlpha: Float = 0.58f,
-    flares: Boolean = true
+    flares: Boolean = true,
+    /** The dark that is under the glass: the dialogs tint it with the color of the theme */
+    ink: Color = NeonInk,
+    /** For a window that must be read: the top and the bottom are as dark as the middle (the lights only tint them) */
+    solid: Boolean = false
 ): Modifier = drawWithCache {
     val outline = shape.createOutline(size, layoutDirection, this)
     val lineWidth = line.toPx()
@@ -93,11 +97,19 @@ fun Modifier.neonGlass(
         endY = size.height
     )
     val glass = Brush.verticalGradient(
-        colors = listOf(
-            lights.main.copy(alpha = 0.20f),
-            NeonInk.copy(alpha = fillAlpha),
-            lights.second.copy(alpha = 0.18f)
-        ),
+        colors = if (solid) {
+            listOf(
+                lerp(ink, lights.main, 0.20f).copy(alpha = fillAlpha),
+                ink.copy(alpha = fillAlpha),
+                lerp(ink, lights.second, 0.18f).copy(alpha = fillAlpha)
+            )
+        } else {
+            listOf(
+                lights.main.copy(alpha = 0.20f),
+                ink.copy(alpha = fillAlpha),
+                lights.second.copy(alpha = 0.18f)
+            )
+        },
         startY = 0f,
         endY = size.height
     )

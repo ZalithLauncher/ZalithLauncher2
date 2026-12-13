@@ -931,12 +931,6 @@ object AllSettings : SettingsRegistry() {
     // ------------------------------------------------------------------------------------ Plag Launcher r0.0.1
 
     /**
-     * Plag Launcher: the dialogs and the windows that open over a screen are drawn in pixel art, with the colors of
-     * the chosen theme. Off: the normal Material dialogs.
-     */
-    val pixelDialogs = boolSetting("pixelDialogs", true)
-
-    /**
      * Plag Launcher: the icon of the app follows the season (the Christmas picture from December 1 to January 6)
      */
     val seasonIcon = boolSetting("seasonIcon", true)

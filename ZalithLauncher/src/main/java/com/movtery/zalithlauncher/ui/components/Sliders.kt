@@ -30,25 +30,23 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderColors
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.movtery.zalithlauncher.R
 import com.movtery.zalithlauncher.ui.screens.content.elements.DisabledAlpha
+import com.movtery.zalithlauncher.ui.theme.neonGlass
+import com.movtery.zalithlauncher.ui.theme.rememberNeonLights
 import com.movtery.zalithlauncher.utils.math.addBigDecimal
 import com.movtery.zalithlauncher.utils.math.subtractBigDecimal
 import java.text.DecimalFormat
@@ -112,7 +110,7 @@ fun SimpleTextSlider(
                 modifier = Modifier.weight(1f)
             )
         } else {
-            Slider(
+            NeonSlider(
                 value = value,
                 enabled = enabled,
                 onValueChange = { changeValue(it, false) },
@@ -122,14 +120,24 @@ fun SimpleTextSlider(
                 modifier = Modifier.weight(1f)
             )
         }
+        //Plag Launcher, Neon 2: the number is a small piece of neon glass (the color of the theme is its light)
+        val pillLights = rememberNeonLights()
         Surface(
             modifier = Modifier
                 .alpha(alpha = if (enabled) 1f else DisabledAlpha)
                 .padding(start = 12.dp)
-                .align(Alignment.CenterVertically),
+                .align(Alignment.CenterVertically)
+                .neonGlass(
+                    shape = MaterialTheme.shapes.medium,
+                    lights = pillLights,
+                    glow = 4.dp,
+                    line = 1.2.dp,
+                    fillAlpha = 0.72f,
+                    flares = false
+                ),
             shape = MaterialTheme.shapes.medium,
-            color = MaterialTheme.colorScheme.primary,
-            contentColor = MaterialTheme.colorScheme.onPrimary
+            color = Color.Transparent,
+            contentColor = Color.White
         ) {
             Row(
                 modifier = Modifier.padding(PaddingValues(horizontal = 8.dp, vertical = 4.dp)),
@@ -145,7 +153,7 @@ fun SimpleTextSlider(
                 ) {
                     Text(
                         text = getTextString(value),
-                        color = MaterialTheme.colorScheme.onPrimary,
+                        color = Color.White,
                     )
                     suffix?.let { text ->
                         Text(text = text)
@@ -195,6 +203,10 @@ fun SimpleTextSlider(
     }
 }
 
+/**
+ * The slider with a short thumb. Plag Launcher, Neon 2: it is the neon slider too (the [colors] are not used anymore,
+ * the light comes from the theme).
+ */
 @Composable
 fun IndicatorSlider(
     modifier: Modifier = Modifier,
@@ -205,45 +217,16 @@ fun IndicatorSlider(
     onValueChangeFinished: (() -> Unit)? = null,
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
     @IntRange(from = 0) steps: Int = 0,
-    colors: SliderColors = SliderDefaults.colors()
+    @Suppress("UNUSED_PARAMETER") colors: SliderColors = SliderDefaults.colors()
 ) {
-    /** Slider顶部需要裁切的像素 */
-    val sliderTopCut = with(LocalDensity.current) { 8.dp.toPx().toInt() }
-    /** Slider底部需要裁切的像素 */
-    val sliderBottomCut = with(LocalDensity.current) { 6.dp.toPx().toInt() }
-    Layout(
+    NeonSlider(
+        value = value,
+        onValueChange = onValueChange,
         modifier = modifier,
-        content = {
-            val state = rememberSliderState(
-                value = value,
-                steps = steps,
-                trackRange = valueRange,
-            )
-            Slider(
-                state = state,
-                onValueChange = { value ->
-                    onValueChange(value)
-                    state.value = value
-                },
-                enabled = enabled,
-                onValueChangeFinished = onValueChangeFinished,
-                interactionSource = interactionSource,
-                colors = colors,
-                thumb = {
-                    SliderDefaults.Thumb(
-                        interactionSource = interactionSource,
-                        colors = colors,
-                        enabled = enabled,
-                        thumbSize = DpSize(4.0.dp, 18.5.dp)
-                    )
-                }
-            )
-        }
-    ) { measurables, constraints ->
-        val placeable = measurables.first().measure(constraints)
-        val newHeight = (placeable.height - sliderTopCut - sliderBottomCut).coerceAtLeast(0)
-        layout(placeable.width, newHeight) {
-            placeable.place(0, -sliderTopCut)
-        }
-    }
+        enabled = enabled,
+        valueRange = valueRange,
+        steps = steps,
+        onValueChangeFinished = onValueChangeFinished,
+        interactionSource = interactionSource
+    )
 }

@@ -1,7 +1,8 @@
 {
-  "_como_usar": "Modo manutencao: troque \"maintenance\" por true (liga) ou false (desliga). Ligado, a versao nova do launcher mostra uma tela de Manutencao e ninguem entra; as versoes antigas mostram so este aviso (uma vez para cada numero de id). Para avisar todos os jogadores sem manutencao: troque id por um numero MAIOR que o ultimo usado (1, 2, 3...), escreva title e message (texto simples ou um objeto com pt e en) e, se quiser, url (https) e, para versao nova, versionCode e versionName. Com id 0 e maintenance false nenhum aviso aparece. Veja o README.",
+  "_como_usar": "Modo manutencao: troque \"maintenance\" por true (liga) ou false (desliga). \"maintenanceUpToVersionCode\" diz ate qual versao vale (1 = so a r0.0.1; 0 ou sem a linha = todas as versoes). Da r0.0.2 em diante a manutencao mostra uma tela vermelha e o app fecha no botao Entendi; a r0.0.1 so mostra este aviso (uma vez para cada numero de id). Para avisar todos os jogadores sem manutencao: troque id por um numero MAIOR que o ultimo usado (1, 2, 3...), escreva title e message (texto simples ou um objeto com pt e en) e, se quiser, url (https) e, para versao nova, versionCode e versionName. Com id 0 e maintenance false nenhum aviso aparece. Veja o README.",
   "id": 1,
   "maintenance": true,
+  "maintenanceUpToVersionCode": 1,
   "versionCode": 0,
   "versionName": "",
   "title": {

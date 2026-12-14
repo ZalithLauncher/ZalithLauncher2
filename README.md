@@ -1,15 +1,68 @@
-# Tokito Launcher
+# Plag Launcher
 
-Launcher de **Minecraft: Java Edition para Android** (motor PojavLauncher), com visual próprio em vermelho, rosa e roxo, vários estilos de launcher, **modos de otimização** para ganhar fluidez, **Mini Wallpaper** e **Painel de Stream**, biblioteca de **skins** e a conta própria **TokiAuth**.
+Launcher de **Minecraft: Java Edition para Android** (motor PojavLauncher) pensado para **PvP e FPS em celular fraco**: o launcher e o jogo tentam ficar na taxa de atualização máxima da tela, com FPS estável, e o app gasta pouco (fundos leves, vídeos que pausam, animações curtas).
 
-Versão de teste (branch `preview`): **Tokito Preview 0.11.5** — instala ao lado do Tokito Launcher estável (outro ID de aplicativo: `com.tokito.preview`).
-
-Versão estável (branch `main`): **0.11.4**
+- **Publicada:** r0.0.1 (branch `plag`).
+- **Em construção:** r0.0.2 (branch `plag-r002`). Só é compilada no GitHub Actions e **ainda não foi testada num aparelho**; tudo que está listado abaixo como r0.0.2 foi escrito no código e vai ser conferido no APK de teste.
 
 Criadores: **Claude, pedznb**
 
 > **Versão Modificada Não Oficial** do [Zalith Launcher 2](https://github.com/ZalithLauncher/ZalithLauncher2).
 > Não é afiliada nem endossada pelos desenvolvedores do Zalith Launcher.
+
+## Branches deste repositório
+
+| Branch | O que é |
+|---|---|
+| `plag` | Plag Launcher publicado (hoje r0.0.1). É daqui que os jogadores leem o aviso remoto (`tokito-update.json`). |
+| `plag-r002` | r0.0.2 em construção. Cada push gera o APK de teste em *Actions*. |
+| `main` | Tokito Launcher 0.11.4 (versão estável antiga). |
+| `preview` | Tokito Preview 0.11.5. |
+| `plag-dev`, `fps-bench`, `wip/t003`, `Pc-plaglauncher` | Trabalho e testes. Não apague. |
+
+## O que a r0.0.2 tem no código
+
+- **Visual Neon 2:** janelas, botões, painéis e barras com brilho neon (kit em `ui/components/pixel/` e `ui/theme/NeonKit.kt`).
+- **Menu do jogo novo:** painel central neon, com duas colunas de categorias e tamanho ajustável.
+- **FPS e fluidez:** o launcher usa a maior taxa da tela; no jogo o limite de FPS sobe e desce sozinho conforme o aparelho aguenta. Quantos FPS você ganha depende do celular: não existe número garantido.
+- **Fundos mais leves:** vídeos de fundo mais leves e controles de saturação, brilho e contraste.
+- **Fontes** à escolha (Lilita One e Monocraft, esta no estilo do Minecraft), **bolha de FPS** e painel lateral de desempenho.
+- **Música:** player com músicas originais, lista de faixas do aparelho, importar músicas, letra (`.lrc`), equalizador e uma *ilha* flutuante no topo. **Em andamento:** a parte visual de importar e a ilha ainda estão sendo escritas.
+- **Modo manutenção** (veja abaixo).
+
+Fica para a **r0.0.3**: Live dentro do app (login só pelo TikTok, parecida com o OBS no celular) e o conserto dos *ticks* durante a live; limites de CPU e GPU; temas em tela própria; Shizuku Booster.
+
+## Modo manutenção
+
+Serve para avisar todos os jogadores de que o launcher está com problemas e, na r0.0.2 em diante, **impedir o uso** até sair a versão nova. Tudo é controlado pelo arquivo `tokito-update.json` **da branch `plag`** (não precisa de build):
+
+```json
+{
+  "id": 1,
+  "maintenance": true,
+  "maintenanceUpToVersionCode": 1,
+  "title": { "pt": "Plag Launcher em manutenção", "en": "Plag Launcher is under maintenance" },
+  "message": { "pt": "texto do aviso", "en": "notice text" },
+  "url": ""
+}
+```
+
+- `maintenance`: `true` liga, `false` desliga.
+- `maintenanceUpToVersionCode`: até qual versão vale. `1` = só a r0.0.1 (a r0.0.2, de código 2, abre normal). `0` ou sem a linha = todas as versões.
+- **r0.0.1:** não tem a tela de bloqueio. Ela só mostra o aviso (uma vez para cada número de `id`, com o botão *Fechar*), até 6 horas depois de a pessoa abrir o app com internet.
+- **r0.0.2 em diante:** tela toda vermelha com *ATENÇÃO*, o título, a mensagem, um sinal de alerta e o botão **Entendi**, que fecha o app. O jogo também não abre. A checagem repete a cada 10 minutos com o launcher na tela e o estado fica lembrado por 3 dias sem internet. Um aparelho com a licença de administrador do TokiAuth passa pela manutenção.
+- Para avisar sem manutenção (por exemplo, versão nova): troque `id` por um número **maior que o último usado** (2, 3...), deixe `maintenance` em `false` e preencha `title`, `message`, e, se quiser, `url` (https), `versionCode` e `versionName`.
+- Só funciona com o repositório **público**. Um commit na branch `plag` com `[skip ci]` na mensagem muda o arquivo sem gerar build.
+
+## Como gerar o APK (sem PC)
+
+1. O workflow **Build CI** roda sozinho a cada push em qualquer branch (ou em *Actions > Build CI > Run workflow*, escolhendo a branch).
+2. Quando terminar, baixe o artefato **debug apk (arm64)** (a maioria dos celulares atuais) em *Actions*.
+3. **Não roda** se a mensagem do último commit tiver `[skip ci]` e **também não roda para um commit vazio** (o workflow ignora push sem arquivo alterado).
+
+## Histórico: Tokito Launcher
+
+O Plag Launcher nasceu do **Tokito Launcher** (branches `main`, 0.11.4, e `preview`, 0.11.5), que tinha visual próprio em vermelho, rosa e roxo, vários estilos de launcher, **modos de otimização**, **Mini Wallpaper**, **Painel de Stream**, biblioteca de **skins** e a conta própria **TokiAuth**. O texto abaixo descreve essas versões.
 
 ## Tokito Preview 0.11.5 (versão de teste)
 

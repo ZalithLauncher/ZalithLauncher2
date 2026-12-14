@@ -73,6 +73,8 @@ fun TokitoNoticeHost(isVisible: Boolean) {
         }
 
         val found = TokitoNotices.check() ?: return@LaunchedEffect
+        //the maintenance mode has its own screen (TokitoMaintenanceHost)
+        if (found.maintenance) return@LaunchedEffect
         if (found.id <= AllSettings.tokitoLastNoticeId.getValue()) return@LaunchedEffect
         if (found.versionCode in 1..currentVersion) {
             //it announces a version that is already installed

@@ -156,7 +156,6 @@ private fun ButtonsLayout(
         ) = createRefs()
 
         TextButton(
-            shape = PlagCorners.buttonShape,
             modifier = Modifier.constrainAs(input) {
                 top.linkTo(parent.top)
                 start.linkTo(parent.start)
@@ -165,7 +164,6 @@ private fun ButtonsLayout(
             text = stringResource(R.string.game_button_input)
         )
         TextButton(
-            shape = PlagCorners.buttonShape,
             modifier = Modifier.constrainAs(copy) {
                 top.linkTo(anchor = input.bottom, margin = 8.dp)
                 start.linkTo(parent.start)
@@ -178,7 +176,6 @@ private fun ButtonsLayout(
             text = stringResource(R.string.generic_copy)
         )
         TextButton(
-            shape = PlagCorners.buttonShape,
             modifier = Modifier.constrainAs(paste) {
                 top.linkTo(anchor = copy.bottom, margin = 8.dp)
                 start.linkTo(parent.start)
@@ -192,7 +189,6 @@ private fun ButtonsLayout(
         )
 
         TextButton(
-            shape = PlagCorners.buttonShape,
             modifier = Modifier.constrainAs(forceClose) {
                 top.linkTo(parent.top)
                 end.linkTo(parent.end)
@@ -201,7 +197,6 @@ private fun ButtonsLayout(
             text = stringResource(R.string.game_button_force_close)
         )
         TextButton(
-            shape = PlagCorners.buttonShape,
             modifier = Modifier.constrainAs(logOutput) {
                 top.linkTo(anchor = forceClose.bottom, margin = 8.dp)
                 end.linkTo(parent.end)
@@ -232,7 +227,6 @@ private fun ButtonsLayout(
         )
 
         TextButton(
-            shape = PlagCorners.buttonShape,
             modifier = Modifier.constrainAs(up) {
                 bottom.linkTo(anchor = down.top, margin = 8.dp)
                 end.linkTo(anchor = right.start, margin = 8.dp)
@@ -243,7 +237,6 @@ private fun ButtonsLayout(
             text = "▲"
         )
         TextButton(
-            shape = PlagCorners.buttonShape,
             modifier = Modifier.constrainAs(right) {
                 bottom.linkTo(anchor = left.top, margin = 8.dp)
                 end.linkTo(parent.end)
@@ -254,7 +247,6 @@ private fun ButtonsLayout(
             text = "▶"
         )
         TextButton(
-            shape = PlagCorners.buttonShape,
             modifier = Modifier.constrainAs(down) {
                 bottom.linkTo(parent.bottom)
                 end.linkTo(anchor = right.start, margin = 8.dp)
@@ -265,7 +257,6 @@ private fun ButtonsLayout(
             text = "▼"
         )
         TextButton(
-            shape = PlagCorners.buttonShape,
             modifier = Modifier.constrainAs(left) {
                 bottom.linkTo(parent.bottom)
                 end.linkTo(parent.end)

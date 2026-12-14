@@ -18,6 +18,7 @@
 
 package com.movtery.zalithlauncher.game.account.microsoft
 
+import com.movtery.zalithlauncher.BuildKeys
 import com.movtery.zalithlauncher.game.account.Account
 import com.movtery.zalithlauncher.game.account.AccountType
 import com.movtery.zalithlauncher.game.account.AccountsManager

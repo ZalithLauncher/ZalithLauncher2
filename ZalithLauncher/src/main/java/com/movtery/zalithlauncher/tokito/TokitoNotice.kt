@@ -43,7 +43,9 @@ data class TokitoNotice(
     val message: String,
     val url: String?,
     val versionCode: Int,
-    val versionName: String?
+    val versionName: String?,
+    /** Plag Launcher: the notice file turns the maintenance mode on (the launcher shows the maintenance screen, see TokitoMaintenance) */
+    val maintenance: Boolean = false
 )
 
 /**
@@ -107,12 +109,13 @@ object TokitoNotices {
             //only secure links are opened
             url = json.optString("url").takeIf { it.startsWith("https://") },
             versionCode = json.optInt("versionCode", 0),
-            versionName = json.optString("versionName").takeIf { it.isNotBlank() }
+            versionName = json.optString("versionName").takeIf { it.isNotBlank() },
+            maintenance = json.optBoolean("maintenance", false)
         )
     }
 
     /** A text that is a plain string or an object with one text for each language ("pt", "en"...) */
-    private fun localized(json: JSONObject, key: String): String? {
+    internal fun localized(json: JSONObject, key: String): String? {
         val value = json.opt(key) ?: return null
         if (value is String) return value.takeIf { it.isNotBlank() }
         if (value !is JSONObject) return null

@@ -4076,5 +4076,11 @@
     <string name="music_eq_preset_electronic">Electronic</string>
     <string name="music_eq_custom">Custom</string>
     <string name="music_volume">Volume</string>
+    <string name="maintenance_label">ATTENTION</string>
+    <string name="maintenance_title_default">Under maintenance</string>
+    <string name="maintenance_message_default">We found bugs and failures and we are fixing them now. The new version will be released as soon as everything is right. Thank you for your patience!</string>
+    <string name="maintenance_understood">Got it</string>
+    <string name="maintenance_offline">No connection: the launcher stays closed until it can confirm that the maintenance is over.</string>
+    <string name="maintenance_admin_chip">Maintenance is ON for the players (admin access)</string>
     <!-- ==== Plag p3 end ==== -->
 </resources>

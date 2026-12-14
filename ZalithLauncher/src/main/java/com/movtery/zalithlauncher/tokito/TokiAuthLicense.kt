@@ -306,6 +306,17 @@ object TokiAuthLicense {
 
     fun isAdmin(name: String): Boolean = infoFor(name)?.isAdmin == true
 
+    /**
+     * True when this phone has a real admin license saved (the account license or the Plag Colors one). The creators of
+     * the launcher use it to keep working while the maintenance mode is on for the players.
+     */
+    @Synchronized
+    fun hasAdmin(): Boolean {
+        if (check(readColorsToken())?.isAdmin == true) return true
+        val json = read()
+        return json.keys().asSequence().any { check(json.optString(it, ""))?.isAdmin == true }
+    }
+
     /** Saves [token] for [name] when it is a real license for that name */
     @Synchronized
     fun activate(name: String, token: String): Boolean {

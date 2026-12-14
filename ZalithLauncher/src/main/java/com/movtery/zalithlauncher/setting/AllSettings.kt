@@ -486,6 +486,27 @@ object AllSettings : SettingsRegistry() {
     val tokitoLastNoticeCheck = longSetting("tokitoLastNoticeCheck", 0L)
 
     /**
+     * Plag Launcher: the maintenance mode (the switch is in the notice file of the repository). The launcher remembers the last
+     * answer, so it stays closed even before the internet answers (and without internet, for a few days).
+     */
+    val maintenanceOn = boolSetting("maintenanceOn", false)
+
+    /** Plag Launcher: the title of the maintenance screen (from the notice file) */
+    val maintenanceTitle = stringSetting("maintenanceTitle", "")
+
+    /** Plag Launcher: the message of the maintenance screen (from the notice file) */
+    val maintenanceMessage = stringSetting("maintenanceMessage", "")
+
+    /** Plag Launcher: the link of the maintenance screen (from the notice file, empty when there is none) */
+    val maintenanceUrl = stringSetting("maintenanceUrl", "")
+
+    /** Plag Launcher: when the repository last confirmed the maintenance mode */
+    val maintenanceStamp = longSetting("maintenanceStamp", 0L)
+
+    /** Plag Launcher: the maintenance mode is for the launcher versions up to this version code (0: for all versions) */
+    val maintenanceUpTo = intSetting("maintenanceUpTo", 0)
+
+    /**
      * Tokito Launcher: the pop-up photos and videos are shown on the home screen
      */
     val tokitoPopupsEnabled = boolSetting("tokitoPopupsEnabled", true)

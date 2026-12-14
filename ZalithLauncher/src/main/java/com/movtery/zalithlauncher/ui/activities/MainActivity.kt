@@ -72,6 +72,8 @@ import com.movtery.zalithlauncher.ui.components.TokitoDriverGuardNotice
 import com.movtery.zalithlauncher.ui.components.PlagFlameOverlay
 import com.movtery.zalithlauncher.ui.components.PlagIntroOverlay
 import com.movtery.zalithlauncher.ui.components.TokitoEntryOverlay
+import com.movtery.zalithlauncher.ui.components.TokitoMaintenanceHost
+import com.movtery.zalithlauncher.tokito.TokitoMaintenance
 import com.movtery.zalithlauncher.ui.screens.content.FirstLoginMenu
 import com.movtery.zalithlauncher.ui.components.SimpleAlertDialog
 import com.movtery.zalithlauncher.ui.guide.GuideKeys
@@ -277,6 +279,14 @@ class MainActivity : BaseAppCompatActivity() {
             }
         }
 
+        //Plag Launcher: the maintenance mode (a switch in the notice file of the repository) is read when the launcher opens and
+        //every 10 minutes while it is on the screen
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                TokitoMaintenance.watch()
+            }
+        }
+
         //事件处理
         lifecycleScope.launch {
             eventViewModel.events.collect { event ->
@@ -366,6 +376,10 @@ class MainActivity : BaseAppCompatActivity() {
                 scaleForPvp = true
             ) {
                 ObserveFullScreenSetting(AllSettings.launcherFullScreen.state)
+
+                //Plag Launcher: while the maintenance mode is on, the whole launcher below is replaced by the red maintenance screen
+                //(the button closes the app)
+                TokitoMaintenanceHost(onExit = { this@MainActivity.finishAffinity() }) {
 
                 val guides = rememberAppGuides(eventViewModel)
                 GuideHost(
@@ -608,6 +622,7 @@ class MainActivity : BaseAppCompatActivity() {
                         vulkanCheckerViewModel.resumeCont()
                     }
                 )
+                }
             }
         }
     }

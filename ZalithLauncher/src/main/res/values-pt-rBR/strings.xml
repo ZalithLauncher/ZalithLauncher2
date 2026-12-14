@@ -2549,5 +2549,11 @@
     <string name="music_eq_preset_electronic">Eletrônica</string>
     <string name="music_eq_custom">Personalizado</string>
     <string name="music_volume">Volume</string>
+    <string name="maintenance_label">ATENÇÃO</string>
+    <string name="maintenance_title_default">Em manutenção</string>
+    <string name="maintenance_message_default">Encontramos bugs e falhas e estamos corrigindo agora. A nova versão será lançada assim que tudo estiver certo. Obrigado pela paciência!</string>
+    <string name="maintenance_understood">Entendi</string>
+    <string name="maintenance_offline">Sem conexão: o launcher continua fechado até conseguir confirmar que a manutenção acabou.</string>
+    <string name="maintenance_admin_chip">Manutenção LIGADA para os jogadores (acesso de admin)</string>
     <!-- ==== Plag p3 end ==== -->
 </resources>

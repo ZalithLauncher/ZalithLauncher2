@@ -18,6 +18,7 @@
 
 package com.movtery.zalithlauncher.viewmodel
 
+import com.movtery.zalithlauncher.tokito.TokitoMaintenance
 import android.app.Activity
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -97,6 +98,8 @@ class LaunchGameViewModel : ViewModel() {
     fun tryLaunch(
         version: Version? = null
     ) {
+        //Plag Launcher: the maintenance mode closes the launcher for the players
+        if (TokitoMaintenance.blocks()) return
         if (launchGameOperation.value == LaunchGameOperation.None && _launchFlow.value == null) {
             updateOperation(
                 LaunchGameOperation.TryLaunch(
@@ -114,6 +117,8 @@ class LaunchGameViewModel : ViewModel() {
         version: Version,
         saveName: String
     ) {
+        //Plag Launcher: the maintenance mode closes the launcher for the players
+        if (TokitoMaintenance.blocks()) return
         if (launchGameOperation.value == LaunchGameOperation.None && _launchFlow.value == null) {
             updateOperation(
                 LaunchGameOperation.TryLaunch(
@@ -141,6 +146,8 @@ class LaunchGameViewModel : ViewModel() {
         version: Version,
         address: String
     ) {
+        //Plag Launcher: the maintenance mode closes the launcher for the players
+        if (TokitoMaintenance.blocks()) return
         if (launchGameOperation.value == LaunchGameOperation.None && _launchFlow.value == null) {
             updateOperation(
                 LaunchGameOperation.TryLaunch(

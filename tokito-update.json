@@ -1,15 +1,16 @@
 {
-  "_como_usar": "Para avisar todos os jogadores: troque id por um numero MAIOR que o ultimo usado (1, 2, 3...), escreva title e message (texto simples ou um objeto com pt e en) e, se quiser, url (https) e, para versao nova, versionCode e versionName. Com id 0 nenhum aviso aparece. Veja o README.",
-  "id": 0,
+  "_como_usar": "Modo manutencao: troque \"maintenance\" por true (liga) ou false (desliga). Ligado, a versao nova do launcher mostra uma tela de Manutencao e ninguem entra; as versoes antigas mostram so este aviso (uma vez para cada numero de id). Para avisar todos os jogadores sem manutencao: troque id por um numero MAIOR que o ultimo usado (1, 2, 3...), escreva title e message (texto simples ou um objeto com pt e en) e, se quiser, url (https) e, para versao nova, versionCode e versionName. Com id 0 e maintenance false nenhum aviso aparece. Veja o README.",
+  "id": 1,
+  "maintenance": true,
   "versionCode": 0,
   "versionName": "",
   "title": {
-    "pt": "Nova versao do Plag Launcher",
-    "en": "New Plag Launcher version"
+    "pt": "Plag Launcher em manutenção",
+    "en": "Plag Launcher is under maintenance"
   },
   "message": {
-    "pt": "Escreva aqui o aviso para os jogadores.",
-    "en": "Write the announcement for the players here."
+    "pt": "Encontramos bugs e falhas e estamos corrigindo agora. Evite usar esta versão até sair a nova, que será lançada assim que tudo estiver certo. Obrigado pela paciência!",
+    "en": "We found bugs and failures and we are fixing them now. Please avoid using this version until the new one is out. It will be released as soon as everything is right. Thank you for your patience!"
   },
   "url": ""
 }

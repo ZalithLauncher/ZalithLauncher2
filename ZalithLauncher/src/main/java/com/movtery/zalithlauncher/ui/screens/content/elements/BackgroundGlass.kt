@@ -50,7 +50,6 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.util.lerp
 import androidx.core.graphics.withSave
 import com.movtery.zalithlauncher.setting.AllSettings
-import com.movtery.zalithlauncher.tokito.TokitoPerf
 import com.movtery.zalithlauncher.setting.enums.BackgroundBlur
 import com.movtery.zalithlauncher.viewmodel.BackgroundViewModel
 import com.movtery.zalithlauncher.viewmodel.LocalBackgroundViewModel
@@ -76,8 +75,6 @@ fun Modifier.backgroundGlass(
 ): Modifier {
     if (AllSettings.backgroundBlurType.state == BackgroundBlur.Background) return this
     if (!enabled) return this
-    //Plag Launcher: no glass blur while the screen is recorded or a live is on
-    if (TokitoPerf.lightUi()) return this
     val background = LocalBackgroundViewModel.current?.takeIf { it.isValid } ?: return this
     if (blur <= 0 || AllSettings.launcherBackgroundOpacity.state >= 100) return this
     return this then GlassElement(blur, color, background)

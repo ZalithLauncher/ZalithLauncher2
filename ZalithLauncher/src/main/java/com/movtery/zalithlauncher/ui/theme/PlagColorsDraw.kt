@@ -51,13 +51,14 @@ val LocalPlagPhase = staticCompositionLocalOf<() -> Float> { ZeroPhase }
 
 /**
  * The animation of the gradient of [palette]. One animation serves the whole launcher (the theme provides it), and it
- * does not run when the colors are still, when [enabled] is false or while the launcher lightens itself for a
- * recording or a live ([TokitoPerf.lightUi]).
+ * does not run when the colors are still or when [enabled] is false. While the launcher relieves a short lag
+ * ([TokitoPerf.lightUi]) the colors are held still where they were, for under a second, and then they go on: the
+ * check is made inside the draw scopes (the function that is returned never changes), so a relief recomposes nothing.
  */
 @Composable
 fun rememberPlagPhase(palette: PlagPalette?, enabled: Boolean = true): () -> Float {
     val speed = palette?.speed ?: 0
-    if (!enabled || speed <= 0 || TokitoPerf.lightUi()) return ZeroPhase
+    if (!enabled || speed <= 0) return ZeroPhase
     val transition = rememberInfiniteTransition(label = "plagColors")
     val millis = when (speed) {
         1 -> 16000
@@ -70,7 +71,16 @@ fun rememberPlagPhase(palette: PlagPalette?, enabled: Boolean = true): () -> Flo
         animationSpec = infiniteRepeatable(animation = tween(durationMillis = millis, easing = LinearEasing)),
         label = "plagPhase"
     )
-    return remember(phase) { { phase.value } }
+    val held = remember { floatArrayOf(0f) }
+    return remember(phase) {
+        {
+            if (TokitoPerf.lightUi()) {
+                held[0]
+            } else {
+                phase.value.also { held[0] = it }
+            }
+        }
+    }
 }
 
 /** Draws the edge of [shape] with the gradient of [palette], over the content */

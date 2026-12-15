@@ -40,7 +40,6 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.movtery.zalithlauncher.setting.AllSettings
-import com.movtery.zalithlauncher.tokito.TokitoPerf
 import com.movtery.zalithlauncher.utils.animation.SwapTimeline
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlin.math.PI
@@ -132,8 +131,8 @@ private fun makeTongues(seed: Long): List<Tongue> {
 private fun FlameStage(burst: PlagFlame.Burst) {
     val progress = remember { Animatable(0f) }
     var corner by remember { mutableStateOf(Offset.Zero) }
-    //no flames while the launcher lightens itself (recording or live) or when its animations are off
-    val allowed = !TokitoPerf.lightUi() && !SwapTimeline.isSwapClosed()
+    //no flames when the animations of the launcher are off
+    val allowed = !SwapTimeline.isSwapClosed()
     val tongues = remember(burst.id) { makeTongues(burst.id) }
 
     LaunchedEffect(burst.id, allowed) {

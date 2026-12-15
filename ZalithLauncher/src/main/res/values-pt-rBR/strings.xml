@@ -2468,7 +2468,7 @@
     <!-- ==== Plag p3 begin (added by addstr.py) ==== -->
     <string name="plag_fluid_title">Fluidez e adaptação</string>
     <string name="plag_adaptive_ui_title">Launcher adaptativo</string>
-    <string name="plag_adaptive_ui_summary">O launcher roda no Hz máximo da tela. Se os quadros começarem a atrasar, ele desliga sozinho o desfoque, as bordas animadas e as chamas, e traz tudo de volta quando o aparelho aliviar.</string>
+    <string name="plag_adaptive_ui_summary">O launcher roda no Hz máximo da tela. Quando dá um lag curto, ele segura por um instante (menos de 1 segundo) só as cores que correm nas bordas, para o aparelho respirar, e elas continuam de onde pararam. Nada é desligado: o fundo animado, o desfoque e as chamas ficam iguais.</string>
     <string name="plag_adaptive_fps_title">FPS adaptativo no jogo</string>
     <string name="plag_adaptive_fps_summary">Mantém o FPS estável: acompanha o calor e o que o aparelho realmente segura, e prefere uma taxa que divide o Hz da tela (120 Hz: 120 ou 60) para a mira não ter tranco. Funciona sem nenhum modo de otimização ligado.</string>
     <string name="plag_bg_saturation_title">Saturação do fundo</string>
@@ -2509,8 +2509,8 @@
     <string name="music_cat_imported">Importadas</string>
     <string name="music_cat_imported_desc">Músicas que você importou. O launcher só lembra onde elas estão, não copia os arquivos.</string>
     <string name="music_search_hint">Buscar música ou artista</string>
-    <string name="music_import">Importar</string>
-    <string name="music_scan">Achar no aparelho</string>
+    <string name="music_import">Escolher arquivos</string>
+    <string name="music_scan">Importar tudo do celular</string>
     <string name="music_scanning">Procurando…</string>
     <string name="music_found_label">Músicas achadas</string>
     <string name="music_imported_label">Músicas importadas</string>
@@ -2555,5 +2555,6 @@
     <string name="maintenance_understood">Entendi</string>
     <string name="maintenance_offline">Sem conexão: o launcher continua fechado até conseguir confirmar que a manutenção acabou.</string>
     <string name="maintenance_admin_chip">Manutenção LIGADA para os jogadores (acesso de admin)</string>
+    <string name="music_island_launcher_only">Isto só pode ser feito no launcher, fora do jogo.</string>
     <!-- ==== Plag p3 end ==== -->
 </resources>

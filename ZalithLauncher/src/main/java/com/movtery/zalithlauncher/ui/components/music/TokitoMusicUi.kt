@@ -18,6 +18,20 @@
 
 package com.movtery.zalithlauncher.ui.components.music
 
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.border
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.graphics.SolidColor
+import androidx.core.content.ContextCompat
+import kotlinx.coroutines.launch
 import com.movtery.zalithlauncher.ui.theme.PlagCorners
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
@@ -108,7 +122,7 @@ fun TokitoMusicPanel(
                     .padding(horizontal = 12.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Library(modifier = Modifier.weight(1.2f).fillMaxHeight())
+                Library(modifier = Modifier.weight(1.2f).fillMaxHeight(), inGame = inGame)
                 NowPlaying(modifier = Modifier.weight(1f).fillMaxHeight(), inGame = inGame)
             }
         } else {
@@ -119,7 +133,7 @@ fun TokitoMusicPanel(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 NowPlaying(modifier = Modifier.fillMaxWidth(), inGame = inGame)
-                Library(modifier = Modifier.weight(1f).fillMaxWidth())
+                Library(modifier = Modifier.weight(1f).fillMaxWidth(), inGame = inGame)
             }
         }
     }
@@ -178,6 +192,32 @@ fun TokitoMusicDialog(onDismiss: () -> Unit) {
     }
 }
 
+/** The name of a song: the original ones have a text of the app, the ones of the phone or imported have their own */
+@Composable
+fun trackTitleText(track: MusicTrack): String = track.name ?: stringResource(track.title)
+
+/** The second line of a song: the category and the speed of the original ones, the artist of the others */
+@Composable
+fun trackSubtitleText(track: MusicTrack): String =
+    if (track.uri == null) {
+        stringResource(track.category.nameRes) + " · " + track.bpm + " BPM"
+    } else {
+        track.artist.ifBlank { stringResource(track.category.nameRes) }
+    }
+
+/** The permissions that let the launcher read the songs and the MP4 files of the phone (Android 13 split them from the storage) */
+internal fun audioPermissions(): Array<String> =
+    if (Build.VERSION.SDK_INT >= 33) {
+        arrayOf(Manifest.permission.READ_MEDIA_AUDIO, Manifest.permission.READ_MEDIA_VIDEO)
+    } else {
+        arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
+    }
+
+/** The launcher can read the media of the phone now (one of the permissions is enough to find something) */
+internal fun hasAudioAccess(context: Context): Boolean =
+    audioPermissions().any { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED } ||
+        (Build.VERSION.SDK_INT >= 30 && Environment.isExternalStorageManager())
+
 /** What is playing, in a small pill (the header of the game menu): tap to open the music tab */
 @Composable
 fun MiniPlayerChip(
@@ -199,7 +239,7 @@ fun MiniPlayerChip(
         TrackCover(track = track, modifier = Modifier.size(22.dp), badgeSize = 7.sp, corner = 11.dp)
         Text(
             modifier = Modifier.widthIn(max = 120.dp),
-            text = stringResource(track.title),
+            text = trackTitleText(track),
             style = MaterialTheme.typography.labelSmall,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
@@ -318,25 +358,95 @@ private fun CategoryChip(text: String, selected: Boolean, onClick: () -> Unit) {
     )
 }
 
-/** The shelves and the list of songs */
+/** The shelves, the search box and the list of songs */
 @Composable
-private fun Library(modifier: Modifier = Modifier) {
+private fun Library(modifier: Modifier = Modifier, inGame: Boolean) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var category by remember { mutableStateOf<MusicCategory?>(null) }
-    val shown = remember(category) { TokitoMusic.byCategory(category) }
+    var query by remember { mutableStateOf("") }
+    var note by remember { mutableStateOf<String?>(null) }
+    val scanning = TokitoMusic.scanning
+    //read here, so the list is made again when a song is imported, taken out or found
+    val imported = TokitoMusic.importedTracks
+    val onDevice = TokitoMusic.deviceTracks
     val currentId = TokitoMusic.current?.id
     val playing = TokitoMusic.playing
+    val shown = remember(category, query, imported, onDevice) {
+        val needle = query.trim().lowercase()
+        TokitoMusic.byCategory(category).filter { track ->
+            needle.isEmpty() ||
+                (track.name ?: context.getString(track.title)).lowercase().contains(needle) ||
+                track.artist.lowercase().contains(needle)
+        }
+    }
+
+    fun scan() {
+        scope.launch {
+            val count = TokitoMusic.scanDevice(context)
+            category = MusicCategory.DEVICE
+            note = if (count == 0) {
+                context.getString(R.string.music_none_found)
+            } else {
+                context.getString(R.string.music_found_label) + ": " + count
+            }
+        }
+    }
+
+    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
+        if (result.values.any { it }) scan() else note = context.getString(R.string.music_permission_denied)
+    }
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris: List<Uri> ->
+        if (uris.isNotEmpty()) {
+            scope.launch {
+                val added = TokitoMusic.importSongs(context, uris)
+                category = MusicCategory.IMPORTED
+                note = context.getString(R.string.music_imported_label) + ": " + added
+            }
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        TokitoMusic.loadImported()
+        //when the phone already allowed it, the songs are found without asking again
+        if (hasAudioAccess(context) && TokitoMusic.deviceTracks.isEmpty() && !TokitoMusic.scanning) {
+            TokitoMusic.scanDevice(context)
+        }
+    }
 
     Column(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
+        SearchBox(
+            modifier = Modifier.fillMaxWidth(),
+            value = query,
+            onValueChange = { query = it }
+        )
         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             item {
                 CategoryChip(stringResource(R.string.music_cat_all), category == null) { category = null }
             }
             items(MusicCategory.entries) { entry ->
                 CategoryChip(stringResource(entry.nameRes), category == entry) { category = entry }
+            }
+        }
+        if (!inGame) {
+            //opening the file picker or the permission window inside the game would pause it, so only the launcher has these
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                //the first button finds every song and MP4 of the whole phone, the second one picks files by hand
+                ActionChip(
+                    text = stringResource(if (scanning) R.string.music_scanning else R.string.music_scan),
+                    enabled = !scanning,
+                    onClick = {
+                        if (hasAudioAccess(context)) scan() else permissionLauncher.launch(audioPermissions())
+                    }
+                )
+                ActionChip(
+                    text = stringResource(R.string.music_import),
+                    enabled = true,
+                    onClick = { importLauncher.launch(arrayOf("audio/*", "video/mp4")) }
+                )
             }
         }
         Text(
@@ -346,6 +456,31 @@ private fun Library(modifier: Modifier = Modifier) {
             maxLines = 2,
             overflow = TextOverflow.Ellipsis
         )
+        val message = note
+        if (message != null) {
+            Text(
+                text = message,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        if (shown.isEmpty()) {
+            if (query.isNotBlank()) {
+                Text(
+                    text = stringResource(R.string.music_no_results),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else if (category == MusicCategory.DEVICE && !scanning) {
+                Text(
+                    text = stringResource(R.string.music_none_found),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
         LazyColumn(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(2.dp)
@@ -355,6 +490,8 @@ private fun Library(modifier: Modifier = Modifier) {
                     track = track,
                     isCurrent = currentId == track.id,
                     isPlaying = playing,
+                    removable = track.category == MusicCategory.IMPORTED,
+                    onRemove = { TokitoMusic.removeImported(track) },
                     onClick = {
                         if (currentId == track.id) TokitoMusic.toggle(context)
                         else TokitoMusic.play(context, track, shown)
@@ -365,11 +502,88 @@ private fun Library(modifier: Modifier = Modifier) {
     }
 }
 
+/** The search box: a pill with a magnifier, the hint and a little cross that clears it */
+@Composable
+private fun SearchBox(
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val cs = MaterialTheme.colorScheme
+    BasicTextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = modifier,
+        singleLine = true,
+        textStyle = MaterialTheme.typography.bodyMedium.copy(color = cs.onSurface),
+        cursorBrush = SolidColor(cs.primary),
+        decorationBox = { inner ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(CircleShape)
+                    .background(cs.surfaceVariant.copy(alpha = 0.55f))
+                    .padding(horizontal = 12.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    modifier = Modifier.size(16.dp),
+                    painter = painterResource(R.drawable.ic_search),
+                    contentDescription = null,
+                    tint = cs.onSurfaceVariant
+                )
+                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                    if (value.isEmpty()) {
+                        Text(
+                            text = stringResource(R.string.music_search_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = cs.onSurfaceVariant.copy(alpha = 0.7f),
+                            maxLines = 1
+                        )
+                    }
+                    inner()
+                }
+                if (value.isNotEmpty()) {
+                    Icon(
+                        modifier = Modifier
+                            .size(18.dp)
+                            .clip(CircleShape)
+                            .clickable { onValueChange("") },
+                        painter = painterResource(R.drawable.ic_close),
+                        contentDescription = null,
+                        tint = cs.onSurfaceVariant
+                    )
+                }
+            }
+        }
+    )
+}
+
+/** A button with a line around it (the chips of the shelves are filled, these start an action) */
+@Composable
+private fun ActionChip(text: String, enabled: Boolean, onClick: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    Text(
+        modifier = Modifier
+            .clip(CircleShape)
+            .border(1.dp, cs.primary.copy(alpha = if (enabled) 0.7f else 0.3f), CircleShape)
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 6.dp),
+        text = text,
+        style = MaterialTheme.typography.labelLarge,
+        color = if (enabled) cs.primary else cs.onSurfaceVariant,
+        maxLines = 1
+    )
+}
+
 @Composable
 private fun TrackRow(
     track: MusicTrack,
     isCurrent: Boolean,
     isPlaying: Boolean,
+    removable: Boolean,
+    onRemove: () -> Unit,
     onClick: () -> Unit
 ) {
     val cs = MaterialTheme.colorScheme
@@ -390,17 +604,18 @@ private fun TrackRow(
         TrackCover(track = track, modifier = Modifier.size(42.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = stringResource(track.title),
+                text = trackTitleText(track),
                 style = MaterialTheme.typography.titleSmall,
                 color = if (isCurrent) cs.primary else cs.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = stringResource(track.category.nameRes) + " · " + track.bpm + " BPM",
+                text = trackSubtitleText(track),
                 style = MaterialTheme.typography.labelSmall,
                 color = cs.onSurfaceVariant,
-                maxLines = 1
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
         if (isCurrent) {
@@ -416,6 +631,18 @@ private fun TrackRow(
                 painter = painterResource(R.drawable.ic_tk_play),
                 contentDescription = null,
                 tint = cs.onSurfaceVariant.copy(alpha = 0.6f)
+            )
+        }
+        if (removable) {
+            Icon(
+                modifier = Modifier
+                    .size(28.dp)
+                    .clip(CircleShape)
+                    .clickable(onClick = onRemove)
+                    .padding(6.dp),
+                painter = painterResource(R.drawable.ic_close),
+                contentDescription = null,
+                tint = cs.onSurfaceVariant.copy(alpha = 0.8f)
             )
         }
     }
@@ -495,7 +722,7 @@ private fun NowPlaying(
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = if (track != null) stringResource(track.title) else stringResource(R.string.music_nothing),
+                    text = if (track != null) trackTitleText(track) else stringResource(R.string.music_nothing),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     maxLines = 2,
@@ -503,7 +730,7 @@ private fun NowPlaying(
                 )
                 Text(
                     text = if (track != null) {
-                        stringResource(track.category.nameRes) + " · " + track.bpm + " BPM"
+                        trackSubtitleText(track)
                     } else {
                         stringResource(R.string.music_pick_one)
                     },
@@ -616,6 +843,23 @@ private fun NowPlaying(
             )
         }
 
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                modifier = Modifier.weight(1f),
+                text = stringResource(R.string.music_island_show),
+                style = MaterialTheme.typography.labelSmall,
+                color = cs.onSurfaceVariant
+            )
+            Switch(
+                modifier = Modifier.scale(0.75f),
+                checked = AllSettings.musicIslandEnabled.state,
+                onCheckedChange = { AllSettings.musicIslandEnabled.save(it) }
+            )
+        }
+
         if (inGame) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -658,7 +902,8 @@ private fun ControlIcon(
     )
 }
 
-private fun formatTime(ms: Long): String {
+/** The time of a song as m:ss */
+internal fun formatTime(ms: Long): String {
     val total = (ms / 1000L).coerceAtLeast(0L)
     return "%d:%02d".format(total / 60L, total % 60L)
 }

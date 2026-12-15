@@ -86,6 +86,7 @@ import com.movtery.zalithlauncher.ui.androidText
 import com.movtery.zalithlauncher.ui.components.BackgroundCard
 import com.movtery.zalithlauncher.ui.components.CardTitleLayout
 import com.movtery.zalithlauncher.ui.components.TextRailItem
+import com.movtery.zalithlauncher.ui.components.music.TokitoMusicIsland
 import com.movtery.zalithlauncher.ui.guide.sendStartGuideOnce
 import com.movtery.zalithlauncher.ui.screens.BackStackNavKey
 import com.movtery.zalithlauncher.ui.screens.NavStateHost
@@ -327,6 +328,9 @@ fun MainScreen(
                 }
             }
         }
+
+        //Plag Launcher: the island of the music floats over the whole launcher while a song is loaded
+        TokitoMusicIsland(topPadding = 6.dp)
     }
 }
 

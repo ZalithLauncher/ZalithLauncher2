@@ -146,8 +146,7 @@ object PlagColors {
         val mode = PlagColorMode.of(AllSettings.plagColorsMode.state)
         val animateHue = AllSettings.plagColorShift.state &&
             mode != PlagColorMode.GRAPHITE &&
-            (mode != PlagColorMode.RAINBOW || AllSettings.plagRainbowAnim.state) &&
-            !TokitoPerf.lightUi()
+            (mode != PlagColorMode.RAINBOW || AllSettings.plagRainbowAnim.state)
         val shift by produceState(0, animateHue) {
             if (!animateHue) {
                 value = 0
@@ -155,7 +154,8 @@ object PlagColors {
             }
             while (true) {
                 delay(HUE_STEP_MS)
-                value = (value + HUE_STEP_DEGREES) % 360
+                //a short lag is being relieved: this step waits for the next one
+                if (!TokitoPerf.lightUi()) value = (value + HUE_STEP_DEGREES) % 360
             }
         }
         if (!owned || mode == PlagColorMode.OFF) return null

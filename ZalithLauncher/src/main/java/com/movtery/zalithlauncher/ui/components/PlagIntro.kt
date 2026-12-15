@@ -42,7 +42,6 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.AspectRatioFrameLayout
 import com.movtery.zalithlauncher.R
 import com.movtery.zalithlauncher.setting.AllSettings
-import com.movtery.zalithlauncher.tokito.TokitoPerf
 import com.movtery.zalithlauncher.utils.animation.SwapTimeline
 import kotlinx.coroutines.delay
 
@@ -75,15 +74,13 @@ object PlagIntro {
  * launcher. It plays over everything the first time the launcher opens in a process, before the entry screen
  * ([TokitoEntryOverlay] waits for it), and a tap on the screen (or the back button) skips it.
  *
- * It is left out when the player turned it off, while the launcher is lightened for a recording or a live, and when the
- * animations of the launcher are off. The launcher keeps loading under the video, so it costs no extra waiting.
+ * It is left out when the player turned it off and when the animations of the launcher are off. The launcher keeps loading under the video, so it costs no extra waiting.
  */
 @Composable
 fun PlagIntroOverlay() {
     var visible by remember {
         val show = !PlagIntro.handledInProcess &&
             AllSettings.plagIntroVideo.getValue() &&
-            !TokitoPerf.lightUi() &&
             !SwapTimeline.isSwapClosed()
         PlagIntro.handledInProcess = true
         if (show) PlagIntro.played = true
@@ -105,7 +102,6 @@ private fun PlagIntroStage(onDone: () -> Unit) {
     val context = LocalContext.current
     val uri = remember { Uri.parse("android.resource://${context.packageName}/${R.raw.plag_intro}") }
     val sound = AllSettings.plagIntroSound.state
-    val lightOn = TokitoPerf.lightUi()
     val fade = remember { Animatable(1f) }
     var leaving by remember { mutableStateOf(false) }
 
@@ -113,11 +109,6 @@ private fun PlagIntroStage(onDone: () -> Unit) {
     LaunchedEffect(Unit) {
         delay(PlagIntro.HARD_LIMIT_MS)
         leaving = true
-    }
-
-    //a recording or a live started while the video plays: out of the way at once
-    LaunchedEffect(lightOn) {
-        if (lightOn) leaving = true
     }
 
     LaunchedEffect(leaving) {

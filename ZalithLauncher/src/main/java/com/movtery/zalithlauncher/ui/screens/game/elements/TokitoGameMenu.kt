@@ -78,6 +78,7 @@ import com.movtery.zalithlauncher.ui.AndroidStringText
 import com.movtery.zalithlauncher.ui.components.TokitoStreamGameTab
 import com.movtery.zalithlauncher.ui.components.chat.TokitoChatGameTab
 import com.movtery.zalithlauncher.ui.components.music.MiniPlayerChip
+import com.movtery.zalithlauncher.ui.components.music.TokitoMusicIsland
 import com.movtery.zalithlauncher.ui.components.music.TokitoMusicPanel
 import com.movtery.zalithlauncher.ui.components.pixel.NeonCloseButton
 import com.movtery.zalithlauncher.ui.components.pixel.NeonDivider
@@ -193,6 +194,8 @@ fun TokitoGameMenu(
                     val fraction = AllSettings.gameMenuSize.state / 100f
                     val upper = maxOf(maxWidth - RailWidth * 2, 260.dp)
                     val panelWidth = minOf(maxOf(maxWidth * fraction, 340.dp), upper)
+                    //the music island floats at the top of the screen, so the panel leaves room for it
+                    val islandOn = AllSettings.musicIslandEnabled.state && TokitoMusic.current != null
 
                     TabRail(
                         modifier = Modifier.align(Alignment.CenterStart),
@@ -211,9 +214,9 @@ fun TokitoGameMenu(
 
                     Column(
                         modifier = Modifier
-                            .align(Alignment.Center)
+                            .align(if (islandOn) Alignment.BottomCenter else Alignment.Center)
                             .width(panelWidth)
-                            .fillMaxHeight(0.94f)
+                            .fillMaxHeight(if (islandOn) 0.84f else 0.94f)
                             .neonGlass(
                                 shape = RoundedCornerShape(PlagCorners.of(22.dp)),
                                 lights = lights,
@@ -233,7 +236,7 @@ fun TokitoGameMenu(
                             )
                     ) {
                         MenuTitleBar(tab = tab, fps = fps, onClose = onClose)
-                        if (tab != MenuTab.MUSIC && TokitoMusic.current != null) {
+                        if (tab != MenuTab.MUSIC && TokitoMusic.current != null && !islandOn) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -292,6 +295,9 @@ fun TokitoGameMenu(
                 }
             }
         }
+
+        //the island of the music: it floats over the game (and over this menu) while a song is loaded
+        TokitoMusicIsland(inGame = true)
     }
 }
 

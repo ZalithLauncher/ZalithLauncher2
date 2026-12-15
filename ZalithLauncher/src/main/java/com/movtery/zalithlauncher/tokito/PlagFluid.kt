@@ -42,44 +42,51 @@ private const val TAG = "PlagFluid"
  *
  * - **Refresh rate:** the screens of the launcher ask for the highest refresh rate that the screen has (the old
  *   code locked them to 60 Hz). It follows the "Request max refresh rate" switch. The game has its own policy.
- * - **Adaptive quality:** the window tells how long every frame took ([FrameMetrics]). When most of the frames are
- *   slower than the refresh rate allows, for a few seconds in a row, the effects that cost the most are turned off
- *   ([level] 1: blur, flowing borders, flames) and then the moving background stops ([level] 2). When the phone is
- *   calm for a good while they come back, one level at a time. A level that just came back and failed again waits
- *   longer the next time, so it never goes up and down all the time.
+ * - **Short-lag relief:** the window tells how long every frame took ([FrameMetrics]). When a few frames in a row are
+ *   slower than the refresh rate allows (a short lag: a screen that opens, a list that loads, an image that is
+ *   decoded), the animations that move on their own (the flowing colors of the borders and the hue of the theme) are
+ *   held still for a moment ([RELIEF_MS]), so the phone can finish the heavy frames, and then they go on from where they
+ *   stopped. **Nothing is turned off:** the moving background, the blur, the flames, the intro and every other animation
+ *   stay as they are. After a relief there is a pause ([COOLDOWN_MS]) before the next one, so the animations are held
+ *   still for a third of the time at most, even on a phone that is always slow.
  *
- * The screens read [level] through `TokitoPerf.lightUi()` and `TokitoPerf.pauseVideo()`, which are state reads, so
- * nothing needs to be told when it changes. The switch "Adaptive launcher" (`plagAdaptiveUi`) turns the quality
- * part off; the refresh rate part is always applied.
+ * The animations read [level] through `TokitoPerf.lightUi()` inside their draw scopes, which is a state read, so
+ * nothing needs to be told when it changes. The switch "Adaptive launcher" (`plagAdaptiveUi`) turns the relief off; the
+ * refresh rate part is always applied.
  */
 object PlagFluid {
-    /** 0 = everything on, 1 = lighter (no blur, flowing borders or flames), 2 = lightest (the moving background stops) */
+    /** 0 = everything moves, 1 = a short lag was seen and the animations that move on their own are still for a moment */
     var level by mutableIntStateOf(0)
         private set
 
-    private const val WINDOW_FRAMES = 120
-    private const val SLOW_FACTOR = 1.3
-    private const val RAISE_RATIO = 0.30f
-    private const val CALM_RATIO = 0.08f
-    private const val RAISE_AFTER_WINDOWS = 3
-    private const val LOWER_AFTER_WINDOWS = 10
+    /** How many of the last frames are looked at, and how many of them must be slow to call it a lag */
+    private const val RECENT_FRAMES = 10
+    private const val SLOW_IN_RECENT = 3
+
+    /** A frame is slow above 1.5 times the time that the refresh rate allows, and a hitch above 4 times (and 50 ms) */
+    private const val SLOW_FACTOR = 1.5
+    private const val HITCH_FACTOR = 4.0
+    private const val HITCH_MIN_NS = 50_000_000L
+
+    private const val RELIEF_MS = 700L
+    private const val COOLDOWN_MS = 1500L
     private const val STARTUP_GRACE_MS = 4000L
-    private const val HOLD_START_MS = 60_000L
-    private const val HOLD_MAX_MS = 480_000L
-    private const val QUICK_RETURN_MS = 120_000L
 
     private var listener: Window.OnFrameMetricsAvailableListener? = null
     private var listenerWindow: Window? = null
     private var display: Display? = null
     private var attachedAt = 0L
 
-    private var frames = 0
-    private var slow = 0
-    private var strikes = 0
-    private var calm = 0
-    private var holdUntil = 0L
-    private var holdMs = HOLD_START_MS
-    private var lastLowerAt = 0L
+    /** One bit for each of the last frames: 1 = slow */
+    private var recent = 0
+    private var cooldownUntil = 0L
+
+    private val handler = Handler(Looper.getMainLooper())
+    private val endRelief = Runnable {
+        level = 0
+        recent = 0
+        cooldownUntil = SystemClock.elapsedRealtime() + COOLDOWN_MS
+    }
 
     /** Highest refresh rate request for the window of the launcher (the same-resolution modes only) */
     fun applyMaxHz(activity: Activity) {
@@ -111,15 +118,13 @@ object PlagFluid {
             val window = activity.window
             display = displayOf(activity)
             attachedAt = SystemClock.elapsedRealtime()
-            frames = 0
-            slow = 0
-            strikes = 0
-            calm = 0
+            recent = 0
+            cooldownUntil = 0L
             val frameListener = Window.OnFrameMetricsAvailableListener { _, metrics, _ ->
                 val first = metrics.getMetric(FrameMetrics.FIRST_DRAW_FRAME) == 1L
                 onFrame(metrics.getMetric(FrameMetrics.TOTAL_DURATION), first)
             }
-            window.addOnFrameMetricsAvailableListener(frameListener, Handler(Looper.getMainLooper()))
+            window.addOnFrameMetricsAvailableListener(frameListener, handler)
             listener = frameListener
             listenerWindow = window
         }.onFailure { Logger.warning(TAG, "Could not watch the frames", it) }
@@ -133,6 +138,7 @@ object PlagFluid {
                 runCatching { window.removeOnFrameMetricsAvailableListener(frameListener) }
             }
         }
+        handler.removeCallbacks(endRelief)
         listener = null
         listenerWindow = null
         display = null
@@ -152,48 +158,25 @@ object PlagFluid {
     private fun onFrame(totalNs: Long, first: Boolean) {
         val now = SystemClock.elapsedRealtime()
         if (!AllSettings.plagAdaptiveUi.getValue()) {
-            if (level != 0) level = 0
-            frames = 0
-            slow = 0
+            if (level != 0) {
+                handler.removeCallbacks(endRelief)
+                level = 0
+            }
+            recent = 0
             return
         }
         //the first frames of a screen that opens are always slow and say nothing about the phone
         if (first || now - attachedAt < STARTUP_GRACE_MS) return
 
         val hz = display?.refreshRate?.takeIf { it >= 30f } ?: 60f
-        val budgetNs = (1_000_000_000.0 / hz)
-        frames++
-        if (totalNs > budgetNs * SLOW_FACTOR) slow++
-        if (frames < WINDOW_FRAMES) return
+        val budgetNs = 1_000_000_000.0 / hz
+        val slow = totalNs > budgetNs * SLOW_FACTOR
+        val hitch = totalNs > budgetNs * HITCH_FACTOR && totalNs > HITCH_MIN_NS
+        recent = ((recent shl 1) or (if (slow) 1 else 0)) and ((1 shl RECENT_FRAMES) - 1)
 
-        val ratio = slow.toFloat() / frames
-        frames = 0
-        slow = 0
-        when {
-            ratio >= RAISE_RATIO -> {
-                strikes++
-                calm = 0
-            }
-            ratio <= CALM_RATIO -> {
-                calm++
-                strikes = 0
-            }
-            else -> strikes = 0
-        }
-
-        if (strikes >= RAISE_AFTER_WINDOWS && level < 2) {
-            level += 1
-            strikes = 0
-            //a level that came back a short while ago and failed again: wait longer before trying it again
-            holdMs = if (now - lastLowerAt < QUICK_RETURN_MS) (holdMs * 2).coerceAtMost(HOLD_MAX_MS) else HOLD_START_MS
-            holdUntil = now + holdMs
-            Logger.info(TAG, "Launcher lighter: level $level (hold ${holdMs / 1000}s)")
-        } else if (calm >= LOWER_AFTER_WINDOWS && level > 0 && now >= holdUntil) {
-            level -= 1
-            calm = 0
-            lastLowerAt = now
-            holdUntil = now + HOLD_START_MS
-            Logger.info(TAG, "Launcher back to level $level")
+        if (level == 0 && now >= cooldownUntil && (hitch || Integer.bitCount(recent) >= SLOW_IN_RECENT)) {
+            level = 1
+            handler.postDelayed(endRelief, RELIEF_MS)
         }
     }
 }

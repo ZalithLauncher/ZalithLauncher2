@@ -65,14 +65,15 @@ object TokitoPerf {
     var detectedLive by mutableStateOf(false)
 
     /**
-     * The launcher stops its own effects (blur, flowing borders, flames, snow) while [PlagFluid] sees that the screen
-     * cannot keep up with its refresh rate. It is a state read, so the screens change by themselves and come back
-     * by themselves when the phone is calm again.
+     * A short lag was seen a moment ago ([PlagFluid]): the animations that move on their own (the flowing colors of the
+     * borders, the hue of the theme) are held still for under a second, and then they go on from where they stopped.
+     * Nothing else changes (the moving background, the blur and the flames stay as they are). It is a state read,
+     * so the animations that read it inside their draw scopes change by themselves.
      */
     fun lightUi(): Boolean = PlagFluid.level >= 1
 
-    /** Even lighter: the moving background stops (see [PlagFluid]) */
-    fun pauseVideo(): Boolean = PlagFluid.level >= 2
+    /** The moving background is never stopped by the launcher (kept so the old callers keep working) */
+    fun pauseVideo(): Boolean = false
 
     private const val SUPER_BACKUP = "tokito_super_backup.txt"
     private const val ABSENT = "~absent~"

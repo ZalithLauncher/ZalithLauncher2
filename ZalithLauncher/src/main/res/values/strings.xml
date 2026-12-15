@@ -3995,7 +3995,7 @@
     <!-- ==== Plag p3 begin (added by addstr.py) ==== -->
     <string name="plag_fluid_title">Fluidity and adaptation</string>
     <string name="plag_adaptive_ui_title">Adaptive launcher</string>
-    <string name="plag_adaptive_ui_summary">The launcher runs at the highest refresh rate of the screen. If frames start to take too long it turns off blur, flowing borders and flames by itself, and brings them back when the phone is calm again.</string>
+    <string name="plag_adaptive_ui_summary">The launcher runs at the highest refresh rate of the screen. When a short lag happens it holds the colors that run along the borders for a moment (under 1 second) so the phone can catch its breath, and they go on from where they stopped. Nothing is turned off: the moving background, the blur and the flames stay the same.</string>
     <string name="plag_adaptive_fps_title">Adaptive FPS in the game</string>
     <string name="plag_adaptive_fps_summary">Keeps the FPS steady: it follows the heat and what the phone really holds, and prefers a rate that divides the refresh rate (120 Hz: 120 or 60) so aiming has no stutter. It works with no optimization mode on.</string>
     <string name="plag_bg_saturation_title">Background saturation</string>
@@ -4036,8 +4036,8 @@
     <string name="music_cat_imported">Imported</string>
     <string name="music_cat_imported_desc">Songs you imported. The launcher only remembers where they are, it does not copy the files.</string>
     <string name="music_search_hint">Search songs or artists</string>
-    <string name="music_import">Import</string>
-    <string name="music_scan">Find on phone</string>
+    <string name="music_import">Pick files</string>
+    <string name="music_scan">Import everything from the phone</string>
     <string name="music_scanning">Searching…</string>
     <string name="music_found_label">Songs found</string>
     <string name="music_imported_label">Songs imported</string>
@@ -4082,5 +4082,6 @@
     <string name="maintenance_understood">Got it</string>
     <string name="maintenance_offline">No connection: the launcher stays closed until it can confirm that the maintenance is over.</string>
     <string name="maintenance_admin_chip">Maintenance is ON for the players (admin access)</string>
+    <string name="music_island_launcher_only">This can only be done in the launcher, outside the game.</string>
     <!-- ==== Plag p3 end ==== -->
 </resources>

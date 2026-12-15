@@ -418,53 +418,82 @@ object TokitoMusic {
         saveImported()
     }
 
-    /** Reads the music library of the phone (it needs the permission to read audio, the screen asks for it). Returns how many songs. */
+    /**
+     * Reads the media library of the whole phone: the songs, and also the MP4 files (many people keep their songs as MP4
+     * videos, only the sound is played). It needs the permission to read media, and the screen asks for it.
+     * Returns how many songs were found.
+     */
     suspend fun scanDevice(context: Context): Int {
         val app = context.applicationContext
         scanning = true
         val found = withContext(Dispatchers.IO) {
             val list = ArrayList<MusicTrack>()
-            val collection = if (Build.VERSION.SDK_INT >= 29) {
+            val audio = if (Build.VERSION.SDK_INT >= 29) {
                 MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
             } else {
                 MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
             }
-            val projection = arrayOf(
-                MediaStore.Audio.Media._ID,
-                MediaStore.Audio.Media.TITLE,
-                MediaStore.Audio.Media.ARTIST
+            //every sound of at least 20 seconds that is not a ringtone, a notification or an alarm
+            readMedia(
+                app, audio, "dev", MediaStore.Audio.Media._ID, MediaStore.Audio.Media.TITLE, MediaStore.Audio.Media.ARTIST,
+                "${MediaStore.Audio.Media.DURATION} >= 20000 AND ${MediaStore.Audio.Media.IS_RINGTONE} = 0 AND " +
+                    "${MediaStore.Audio.Media.IS_NOTIFICATION} = 0 AND ${MediaStore.Audio.Media.IS_ALARM} = 0",
+                "", list
             )
-            //only music (not ringtones or recordings) that lasts at least 20 seconds
-            val selection = "${MediaStore.Audio.Media.IS_MUSIC} != 0 AND ${MediaStore.Audio.Media.DURATION} >= 20000"
-            try {
-                app.contentResolver.query(collection, projection, selection, null, null)?.use { cursor ->
-                    val idColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
-                    val titleColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE)
-                    val artistColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST)
-                    while (cursor.moveToNext() && list.size < 3000) {
-                        val id = cursor.getLong(idColumn)
-                        val title = cursor.getString(titleColumn).orEmpty().ifBlank { "#$id" }
-                        val artist = cursor.getString(artistColumn).orEmpty().let { if (it == "<unknown>") "" else it }
-                        list.add(
-                            customTrack(
-                                "dev:$id",
-                                ContentUris.withAppendedId(collection, id).toString(),
-                                title,
-                                artist,
-                                MusicCategory.DEVICE
-                            )
-                        )
-                    }
-                }
-            } catch (t: Throwable) {
-                Logger.warning(TAG, "Could not read the music of the phone", t)
+            val video = if (Build.VERSION.SDK_INT >= 29) {
+                MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
+            } else {
+                MediaStore.Video.Media.EXTERNAL_CONTENT_URI
             }
+            readMedia(
+                app, video, "mp4", MediaStore.Video.Media._ID, MediaStore.Video.Media.TITLE, MediaStore.Video.Media.ARTIST,
+                "${MediaStore.Video.Media.MIME_TYPE} = 'video/mp4' AND ${MediaStore.Video.Media.DURATION} >= 20000",
+                "MP4", list
+            )
             list.sortBy { it.name.orEmpty().lowercase() }
             list
         }
         deviceTracks = found
         scanning = false
         return found.size
+    }
+
+    /** Adds the files of one collection of the media library to [out] ([artistFallback] is used when the file has no artist) */
+    private fun readMedia(
+        app: Context,
+        collection: Uri,
+        prefix: String,
+        idName: String,
+        titleName: String,
+        artistName: String,
+        selection: String,
+        artistFallback: String,
+        out: MutableList<MusicTrack>
+    ) {
+        try {
+            app.contentResolver.query(collection, arrayOf(idName, titleName, artistName), selection, null, null)?.use { cursor ->
+                val idColumn = cursor.getColumnIndexOrThrow(idName)
+                val titleColumn = cursor.getColumnIndexOrThrow(titleName)
+                val artistColumn = cursor.getColumnIndexOrThrow(artistName)
+                while (cursor.moveToNext() && out.size < 3000) {
+                    val id = cursor.getLong(idColumn)
+                    val title = cursor.getString(titleColumn).orEmpty().ifBlank { "#$id" }
+                    val artist = cursor.getString(artistColumn).orEmpty()
+                        .let { if (it == "<unknown>" || it.isBlank()) artistFallback else it }
+                    out.add(
+                        customTrack(
+                            "$prefix:$id",
+                            ContentUris.withAppendedId(collection, id).toString(),
+                            title,
+                            artist,
+                            MusicCategory.DEVICE
+                        )
+                    )
+                }
+            }
+        } catch (t: Throwable) {
+            Logger.warning(TAG, "Could not read $prefix of the phone", t)
+        }
     }
 
     // ------------------------------------------------------------------------------------------------- inside

@@ -132,7 +132,7 @@ internal fun calculatePetCameraDistance(width: Int, height: Int, safeAreaPx: Flo
  * @param useGpu 是否启用 GPU 直出原型，初始化或渲染失败时回退 CPU
  * @param nameTag 头顶名称，null 时不显示
  * @param allowNameTagOverflow 是否允许 NameTag 超出当前 View
- * @param cameraTargetYOffset 取景目标垂直偏移（模型像素），正值使画面整体下移
+ * @param nameTagClearance 是否为 NameTag 让位（画面整体下移）
  */
 @Composable
 fun PetModelView(
@@ -154,7 +154,7 @@ fun PetModelView(
     useGpu: Boolean = true,
     nameTag: String? = null,
     allowNameTagOverflow: Boolean = true,
-    cameraTargetYOffset: Float = 0f,
+    nameTagClearance: Boolean = false,
 ) {
     val context = LocalContext.current
     val petController = remember(useGpu) {
@@ -189,8 +189,8 @@ fun PetModelView(
     LaunchedEffect(petController, yaw) {
         petController.setModelYaw(yaw)
     }
-    LaunchedEffect(petController, cameraTargetYOffset) {
-        petController.setCameraTargetYOffset(cameraTargetYOffset)
+    LaunchedEffect(petController, nameTagClearance) {
+        petController.setNameTagClearance(nameTagClearance)
     }
     LaunchedEffect(petController, lightAzimuth, lightElevation, lightBrightness, lightSoftness, lightSoftness) {
         petController.setLighting(lightAzimuth, lightElevation, lightBrightness, lightSoftness,)

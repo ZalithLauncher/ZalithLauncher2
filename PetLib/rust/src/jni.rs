@@ -392,16 +392,16 @@ pub extern "system" fn Java_com_movtery_petlib_PetLibNative_nativeSetCameraDista
 }
 
 #[no_mangle]
-pub extern "system" fn Java_com_movtery_petlib_PetLibNative_nativeSetCameraTargetYOffset(
+pub extern "system" fn Java_com_movtery_petlib_PetLibNative_nativeSetNameTagClearance(
     _env: JNIEnv,
     _class: JClass,
     ptr: jlong,
-    offset_px: jfloat,
+    enabled: jboolean,
 ) {
     guard(|| {
         // SAFETY: 句柄由宿主渲染线程独占使用。
         if let Some(model) = unsafe { model_from(ptr) } {
-            model.set_camera_target_y_offset(offset_px);
+            model.set_name_tag_clearance(enabled != 0);
         }
     })
 }

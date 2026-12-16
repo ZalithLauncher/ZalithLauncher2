@@ -25,6 +25,7 @@ import android.graphics.PorterDuffXfermode
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
+import android.os.Process
 import android.util.Log
 import android.view.Choreographer
 import android.view.Surface
@@ -75,7 +76,7 @@ class PetController(
     private val defaultYaw: Float = 0f,
     private val useGpu: Boolean = false
 ) : AutoCloseable {
-    private val thread = HandlerThread("PetLibRender").apply { start() }
+    private val thread = HandlerThread("PetLibRender", Process.THREAD_PRIORITY_URGENT_DISPLAY).apply { start() }
     private val handler = Handler(thread.looper)
     private val mainHandler = Handler(Looper.getMainLooper())
 
@@ -247,9 +248,9 @@ class PetController(
         post { PetLibNative.nativeSetCameraDistance(ptr, distance) }
     }
 
-    /** 竖直注视点偏移（模型像素），正值使画面向下平移；非有限值按 0 处理。 */
-    fun setCameraTargetYOffset(offsetPx: Float) {
-        post { PetLibNative.nativeSetCameraTargetYOffset(ptr, offsetPx) }
+    /** 是否为 NameTag 让位（画面整体下移） */
+    fun setNameTagClearance(enabled: Boolean) {
+        post { PetLibNative.nativeSetNameTagClearance(ptr, enabled) }
     }
 
     /**

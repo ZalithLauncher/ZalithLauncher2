@@ -77,7 +77,7 @@ final class PetLibNative {
 
     static native void nativeSetCameraDistance(long ptr, float value);
 
-    static native void nativeSetCameraTargetYOffset(long ptr, float offsetPx);
+    static native void nativeSetNameTagClearance(long ptr, boolean enabled);
 
     static native void nativeSetOuterLayer(long ptr, boolean enabled);
 

@@ -19,7 +19,6 @@
 package com.movtery.zalithlauncher.ui.screens.content
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -96,7 +95,6 @@ import com.movtery.zalithlauncher.ui.screens.content.elements.ServerOperation
 import com.movtery.zalithlauncher.ui.screens.navigateTo
 import com.movtery.zalithlauncher.ui.screens.onBack
 import com.movtery.zalithlauncher.ui.screens.rememberTransitionSpec
-import com.movtery.zalithlauncher.utils.animation.getAnimateTween
 import com.movtery.zalithlauncher.utils.copyText
 import com.movtery.zalithlauncher.utils.logging.Logger
 import com.movtery.zalithlauncher.viewmodel.AccountManageIntent
@@ -334,15 +332,6 @@ private fun ActionsLayout(
         }
     }
 
-    val cameraTargetYOffset = remember { Animatable(0f) }
-    LaunchedEffect(wardrobeState != null) {
-        // 默认人体中心约 15px，NameTag 顶点约 42px
-        cameraTargetYOffset.animateTo(
-            targetValue = if (wardrobeState != null) 5f else 0f, // 下移 5px 让联合重心回到画面中部
-            animationSpec = getAnimateTween()
-        )
-    }
-
     Column(
         modifier = modifier
             .animated(ctx, from = AnimatedDirection.Left)
@@ -392,7 +381,7 @@ private fun ActionsLayout(
                 yaw = Math.toRadians(35.0).toFloat(),
                 nameTag = if (wardrobeState != null) account?.username else null,
                 allowNameTagOverflow = wardrobeState == null,
-                cameraTargetYOffset = cameraTargetYOffset.value
+                nameTagClearance = wardrobeState != null
             )
         }
 

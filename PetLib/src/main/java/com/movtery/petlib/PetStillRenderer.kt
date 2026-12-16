@@ -21,6 +21,7 @@ package com.movtery.petlib
 import android.graphics.Bitmap
 import android.os.Handler
 import android.os.HandlerThread
+import android.os.Process
 import android.util.Log
 import androidx.core.graphics.createBitmap
 import java.util.concurrent.atomic.AtomicBoolean
@@ -50,7 +51,7 @@ class PetStillRequest internal constructor(
 /** 单线程离屏 CPU 出图队列；模型解析缓存由 Rust 按 GLB 内容共享。 */
 object PetStillRenderer {
     private val handler: Handler by lazy {
-        val thread = HandlerThread("PetLibStillRender")
+        val thread = HandlerThread("PetLibStillRender", Process.THREAD_PRIORITY_LOWEST)
         thread.start()
         Handler(thread.looper)
     }

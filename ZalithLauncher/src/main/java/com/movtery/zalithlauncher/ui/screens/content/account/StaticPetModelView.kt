@@ -32,12 +32,13 @@ import kotlinx.coroutines.CancellationException
 fun StaticPetModelView(
     slot: WardrobeSlot,
     renderer: WardrobeThumbnailRenderer,
+    renderWidthPx: Int,
     modifier: Modifier = Modifier,
     contentDescription: String? = null
 ) {
-    val thumbnail by produceState<File?>(null, slot.id, slot.sha256, slot.model, renderer) {
+    val thumbnail by produceState<File?>(null, slot.id, slot.sha256, slot.model, renderer, renderWidthPx) {
         value = try {
-            renderer.render(slot)
+            renderer.render(slot, renderWidthPx)
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {

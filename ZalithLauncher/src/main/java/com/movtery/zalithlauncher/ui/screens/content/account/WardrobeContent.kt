@@ -57,6 +57,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
@@ -107,25 +108,31 @@ fun WardrobeContent(
             addAll(state.online)
         }
     }
-    LaunchedEffect(isVisible, thumbnailRenderer, thumbnailSlots) {
-        if (!isVisible || thumbnailSlots.isEmpty()) return@LaunchedEffect
-        snapshotFlow { listState.layoutInfo.visibleItemsInfo.isNotEmpty() }.first { it }
-        thumbnailSlots.forEach { slot ->
-            try {
-                thumbnailRenderer.render(slot)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                // 可见槽位仍会按需重试，预热失败不阻断后续条目
-            }
-        }
-    }
-
     BoxWithConstraints(
         modifier = modifier.animated(ctx)
     ) {
-        val availableWidth = (maxWidth - 48.dp).coerceAtLeast(96.dp)
-        val columnCount = ((availableWidth + 12.dp) / (96.dp + 12.dp)).toInt().coerceAtLeast(1)
+        val availableWidth = (maxWidth - 48.dp).coerceAtLeast(WARDROBE_SLOT_MIN_WIDTH_DP.dp)
+        val columnCount = computeWardrobeColumnCount(availableWidth.value)
+        val density = LocalDensity.current
+        val renderWidthPx = remember(availableWidth, columnCount, density) {
+            computeWardrobeRenderWidthPx(
+                slotWidthDp = computeWardrobeSlotWidthDp(availableWidth.value, columnCount),
+                density = density.density
+            )
+        }
+        LaunchedEffect(isVisible, thumbnailRenderer, thumbnailSlots, renderWidthPx) {
+            if (!isVisible || thumbnailSlots.isEmpty()) return@LaunchedEffect
+            snapshotFlow { listState.layoutInfo.visibleItemsInfo.isNotEmpty() }.first { it }
+            thumbnailSlots.forEach { slot ->
+                try {
+                    thumbnailRenderer.render(slot, renderWidthPx)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // 可见槽位仍会按需重试，预热失败不阻断后续条目
+                }
+            }
+        }
         val libraryItems = remember(state.emptySlot, state.library) {
             buildList {
                 add(null) // 添加皮肤
@@ -164,6 +171,7 @@ fun WardrobeContent(
                         WardrobeSlotRows(
                             rows = libraryRows,
                             columnCount = columnCount,
+                            renderWidthPx = renderWidthPx,
                             state = state,
                             renderer = thumbnailRenderer,
                             onAdd = { skinPicker.launch(arrayOf("image/png")) },
@@ -198,6 +206,7 @@ fun WardrobeContent(
                         WardrobeSlotRows(
                             rows = onlineRows,
                             columnCount = columnCount,
+                            renderWidthPx = renderWidthPx,
                             state = state,
                             renderer = thumbnailRenderer,
                             onAdd = {},
@@ -232,6 +241,7 @@ fun WardrobeContent(
                         WardrobeSlotRows(
                             rows = defaultRows,
                             columnCount = columnCount,
+                            renderWidthPx = renderWidthPx,
                             state = state,
                             renderer = thumbnailRenderer,
                             onAdd = {},
@@ -332,6 +342,7 @@ private fun SimpleAccountItemLayout(
 private fun WardrobeSlotRows(
     rows: List<List<WardrobeSlot?>>,
     columnCount: Int,
+    renderWidthPx: Int,
     state: WardrobeUiState,
     renderer: WardrobeThumbnailRenderer,
     onAdd: () -> Unit,
@@ -346,6 +357,7 @@ private fun WardrobeSlotRows(
             WardrobeSlotRow(
                 slots = slots,
                 columnCount = columnCount,
+                renderWidthPx = renderWidthPx,
                 state = state,
                 renderer = renderer,
                 onAdd = onAdd,
@@ -361,6 +373,7 @@ private fun WardrobeSlotRows(
 private fun WardrobeSlotRow(
     slots: List<WardrobeSlot?>,
     columnCount: Int,
+    renderWidthPx: Int,
     state: WardrobeUiState,
     renderer: WardrobeThumbnailRenderer,
     onAdd: () -> Unit,
@@ -398,6 +411,7 @@ private fun WardrobeSlotRow(
                         slot = slot,
                         selected = selected,
                         renderer = renderer,
+                        renderWidthPx = renderWidthPx,
                         tooltipText = tooltipText,
                         onClick = { onSelect(slot.id) },
                         onEdit = { onEdit(slot.id) },
@@ -448,6 +462,7 @@ private fun WardrobeSlotCard(
     slot: WardrobeSlot,
     selected: Boolean,
     renderer: WardrobeThumbnailRenderer,
+    renderWidthPx: Int,
     tooltipText: String?,
     onClick: () -> Unit,
     onEdit: () -> Unit,
@@ -486,6 +501,7 @@ private fun WardrobeSlotCard(
             slot = slot,
             selected = selected,
             renderer = renderer,
+            renderWidthPx = renderWidthPx,
             showActions = actionable && selected,
             borderWidth = borderWidth,
             onClick = onClick,
@@ -500,6 +516,7 @@ private fun SlotCardSurface(
     slot: WardrobeSlot,
     selected: Boolean,
     renderer: WardrobeThumbnailRenderer,
+    renderWidthPx: Int,
     showActions: Boolean,
     borderWidth: Dp,
     onClick: () -> Unit,
@@ -525,6 +542,7 @@ private fun SlotCardSurface(
                 modifier = Modifier.fillMaxSize(),
                 slot = slot,
                 renderer = renderer,
+                renderWidthPx = renderWidthPx,
                 contentDescription = slot.displayName
             )
 

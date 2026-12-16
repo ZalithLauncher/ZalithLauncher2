@@ -32,12 +32,12 @@ import org.jackhuang.hmcl.util.DigestUtils
 class WardrobeThumbnailCache(context: Context) {
     private val directory = File(context.applicationContext.cacheDir, "wardrobe_thumbnails")
 
-    fun keyFor(skin: ByteArray, arm: ArmModel?, cameraDistance: Float): String {
+    fun keyFor(skin: ByteArray, arm: ArmModel?, cameraDistance: Float, width: Int, height: Int): String {
         val skinHash = DigestUtils.digestToString("SHA-256", skin)
         val model = arm?.name ?: "auto"
         return DigestUtils.digestToString(
             "SHA-256",
-            "$RENDER_VERSION|$POSE_VERSION|${WIDTH}x$HEIGHT|$skinHash|$model|$cameraDistance".toByteArray()
+            "$RENDER_VERSION|$POSE_VERSION|${width}x$height|$skinHash|$model|$cameraDistance".toByteArray()
         )
     }
 
@@ -81,8 +81,6 @@ class WardrobeThumbnailCache(context: Context) {
     }
 
     companion object {
-        const val WIDTH = 256
-        const val HEIGHT = 512
         private const val RENDER_VERSION = 1
         private const val POSE_VERSION = "wardrobe_idle_initial"
         private const val MAX_CACHE_BYTES = 64L * 1024L * 1024L

@@ -39,18 +39,15 @@ class WardrobeThumbnailRenderer(context: Context) {
     private val cache = WardrobeThumbnailCache(appContext)
     private val renderMutex = Mutex()
 
-    suspend fun render(slot: WardrobeSlot): File = renderMutex.withLock {
+    suspend fun render(slot: WardrobeSlot, widthPx: Int): File = renderMutex.withLock {
+        val heightPx = widthPx * WARDROBE_RENDER_HEIGHT_RATIO
         val skin = readSkin(slot)
         val arm = slot.model.toArmModel()
-        val cameraDistance = calculatePetCameraDistance(
-            WardrobeThumbnailCache.WIDTH,
-            WardrobeThumbnailCache.HEIGHT,
-            0f
-        )
-        val key = cache.keyFor(skin, arm, cameraDistance)
+        val cameraDistance = calculatePetCameraDistance(widthPx, heightPx, 0f)
+        val key = cache.keyFor(skin, arm, cameraDistance, widthPx, heightPx)
         cache.get(key)?.let { return@withLock it }
 
-        val bitmap = renderStill(skin, arm, cameraDistance)
+        val bitmap = renderStill(skin, arm, cameraDistance, widthPx, heightPx)
         try {
             cache.put(key, bitmap)
         } finally {
@@ -69,13 +66,15 @@ class WardrobeThumbnailRenderer(context: Context) {
     private suspend fun renderStill(
         skin: ByteArray,
         arm: ArmModel?,
-        cameraDistance: Float
+        cameraDistance: Float,
+        widthPx: Int,
+        heightPx: Int
     ): Bitmap = suspendCancellableCoroutine { continuation ->
         val request = PetStillRenderer.render(
             skin = skin,
             arm = arm,
-            width = WardrobeThumbnailCache.WIDTH,
-            height = WardrobeThumbnailCache.HEIGHT,
+            width = widthPx,
+            height = heightPx,
             cameraDistance = cameraDistance,
             pose = StillPose(clip = "wardrobe_idle")
         ) { bitmap ->

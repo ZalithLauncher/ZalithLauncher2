@@ -46,6 +46,7 @@ import com.movtery.zalithlauncher.game.plugin.driver.DriverPluginManager
 import com.movtery.zalithlauncher.game.plugin.renderer.RendererPluginManager
 import com.movtery.zalithlauncher.game.renderer.ConfigurableRenderer
 import com.movtery.zalithlauncher.game.renderer.RendererLaunchConfig
+import com.movtery.zalithlauncher.game.renderer.RendererEnvironment
 import com.movtery.zalithlauncher.game.renderer.Renderers
 import com.movtery.zalithlauncher.game.renderer.getSfpewLibraryPath
 import com.movtery.zalithlauncher.game.renderer.isSfpewEnabledFor
@@ -477,7 +478,10 @@ private fun setRendererEnv(
     val rendererId = renderer.getRendererId()
 
     // SDL 环境变量
-    envMap["SDL_OPENGL_LIBRARY"] = rendererId
+    val nativeLibPath = if (renderer is Plugin) renderer.getNativeLibPath() else PathManager.DIR_NATIVE_LIB
+    val glLibrary = renderer.getRendererLibrary()
+    envMap["SDL_OPENGL_LIBRARY"] = if (glLibrary.startsWith("/")) glLibrary
+        else File(nativeLibPath, glLibrary).absolutePath
 
     if (rendererId.startsWith("opengles2")) {
         envMap["LIBGL_ES"] = "2"
@@ -496,8 +500,6 @@ private fun setRendererEnv(
     }
 
     renderer.getRendererEGL()?.let { eglName ->
-        envMap["POJAVEXEC_EGL"] = eglName
-
         val eglPath = if (eglName.startsWith("/")) {
             // 路径不存在时不设置，交给 SDL 按自身默认解析
             eglName
@@ -510,12 +512,27 @@ private fun setRendererEnv(
             }
             "$nativeLibPath/$eglName"
         }
+        envMap["POJAVEXEC_EGL"] = if (File(eglPath).isFile()) eglPath else eglName
         if (eglPath.isNotEmpty() && File(eglPath).isFile()) {
             envMap["SDL_EGL_LIBRARY"] = eglPath
         }
     }
 
     envMap["POJAV_RENDERER"] = rendererId
+    RendererEnvironment.configure(envMap, renderer is Plugin)
+    if (renderer.mesaBased || renderer is Plugin) {
+        envMap.putIfAbsent("MESA_GLSL_CACHE_DIR", PathManager.DIR_CACHE.absolutePath)
+    }
+    if (renderer is Plugin) {
+        val server = File(nativeLibPath, "libvirgl_test_server.so")
+        if (server.isFile) envMap.putIfAbsent("VIRGL_TEST_SERVER", server.absolutePath)
+    }
+    if (envMap["GALLIUM_DRIVER"] in setOf("virgl", "virpipe")) {
+        envMap.putIfAbsent("VTEST_SOCKET_NAME", File(PathManager.DIR_CACHE, ".virgl_test").absolutePath)
+    }
+    if (envMap["POJAV_RENDERER"]?.startsWith("osmesa_") == true) {
+        envMap.putIfAbsent("LIB_MESA_NAME", getRendererLibrary() ?: "null")
+    }
 
     if (isSfpewEnabledFor(renderer, version, configuredRenderer)) {
         envMap["SFPEW_LAYER"] = "1"
@@ -531,21 +548,6 @@ private fun setRendererEnv(
     }
 
     if (RendererPluginManager.selectedRendererPlugin != null) return
-
-    if (renderer.mesaBased) {
-        // Mesa 系渲染器的 OSMesa 桥依据该变量定位 Mesa 库
-        envMap["LIB_MESA_NAME"] = getRendererLibrary() ?: "null"
-        envMap["MESA_GLSL_CACHE_DIR"] = PathManager.DIR_CACHE.absolutePath
-    }
-
-    if (renderer.needsZinkDriverOverride) {
-        envMap["MESA_LOADER_DRIVER_OVERRIDE"] = "zink"
-        envMap["MESA_GL_VERSION_OVERRIDE"] = "4.6"
-        envMap["MESA_GLSL_VERSION_OVERRIDE"] = "460"
-        envMap["force_glsl_extensions_warn"] = "true"
-        envMap["allow_higher_compat_version"] = "true"
-        envMap["allow_glsl_extension_directive_midshader"] = "true"
-    }
 
     if (!envMap.containsKey("LIBGL_ES")) {
         val glesMajor = getDetectedVersion()

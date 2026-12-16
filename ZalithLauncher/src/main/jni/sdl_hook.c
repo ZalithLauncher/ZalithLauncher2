@@ -4,6 +4,8 @@
 #include <stdint.h>
 
 #include "environ/environ.h"
+#include "ctxbridges/renderer_config.h"
+#include "ctxbridges/virgl_bridge.h"
 #include "utils.h"
 #include "logger/logger.h"
 #include "sdl_hook.h"
@@ -185,13 +187,9 @@ static bool isMobileGluesEgl(void) {
 // GLES 兼容层（强制 ES profile、RENDERABLE_TYPE 归一化、CV=2 兜底）
 // 仅对移动 ES 渲染器生效，桌面/OSMesa 路径不得被 ES 化
 static bool sdlGlesCompatEnabled(void) {
-    const char *renderer = getenv("POJAV_RENDERER");
-    if (renderer == NULL) return isMobileGluesEgl();
-    if (strstr(renderer, "desktopgl") != NULL) return false;
-    if (strncmp(renderer, "gallium_", 8) == 0) return false; // OSMesa 系
-    if (strcmp(renderer, "custom_gallium") == 0 || strcmp(renderer, "vulkan_zink") == 0) return false;
-    if (strncmp(renderer, "opengles", 8) == 0) return true; // 内置 GL4ES/NGGL4ES
-    return isMobileGluesEgl(); // MobileGlues
+    if (!pojav_environ->renderer_configured && pojavConfigureRenderer() != 0)
+        return isMobileGluesEgl();
+    return pojav_environ->gles || isMobileGluesEgl();
 }
 
 static bool sForcedEsProfile = false;
@@ -207,6 +205,25 @@ static bool shouldReusePrimaryWindow(void) {
 static eglChooseConfig_t sOrigEglChooseConfig = NULL;
 static eglCreateContext_t sOrigEglCreateContext = NULL;
 static eglSwapBuffers_t sOrigEglSwapBuffers = NULL;
+
+static bool sdlVirglEnabled(void) {
+    if (!pojav_environ->renderer_configured && pojavConfigureRenderer() != 0) return false;
+    return pojav_environ->config_renderer == RENDERER_MESA_GALLIUM_VIRGL;
+}
+
+static void *proxyVirglGetDisplay(void *nativeDisplay) {
+    return virglEglGetDisplay();
+}
+
+static void *proxyVirglCreateWindowSurface(void *display, void *config, void *window,
+                                           const EGLint *attrs) {
+    return virglEglCreateSurface(display, config);
+}
+
+static EGLBoolean proxyVirglSwapInterval(void *display, EGLint interval) {
+    virglEglSwapInterval(interval);
+    return 1;
+}
 
 static void *proxyEglCreateContext(EGLDisplay dpy, EGLConfig config, void *share, const EGLint *attrib_list) {
     if (sOrigEglCreateContext == NULL) {
@@ -238,6 +255,20 @@ static EGLBoolean proxyEglChooseConfig(EGLDisplay dpy, const EGLint *attrib_list
         return 0;
     }
 
+    EGLint virglAttrs[128];
+    if (sdlVirglEnabled() && attrib_list) {
+        int n = 0;
+        while (attrib_list[n] != EGL_NONE) {
+            if (n >= 126) return 0;
+            virglAttrs[n] = attrib_list[n];
+            // Virpipe renders into a pbuffer; vtest presents it on the Android window.
+            virglAttrs[n + 1] = attrib_list[n] == 0x3033 /* EGL_SURFACE_TYPE */
+                    ? 0x0001 /* EGL_PBUFFER_BIT */ : attrib_list[n + 1];
+            n += 2;
+        }
+        virglAttrs[n] = EGL_NONE;
+        attrib_list = virglAttrs;
+    }
     EGLBoolean result = sOrigEglChooseConfig(dpy, attrib_list, configs, config_size, num_config);
     if (result && num_config != NULL && *num_config > 0) return result;
     if (!sdlGlesCompatEnabled()) return result; // 兼容 fallback 仅限移动 ES 渲染器
@@ -252,6 +283,10 @@ static EGLBoolean proxyEglChooseConfig(EGLDisplay dpy, const EGLint *attrib_list
 }
 
 static EGLBoolean proxyEglSwapBuffers(EGLDisplay dpy, void *surface) {
+    if (sdlVirglEnabled()) {
+        calculateFPS();
+        return virglEglPresentSurface(dpy, surface);
+    }
     if (sOrigEglSwapBuffers == NULL) {
         LOG_TO_E("SDL_Hook: eglSwapBuffers was not resolved");
         return 0;
@@ -263,6 +298,11 @@ static EGLBoolean proxyEglSwapBuffers(EGLDisplay dpy, void *surface) {
 // EGL 函数解析出口统一注入代理（bytehook 层与 dlsym 代理层共用）
 static void *injectEglProxy(const char *name, void *resolved) {
     if (name == NULL) return resolved;
+    if (sdlVirglEnabled()) {
+        if (!strcmp(name, "eglGetDisplay")) return (void *)proxyVirglGetDisplay;
+        if (!strcmp(name, "eglCreateWindowSurface")) return (void *)proxyVirglCreateWindowSurface;
+        if (!strcmp(name, "eglSwapInterval")) return (void *)proxyVirglSwapInterval;
+    }
     if (strcmp(name, "eglChooseConfig") == 0) {
         if (resolved != NULL && sOrigEglChooseConfig == NULL) sOrigEglChooseConfig = (eglChooseConfig_t) resolved; // 首次解析后固定
         if (sOrigEglChooseConfig != NULL && resolved != (void *) proxyEglChooseConfig) resolved = (void *) proxyEglChooseConfig;
@@ -287,18 +327,7 @@ static void *custom_SDL_LoadFunction_Func(void *handle, const char *name) {
 static void *custom_SDL_EGLGetProcAddress_Func(const char *proc) {
     void *r = BYTEHOOK_CALL_PREV(custom_SDL_EGLGetProcAddress_Func, SDL_EGL_GetProcAddress_t, proc);
     BYTEHOOK_POP_STACK();
-    if (proc == NULL || r == NULL) return r;
-    if (strcmp(proc, "eglChooseConfig") == 0) {
-        if (sOrigEglChooseConfig == NULL) sOrigEglChooseConfig = (eglChooseConfig_t) r;
-        if (r != (void *) proxyEglChooseConfig) r = (void *) proxyEglChooseConfig;
-    } else if (strcmp(proc, "eglCreateContext") == 0) {
-        if (sOrigEglCreateContext == NULL) sOrigEglCreateContext = (eglCreateContext_t) r;
-        if (r != (void *) proxyEglCreateContext) r = (void *) proxyEglCreateContext;
-    } else if (strcmp(proc, "eglSwapBuffers") == 0) {
-        if (sOrigEglSwapBuffers == NULL) sOrigEglSwapBuffers = (eglSwapBuffers_t) r;
-        if (r != (void *) proxyEglSwapBuffers) r = (void *) proxyEglSwapBuffers;
-    }
-    return r;
+    return injectEglProxy(proc, r);
 }
 
 // --- Vulkan 加载器一致性 ---
@@ -348,6 +377,7 @@ static bool releasePrimaryWindow(SDL_Window *window) {
                 return false;
             }
             sPrimaryWindow = NULL;
+            pojav_environ->sdl_window = false;
             sdlBridgeSetPrimaryWindow(NULL);
         }
         if (window == sdlLastEventWindow) sdlLastEventWindow = NULL;
@@ -366,6 +396,11 @@ static void custom_SDL_DestroyWindow_Func(SDL_Window *window) {
 
 // SDL_InitSubSystem 的 launcher 集成准备，bytehook 层与 dlsym 代理层共用
 static bool sdlInitSubSystemPrepare(SDL_InitFlags flags) {
+    if (!pojav_environ->renderer_configured && pojavConfigureRenderer() != 0) return false;
+    if (pojav_environ->zink) {
+        extern void *maybe_load_vulkan(void);
+        maybe_load_vulkan();
+    }
     // Call notifyLauncher on SDL_InitSubSystem, this sets up all the JNI stuff needed by SDL.
     TRY_ATTACH_ENV(dvm_env, pojav_environ->dalvikJavaVMPtr, "SDL_InitSubSystem failed!",
             SET_DLSYM_PTR(dlopen("libSDL3.so", RTLD_NOLOAD), SDL_SetError);
@@ -446,6 +481,7 @@ static SDL_Window *custom_SDL_CreateWindow_Func(const char *title, int w, int h,
     SDL_Window *wnd = BYTEHOOK_CALL_PREV(custom_SDL_CreateWindow_Func, SDL_CreateWindow_t, title, w, h, flags);
     if (reuse && wnd != NULL) {
         sPrimaryWindow = wnd;
+        pojav_environ->sdl_window = true;
         sPrimaryWindowRefs = 1;
         sdlBridgeSetPrimaryWindow(wnd);
     }
@@ -463,6 +499,7 @@ static SDL_Window *custom_SDL_CreateWindowWithProperties_Func(uint32_t props) {
     SDL_Window *wnd = BYTEHOOK_CALL_PREV(custom_SDL_CreateWindowWithProperties_Func, SDL_CreateWindowWithProperties_t, props);
     if (reuse && wnd != NULL) {
         sPrimaryWindow = wnd;
+        pojav_environ->sdl_window = true;
         sPrimaryWindowRefs = 1;
         sdlBridgeSetPrimaryWindow(wnd);
     }
@@ -514,6 +551,7 @@ static SDL_Window *proxy_SDL_CreateWindow(const char *title, int w, int h, uint3
     SDL_Window *window = realSdlCreateWindow(title, w, h, flags);
     if (window != NULL && shouldReusePrimaryWindow()) {
         sPrimaryWindow = window;
+        pojav_environ->sdl_window = true;
         sPrimaryWindowRefs = 1;
         sdlBridgeSetPrimaryWindow(window);
     }
@@ -526,6 +564,7 @@ static SDL_Window *proxy_SDL_CreateWindowWithProperties(uint32_t props) {
     SDL_Window *window = realSdlCreateWindowWithProperties(props);
     if (window != NULL && shouldReusePrimaryWindow()) {
         sPrimaryWindow = window;
+        pojav_environ->sdl_window = true;
         sPrimaryWindowRefs = 1;
         sdlBridgeSetPrimaryWindow(window);
     }

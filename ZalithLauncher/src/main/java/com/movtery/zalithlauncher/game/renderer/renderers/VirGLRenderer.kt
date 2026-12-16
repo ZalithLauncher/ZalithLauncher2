@@ -23,7 +23,7 @@ import com.movtery.zalithlauncher.path.PathManager
 import java.io.File
 
 object VirGLRenderer : RendererInterface {
-    override fun getRendererId(): String = "gallium_virgl"
+    override fun getRendererId(): String = "mesa_gallium_virgl"
 
     override fun getUniqueIdentifier(): String = "a3ccc1fe-de3f-4a81-8c45-2485181b63b3"
 
@@ -31,9 +31,11 @@ object VirGLRenderer : RendererInterface {
 
     override fun getRendererName(): String = "VirGLRenderer"
 
-    override fun getMaxMCVersion(): String = "26.3-snapshot-3"
+    override fun getMinMCVersion(): String? = KopperZinkRenderer.getMinMCVersion()
 
-    override fun getDisplayMaxMCVersion(): String = "26.2"
+    override fun getMaxMCVersion(): String = KopperZinkRenderer.getMaxMCVersion()
+
+    override fun getDisplayMaxMCVersion(): String = KopperZinkRenderer.getDisplayMaxMCVersion()
 
     override fun getRendererEnv(): Lazy<Map<String, String>> = lazy {
         mapOf(
@@ -43,5 +45,7 @@ object VirGLRenderer : RendererInterface {
 
     override fun getDlopenLibrary(): Lazy<List<String>> = lazy { emptyList() }
 
-    override fun getRendererLibrary(): String = "libOSMesa_2121.so"
+    override fun getRendererLibrary(): String = "libglxshim.so"
+
+    override fun getRendererEGL(): String = "libEGL_mesa.so"
 }

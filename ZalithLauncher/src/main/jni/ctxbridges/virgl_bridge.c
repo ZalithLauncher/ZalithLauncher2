@@ -16,6 +16,12 @@
 #include "osmesa_loader.h"
 #include "renderer_config.h"
 
+static EGLConfig config;
+static struct {
+    EGLDisplay eglDisplay;
+    EGLSurface eglSurface;
+} potatoBridge;
+
 int (*vtest_main_p)(int argc, char **argv);
 void (*vtest_swap_buffers_p)(void);
 
@@ -46,7 +52,7 @@ static void *virgl_ensure_framebuffer(int width, int height) {
 }
 
 void *egl_make_current(void *window) {
-    if (pojav_environ->config_renderer == RENDERER_VIRGL)
+    if (pojav_environ->config_renderer == RENDERER_OSMESA_GALLIUM_VIRGL)
     {
         EGLBoolean success = eglMakeCurrent_p(
                 potatoBridge.eglDisplay,
@@ -56,25 +62,28 @@ void *egl_make_current(void *window) {
         );
 
         if (success == EGL_FALSE)
-            printf("EGLBridge: Error: eglMakeCurrent() failed: %p\n", eglGetError_p());
+            printf("EGLBridge: Error: eglMakeCurrent() failed: %04x\n", eglGetError_p());
         else printf("EGLBridge: eglMakeCurrent() succeed!\n");
 
     
         printf("VirGL: vtest_main = %p\n", vtest_main_p);
         printf("VirGL: Calling VTest server's main function\n");
-        vtest_main_p(3, (const char*[]){"vtest", "--no-loop-or-fork", "--use-gles", NULL, NULL});
+        vtest_main_p(3, (char*[]){"vtest", "--no-loop-or-fork", "--use-gles", NULL, NULL});
     } else {
         return NULL;
     }
+    return NULL;
 }
 
 bool loadSymbolsVirGL() {
     dlsym_OSMesa();
-    dlsym_EGL();
+    if (!dlsym_EGL()) return false;
 
     char *fileName = calloc(1, 1024);
 
-    sprintf(fileName, "%s/libvirgl_test_server.so", getenv("POJAV_NATIVEDIR"));
+    const char *server = getenv("VIRGL_TEST_SERVER");
+    if (server && *server) snprintf(fileName, 1024, "%s", server);
+    else snprintf(fileName, 1024, "%s/libvirgl_test_server_legacy.so", getenv("POJAV_NATIVEDIR"));
     void *handle = dlopen(fileName, RTLD_LAZY);
     printf("VirGL: libvirgl_test_server = %p\n", handle);
     if (!handle) {
@@ -86,11 +95,11 @@ bool loadSymbolsVirGL() {
 
     free(fileName);
 
-    return true;
+    return vtest_main_p && vtest_swap_buffers_p;
 }
 
 int virglInit() {
-    if (pojav_environ->config_renderer != RENDERER_VIRGL)
+    if (pojav_environ->config_renderer != RENDERER_OSMESA_GALLIUM_VIRGL)
         return 0;
 
     if (potatoBridge.eglDisplay == NULL || potatoBridge.eglDisplay == EGL_NO_DISPLAY)
@@ -98,7 +107,7 @@ int virglInit() {
         potatoBridge.eglDisplay = eglGetDisplay_p(EGL_DEFAULT_DISPLAY);
         if (potatoBridge.eglDisplay == EGL_NO_DISPLAY)
         {
-            printf("EGLBridge: Error eglGetDefaultDisplay() failed: %p\n", eglGetError_p());
+            printf("EGLBridge: Error eglGetDefaultDisplay() failed: %04x\n", eglGetError_p());
             return 0;
         }
     }
@@ -106,7 +115,7 @@ int virglInit() {
     printf("EGLBridge: Initializing\n");
     if (!eglInitialize_p(potatoBridge.eglDisplay, NULL, NULL))
     {
-        printf("EGLBridge: Error eglInitialize() failed: %s\n", eglGetError_p());
+        printf("EGLBridge: Error eglInitialize() failed: %04x\n", eglGetError_p());
         return 0;
     }
 
@@ -126,7 +135,7 @@ int virglInit() {
 
     if (!eglChooseConfig_p(potatoBridge.eglDisplay, attribs, &config, 1, &num_configs))
     {
-        printf("EGLBridge: Error couldn't get an EGL visual config: %s\n", eglGetError_p());
+        printf("EGLBridge: Error couldn't get an EGL visual config: %04x\n", eglGetError_p());
         return 0;
     }
 
@@ -135,7 +144,7 @@ int virglInit() {
 
     if (!eglGetConfigAttrib_p(potatoBridge.eglDisplay, config, EGL_NATIVE_VISUAL_ID, &vid))
     {
-        printf("EGLBridge: Error eglGetConfigAttrib() failed: %s\n", eglGetError_p());
+        printf("EGLBridge: Error eglGetConfigAttrib() failed: %04x\n", eglGetError_p());
         return 0;
     }
 
@@ -147,7 +156,7 @@ int virglInit() {
 
     if (!potatoBridge.eglSurface)
     {
-        printf("EGLBridge: Error eglCreateWindowSurface failed: %p\n", eglGetError_p());
+        printf("EGLBridge: Error eglCreateWindowSurface failed: %04x\n", eglGetError_p());
         return 0;
     }
 
@@ -170,11 +179,13 @@ int virglInit() {
             EGL_NONE
     };
 
-    EGLContext* ctx = eglCreateContext_p(potatoBridge.eglDisplay, config, NULL, ctx_attribs);
+    EGLContext ctx = eglCreateContext_p(potatoBridge.eglDisplay, config, NULL, ctx_attribs);
     printf("VirGL: created EGL context %p\n", ctx);
+    if (ctx == EGL_NO_CONTEXT) return 0;
 
     pthread_t t;
-    pthread_create(&t, NULL, egl_make_current, (void *)ctx);
+    if (pthread_create(&t, NULL, egl_make_current, ctx) != 0) return 0;
+    pthread_detach(t);
     usleep(100*1000); // need enough time for the server to init
 
     if (OSMesaCreateContext_p == NULL)
@@ -183,7 +194,7 @@ int virglInit() {
         return 0;
     }
 
-    return 0;
+    return 1;
 }
 
 void *virglCreateContext(void *contextSrc) {

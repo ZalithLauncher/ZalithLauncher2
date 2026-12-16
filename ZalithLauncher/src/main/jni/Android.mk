@@ -28,6 +28,8 @@ LOCAL_SRC_FILES := \
     ctxbridges/osmesa_loader.c \
     ctxbridges/swap_interval_no_egl.c \
     ctxbridges/virgl_bridge.c \
+    ctxbridges/virgl_server.c \
+    ctxbridges/virgl_egl_bridge.c \
     environ/environ.c \
     glfw/event_wait.c \
     glfw/glfw_event_wait.c \
@@ -43,6 +45,13 @@ ifeq ($(TARGET_ARCH_ABI),arm64-v8a)
 LOCAL_CFLAGS += -DADRENO_POSSIBLE
 LOCAL_LDLIBS += -lEGL -lGLESv2
 endif
+include $(BUILD_SHARED_LIBRARY)
+
+
+include $(CLEAR_VARS)
+LOCAL_MODULE := glxshim
+LOCAL_SRC_FILES := ctxbridges/glxshim.c
+LOCAL_SHARED_LIBRARIES := pojavexec
 include $(BUILD_SHARED_LIBRARY)
 
 

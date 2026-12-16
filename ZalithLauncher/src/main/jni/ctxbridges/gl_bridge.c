@@ -1,4 +1,5 @@
 #include <EGL/egl.h>
+#include <EGL/eglext.h>
 #include <android/log.h>
 #include <android/native_window.h>
 #include <android/native_window_jni.h>
@@ -38,7 +39,7 @@ static EGLContext bridge_eglCreateContext(EGLDisplay dpy, EGLConfig config, EGLC
 }
 
 bool gl_init() {
-    dlsym_EGL();
+    if (!dlsym_EGL()) return false;
     g_EglDisplay = eglGetDisplay_p(EGL_DEFAULT_DISPLAY);
 
     if (g_EglDisplay == EGL_NO_DISPLAY)
@@ -76,6 +77,7 @@ static void gl4esi_get_display_dimensions(int* width, int* height) {
 gl_render_window_t* gl_init_context(gl_render_window_t *share) {
     gl_render_window_t* bundle = malloc(sizeof(gl_render_window_t));
     memset(bundle, 0, sizeof(gl_render_window_t));
+    bool desktop_gl = pojav_environ->desktop_gl;
     EGLint egl_attributes[] = { EGL_BLUE_SIZE, 8,
                     EGL_GREEN_SIZE, 8,
                     EGL_RED_SIZE, 8,
@@ -84,7 +86,7 @@ gl_render_window_t* gl_init_context(gl_render_window_t *share) {
                     EGL_SURFACE_TYPE,
                     EGL_WINDOW_BIT|EGL_PBUFFER_BIT,
                     EGL_RENDERABLE_TYPE,
-                    EGL_OPENGL_ES2_BIT,
+                    desktop_gl ? EGL_OPENGL_BIT : EGL_OPENGL_ES2_BIT,
                     EGL_NONE
                     };
     EGLint num_configs = 0;
@@ -111,7 +113,7 @@ gl_render_window_t* gl_init_context(gl_render_window_t *share) {
     {
         EGLBoolean bindResult;
 
-        if (!strncmp(getenv("POJAV_RENDERER"), "opengles3_desktopgl", 19))
+        if (desktop_gl)
         {
             printf("EGLBridge: Binding to OpenGL\n");
             bindResult = eglBindAPI_p(EGL_OPENGL_API);
@@ -126,7 +128,14 @@ gl_render_window_t* gl_init_context(gl_render_window_t *share) {
     int libgl_es = libgl_es_str != NULL ? (int) strtol(libgl_es_str, NULL, 0) : 2;
     if (libgl_es < 0 || libgl_es > INT16_MAX) libgl_es = 2;
     const EGLint egl_context_attributes[] = { EGL_CONTEXT_CLIENT_VERSION, libgl_es, EGL_NONE };
-    bundle->context = bridge_eglCreateContext(g_EglDisplay, bundle->config, share == NULL ? EGL_NO_CONTEXT : share->context, egl_context_attributes);
+    const EGLint desktop_context_attributes[] = {
+        EGL_CONTEXT_MAJOR_VERSION_KHR, 3, EGL_CONTEXT_MINOR_VERSION_KHR, 2,
+        EGL_CONTEXT_OPENGL_PROFILE_MASK_KHR, EGL_CONTEXT_OPENGL_COMPATIBILITY_PROFILE_BIT_KHR,
+        EGL_NONE
+    };
+    bundle->context = bridge_eglCreateContext(g_EglDisplay, bundle->config,
+            share == NULL ? EGL_NO_CONTEXT : share->context,
+            desktop_gl ? desktop_context_attributes : egl_context_attributes);
 
     if (bundle->context == EGL_NO_CONTEXT)
     {
@@ -261,6 +270,24 @@ void gl_setup_window() {
 
 void gl_swap_interval(int swapInterval) {
     eglSwapInterval_p(g_EglDisplay, swapInterval);
+}
+
+void gl_terminate(void) {
+    if (g_EglDisplay == EGL_NO_DISPLAY) return;
+    bridge_eglMakeCurrent(g_EglDisplay, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+    if (currentBundle) {
+        if (currentBundle->surface) eglDestroySurface_p(g_EglDisplay, currentBundle->surface);
+        if (sfpew_eglDestroyContext_p) sfpew_eglDestroyContext_p(g_EglDisplay, currentBundle->context);
+        else eglDestroyContext_p(g_EglDisplay, currentBundle->context);
+        if (currentBundle->nativeSurface) ANativeWindow_release(currentBundle->nativeSurface);
+        if (pojav_environ->mainWindowBundle == (basic_render_window_t *)currentBundle)
+            pojav_environ->mainWindowBundle = NULL;
+        free(currentBundle);
+        currentBundle = NULL;
+    }
+    eglTerminate_p(g_EglDisplay);
+    eglReleaseThread_p();
+    g_EglDisplay = EGL_NO_DISPLAY;
 }
 
 JNIEXPORT void JNICALL

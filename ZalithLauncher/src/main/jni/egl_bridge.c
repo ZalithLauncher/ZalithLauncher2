@@ -42,9 +42,6 @@
 // This means that you are forced to have this function/variable for ABI compatibility
 #define ABI_COMPAT __attribute__((unused))
 
-EGLConfig config;
-struct PotatoBridge potatoBridge;
-
 // MC 最近一次请求的交换间隔；-1 表示尚未请求
 static int lastSwapInterval = -1;
 
@@ -57,27 +54,10 @@ extern jboolean ensureGlfwNativeBridgeInitialized(JNIEnv *env);
 EXTERNAL_API void pojavTerminate() {
     printf("EGLBridge: Terminating\n");
 
-    switch (pojav_environ->config_renderer) {
-        case RENDERER_GL4ES: {
-            EGLBoolean (*terminate_make_current)(EGLDisplay, EGLSurface, EGLSurface, EGLContext) =
-                    sfpew_eglMakeCurrent_p != NULL ? sfpew_eglMakeCurrent_p : eglMakeCurrent_p;
-            terminate_make_current(potatoBridge.eglDisplay, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
-            eglDestroySurface_p(potatoBridge.eglDisplay, potatoBridge.eglSurface);
-            EGLBoolean (*terminate_destroy_context)(EGLDisplay, EGLContext) =
-                    sfpew_eglDestroyContext_p != NULL ? sfpew_eglDestroyContext_p : eglDestroyContext_p;
-            terminate_destroy_context(potatoBridge.eglDisplay, potatoBridge.eglContext);
-            eglTerminate_p(potatoBridge.eglDisplay);
-            eglReleaseThread_p();
-
-            potatoBridge.eglContext = EGL_NO_CONTEXT;
-            potatoBridge.eglDisplay = EGL_NO_DISPLAY;
-            potatoBridge.eglSurface = EGL_NO_SURFACE;
-        } break;
-
-            //case RENDERER_VIRGL:
-        case RENDERER_VK_ZINK: {
-            // Nothing to do here
-        } break;
+    if (pojav_environ->config_renderer == RENDERER_MESA_GALLIUM_VIRGL) {
+        virglEglTerminate();
+    } else if (pojav_environ->mesa || pojav_environ->config_renderer == RENDERER_GL4ES) {
+        gl_terminate();
     }
 }
 
@@ -99,10 +79,12 @@ Java_com_movtery_zalithlauncher_bridge_ZLBridge_releaseBridgeWindow(ABI_COMPAT J
 }
 
 EXTERNAL_API void* pojavGetCurrentContext() {
-    if (pojav_environ->config_renderer == RENDERER_VIRGL)
+    if (pojav_environ->config_renderer == RENDERER_OSMESA_GALLIUM_VIRGL)
         return virglGetCurrentContext();
 
-    return br_get_current();
+    if (pojav_environ->config_renderer == RENDERER_MESA_GALLIUM_VIRGL)
+        return virglEglGetCurrentContext();
+    return br_get_current ? br_get_current() : NULL;
 }
 
 static void set_vulkan_ptr(void* ptr) {
@@ -135,68 +117,80 @@ void load_vulkan() {
     set_vulkan_ptr(vulkanPtr);
 }
 
-int pojavInitOpenGL() {
+int pojavConfigureRenderer(void) {
     const char *renderer = getenv("POJAV_RENDERER");
+    pojav_environ->renderer_configured = false;
+    pojav_environ->mesa = false;
+    pojav_environ->osmesa = false;
+    pojav_environ->desktop_gl = false;
+    pojav_environ->gles = false;
+    pojav_environ->zink = false;
+    pojav_environ->config_renderer = 0;
+    if (!renderer) return -1;
 
-    if (!strncmp("opengles", renderer, 8))
-    {
-        pojav_environ->config_renderer = RENDERER_GL4ES;
-        if (!strcmp(renderer, "opengles3_desktopgl_zink_kopper")) {
-            load_vulkan();
-            setenv("GALLIUM_DRIVER", "zink", 1);
-            setenv("MESA_ANDROID_NO_KMS_SWRAST", "1", 1);
+    bool custom = !strcmp(renderer, "mesa_custom") || !strcmp(renderer, "osmesa_custom");
+    pojav_environ->mesa = !strcmp(renderer, "mesa_custom") || !strncmp(renderer, "mesa_gallium_", 13);
+    pojav_environ->osmesa = !strcmp(renderer, "osmesa_custom") || !strncmp(renderer, "osmesa_gallium_", 15);
+    const char *driver = NULL;
+    if (custom) {
+        driver = getenv("GALLIUM_DRIVER_PLUGIN");
+        if (!driver || !*driver) {
+            fprintf(stderr, "%s requires GALLIUM_DRIVER_PLUGIN\n", renderer);
+            return -1;
         }
-        set_gl_bridge_tbl();
+    } else if (pojav_environ->mesa) {
+        driver = renderer + 13;
+    } else if (pojav_environ->osmesa) {
+        driver = renderer + 15;
     }
-
-    if (!strcmp(renderer, "custom_gallium"))
-    {
-        pojav_environ->config_renderer = RENDERER_VK_ZINK;
-        load_vulkan();
-        set_osm_bridge_tbl();
+    if (driver && *driver) {
+        pojav_environ->desktop_gl = true;
+        if (!strcmp(driver, "virgl") || !strcmp(driver, "virpipe")) {
+            pojav_environ->config_renderer = pojav_environ->mesa
+                    ? RENDERER_MESA_GALLIUM_VIRGL : RENDERER_OSMESA_GALLIUM_VIRGL;
+            setenv("GALLIUM_DRIVER", "virpipe", 1);
+            if (pojav_environ->mesa) setenv("MESA_LOADER_DRIVER_OVERRIDE", "virpipe", 0);
+        } else {
+            pojav_environ->config_renderer = pojav_environ->mesa
+                    ? RENDERER_MESA_CUSTOM : RENDERER_OSMESA_CUSTOM;
+            setenv("GALLIUM_DRIVER", driver, 1);
+            if (!strcmp(driver, "zink")) {
+                pojav_environ->zink = true;
+                if (pojav_environ->mesa) pojav_environ->config_renderer = RENDERER_MESA_GALLIUM_ZINK;
+                setenv("MESA_LOADER_DRIVER_OVERRIDE", "zink", 0);
+            } else if (!strcmp(driver, "freedreno")) {
+                if (pojav_environ->mesa) pojav_environ->config_renderer = RENDERER_MESA_GALLIUM_FREEDRENO;
+                setenv("MESA_LOADER_DRIVER_OVERRIDE", "kgsl", 0);
+            }
+        }
+    } else if (!strncmp(renderer, "opengles", 8)) {
+        pojav_environ->config_renderer = RENDERER_GL4ES;
+        pojav_environ->desktop_gl = !strncmp(renderer, "opengles3_desktopgl", 19);
+        pojav_environ->gles = !pojav_environ->desktop_gl;
+    } else {
+        fprintf(stderr, "Unsupported renderer: %s\n", renderer);
+        return -1;
     }
+    pojav_environ->renderer_configured = true;
+    return 0;
+}
 
-    if (!strcmp(renderer, "vulkan_zink"))
-    {
-        pojav_environ->config_renderer = RENDERER_VK_ZINK;
-        load_vulkan();
-        setenv("GALLIUM_DRIVER", "zink", 1);
-        set_osm_bridge_tbl();
+int pojavInitOpenGL() {
+    if (pojavConfigureRenderer() != 0) return -1;
+    if (pojav_environ->config_renderer == RENDERER_MESA_GALLIUM_VIRGL)
+        return virglEglInit() ? 0 : -1;
+    if (pojav_environ->config_renderer == RENDERER_OSMESA_GALLIUM_VIRGL) {
+        setenv("OSMESA_NO_FLUSH_FRONTBUFFER", "1", 0);
+        setenv("MESA_GL_VERSION_OVERRIDE", "4.3", 0);
+        setenv("MESA_GLSL_VERSION_OVERRIDE", "430", 0);
+        if (!loadSymbolsVirGL()) return -1;
+        return virglInit() ? 0 : -1;
     }
-
-    if (!strcmp(renderer, "gallium_freedreno"))
-    {
-        pojav_environ->config_renderer = RENDERER_VK_ZINK;
-        load_vulkan();
-        setenv("MESA_LOADER_DRIVER_OVERRIDE", "kgsl", 1);
-        setenv("GALLIUM_DRIVER", "freedreno", 1);
-        set_osm_bridge_tbl();
-    }
-
-    if (!strcmp(renderer, "gallium_panfrost"))
-    {
-        pojav_environ->config_renderer = RENDERER_VK_ZINK;
-        setenv("GALLIUM_DRIVER", "panfrost", 1);
-        setenv("MESA_DISK_CACHE_SINGLE_FILE", "1", 1);
-        set_osm_bridge_tbl();
-    }
-
-    if (!strcmp(renderer, "gallium_virgl"))
-    {
-        pojav_environ->config_renderer = RENDERER_VIRGL;
-        setenv("GALLIUM_DRIVER", "virpipe", 1);
-        setenv("OSMESA_NO_FLUSH_FRONTBUFFER", "1", false);
-        setenv("MESA_GL_VERSION_OVERRIDE", "4.3", 1);
-        setenv("MESA_GLSL_VERSION_OVERRIDE", "430", 1);
-        if (!strcmp(getenv("OSMESA_NO_FLUSH_FRONTBUFFER"), "1"))
-            printf("VirGL: OSMesa buffer flush is DISABLED!\n");
-        loadSymbolsVirGL();
-        virglInit();
-        return 0;
-    }
-
-    if (br_init()) br_setup_window();
-
+    if (pojav_environ->zink) load_vulkan();
+    if (pojav_environ->osmesa) set_osm_bridge_tbl();
+    else set_gl_bridge_tbl();
+    if (!br_init || !br_init()) return -1;
+    if (br_setup_window) br_setup_window();
     return 0;
 }
 
@@ -230,7 +224,7 @@ EXTERNAL_API int pojavInit() {
     pojav_environ->savedHeight = ANativeWindow_getHeight(pojav_environ->pojavWindow);
     ANativeWindow_setBuffersGeometry(pojav_environ->pojavWindow,pojav_environ->savedWidth,pojav_environ->savedHeight,AHARDWAREBUFFER_FORMAT_R8G8B8X8_UNORM);
     updateMonitorSize(pojav_environ->savedWidth, pojav_environ->savedHeight);
-    pojavInitOpenGL();
+    if (pojavInitOpenGL() != 0) return 0;
     // 垂直同步开关关闭时主动切入异步模式，解除帧率对屏幕刷新率的锁定；开启时交由 MC 的交换间隔调用决定
     if (pojav_environ->config_renderer != RENDERER_VULKAN && !getenv("POJAV_VSYNC_IN_ZINK")) {
         setNativeWindowSwapInterval(pojav_environ->pojavWindow, 0);
@@ -247,12 +241,8 @@ EXTERNAL_API void pojavSetWindowHint(int hint, int value) {
             // pojavInitVulkan();
             break;
         case GLFW_OPENGL_API: {
-            const char *renderer = getenv("POJAV_RENDERER");
-            if (!strncmp("opengles", renderer, 8)) {
-                pojav_environ->config_renderer = RENDERER_GL4ES;
-            } else if (!strcmp(renderer, "vulkan_zink")) {
-                pojav_environ->config_renderer = RENDERER_VK_ZINK;
-            }
+            if (pojav_environ->config_renderer == RENDERER_VULKAN)
+                pojav_environ->config_renderer = 0;
             /* Nothing to do: initialization is called in pojavCreateContext */
             // pojavInitOpenGL();
             break;
@@ -265,14 +255,18 @@ EXTERNAL_API void pojavSetWindowHint(int hint, int value) {
 
 EXTERNAL_API void pojavSwapBuffers() {
     calculateFPS();
-
-    if (pojav_environ->config_renderer == RENDERER_VK_ZINK
-     || pojav_environ->config_renderer == RENDERER_GL4ES)
-    {
-        br_swap_buffers();
+    if (pojav_environ->config_renderer == RENDERER_MESA_GALLIUM_VIRGL) {
+        virglEglSwapBuffers();
+        return;
     }
 
-    if (pojav_environ->config_renderer == RENDERER_VIRGL)
+    if (pojav_environ->config_renderer == RENDERER_OSMESA_CUSTOM
+     || pojav_environ->config_renderer == RENDERER_GL4ES || pojav_environ->mesa)
+    {
+        if (br_swap_buffers) br_swap_buffers();
+    }
+
+    if (pojav_environ->config_renderer == RENDERER_OSMESA_GALLIUM_VIRGL)
     {
         virglSwapBuffers();
     }
@@ -280,13 +274,18 @@ EXTERNAL_API void pojavSwapBuffers() {
 }
 
 EXTERNAL_API void pojavMakeCurrent(void* window) {
-    if (pojav_environ->config_renderer == RENDERER_VK_ZINK
-     || pojav_environ->config_renderer == RENDERER_GL4ES)
+    if (pojav_environ->sdl_window) return;
+    if (pojav_environ->config_renderer == RENDERER_MESA_GALLIUM_VIRGL) {
+        virglEglMakeCurrent(window);
+        return;
+    }
+    if (pojav_environ->config_renderer == RENDERER_OSMESA_CUSTOM
+     || pojav_environ->config_renderer == RENDERER_GL4ES || pojav_environ->mesa)
     {
-        br_make_current((basic_render_window_t*)window);
+        if (br_make_current) br_make_current((basic_render_window_t*)window);
     }
 
-    if (pojav_environ->config_renderer == RENDERER_VIRGL)
+    if (pojav_environ->config_renderer == RENDERER_OSMESA_GALLIUM_VIRGL)
     {
         virglMakeCurrent(window);
     }
@@ -297,10 +296,12 @@ EXTERNAL_API void* pojavCreateContext(void* contextSrc) {
     if (pojav_environ->config_renderer == RENDERER_VULKAN)
         return (void *) pojav_environ->pojavWindow;
 
-    if (pojav_environ->config_renderer == RENDERER_VIRGL)
+    if (pojav_environ->config_renderer == RENDERER_OSMESA_GALLIUM_VIRGL)
         return virglCreateContext(contextSrc);
 
-    return br_init_context((basic_render_window_t*)contextSrc);
+    if (pojav_environ->config_renderer == RENDERER_MESA_GALLIUM_VIRGL)
+        return virglEglCreateContext(contextSrc);
+    return br_init_context ? br_init_context((basic_render_window_t*)contextSrc) : NULL;
 }
 
 void* maybe_load_vulkan() {
@@ -360,14 +361,18 @@ Java_org_lwjgl_vulkan_VK_getVulkanDriverHandle(ABI_COMPAT JNIEnv *env, ABI_COMPA
 
 EXTERNAL_API void pojavSwapInterval(int interval) {
     lastSwapInterval = interval;
-
-    if (pojav_environ->config_renderer == RENDERER_VK_ZINK
-     || pojav_environ->config_renderer == RENDERER_GL4ES)
-    {
-        br_swap_interval(interval);
+    if (pojav_environ->config_renderer == RENDERER_MESA_GALLIUM_VIRGL) {
+        virglEglSwapInterval(interval);
+        return;
     }
 
-    if (pojav_environ->config_renderer == RENDERER_VIRGL)
+    if (pojav_environ->config_renderer == RENDERER_OSMESA_CUSTOM
+     || pojav_environ->config_renderer == RENDERER_GL4ES || pojav_environ->mesa)
+    {
+        if (br_swap_interval) br_swap_interval(interval);
+    }
+
+    if (pojav_environ->config_renderer == RENDERER_OSMESA_GALLIUM_VIRGL)
     {
         virglSwapInterval(interval);
     }

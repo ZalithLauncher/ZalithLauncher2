@@ -380,7 +380,6 @@ private fun ActionsLayout(
                 arm = armModel,
                 yaw = Math.toRadians(35.0).toFloat(),
                 nameTag = if (wardrobeState != null) account?.username else null,
-                allowNameTagOverflow = wardrobeState == null,
                 nameTagClearance = wardrobeState != null
             )
         }

@@ -321,7 +321,6 @@ pub extern "system" fn Java_com_movtery_petlib_PetLibNative_nativeSetNameTag<'lo
     _class: JClass,
     ptr: jlong,
     bytes: JByteArray,
-    allow_overflow: jboolean,
 ) -> JString<'local> {
     let error = guard(|| {
         // SAFETY: 句柄由宿主渲染线程独占使用。
@@ -329,11 +328,7 @@ pub extern "system" fn Java_com_movtery_petlib_PetLibNative_nativeSetNameTag<'lo
             return Some("Invalid model handle.".to_string());
         };
         let data = read_bytes(&mut env, &bytes);
-        let result = model.set_name_tag(data.as_deref());
-        if result.is_ok() {
-            model.set_name_tag_overflow(allow_overflow != 0);
-        }
-        result.err()
+        model.set_name_tag(data.as_deref()).err()
     });
     error_or_null(&mut env, error)
 }

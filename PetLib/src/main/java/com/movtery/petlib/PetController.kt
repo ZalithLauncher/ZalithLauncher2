@@ -93,9 +93,6 @@ class PetController(
     @Volatile
     private var nameTagText: String? = null
 
-    @Volatile
-    private var nameTagAllowOverflow = true
-
     private val nameTagGeneration = AtomicLong(0)
 
     private var frameCallback: Choreographer.FrameCallback? = null
@@ -162,53 +159,46 @@ class PetController(
 
     /**
      * 设置单行 NameTag
-     * @param allowOverflow false 时自动收缩公告板，避免四角越出视图
      */
     fun setNameTag(
         text: String?,
-        onError: ((String) -> Unit)? = null,
-        allowOverflow: Boolean = true
+        onError: ((String) -> Unit)? = null
     ) {
         val normalized = text?.replace('\r', ' ')?.replace('\n', ' ')?.takeUnless { it.isBlank() }
-        updateNameTag(normalized, onError, allowOverflow)
+        updateNameTag(normalized, onError)
     }
 
     /** 清除 NameTag */
     fun clearNameTag() {
-        updateNameTag(null, null, nameTagAllowOverflow)
+        updateNameTag(null, null)
     }
 
     @Synchronized
     private fun updateNameTag(
         text: String?,
-        onError: ((String) -> Unit)?,
-        allowOverflow: Boolean
+        onError: ((String) -> Unit)?
     ) {
         val previousText = nameTagText
-        val previousAllowOverflow = nameTagAllowOverflow
-        if (previousText == text && previousAllowOverflow == allowOverflow) return
+        if (previousText == text) return
         nameTagText = text
-        nameTagAllowOverflow = allowOverflow
         val generation = nameTagGeneration.incrementAndGet()
         post {
             if (generation != nameTagGeneration.get()) return@post
             try {
                 if (previousText != text) {
-                    PetLibNative.nativeSetNameTag(ptr, null, allowOverflow)
+                    PetLibNative.nativeSetNameTag(ptr, null)
                 }
                 val png = text?.let { PetNameTagBitmap.compose(it) }
                 if (generation != nameTagGeneration.get()) return@post
-                val error = PetLibNative.nativeSetNameTag(ptr, png, allowOverflow)
+                val error = PetLibNative.nativeSetNameTag(ptr, png)
                 if (error != null && generation == nameTagGeneration.get()) {
                     nameTagText = if (previousText != text) null else previousText
-                    nameTagAllowOverflow = previousAllowOverflow
                     Log.w(TAG, "NameTag rejected: $error")
                     onError?.invoke(error)
                 }
             } catch (error: Exception) {
                 if (generation == nameTagGeneration.get()) {
                     nameTagText = if (previousText != text) null else previousText
-                    nameTagAllowOverflow = previousAllowOverflow
                     Log.w(TAG, "NameTag composition failed", error)
                     onError?.invoke(error.message ?: "NameTag composition failed.")
                 }

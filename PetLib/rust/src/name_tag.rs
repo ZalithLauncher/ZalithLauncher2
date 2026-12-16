@@ -93,47 +93,6 @@ pub(crate) fn billboard(
     ))
 }
 
-/// 在距离 1 的视图基上测量四角，求公告板完全进入视图所需的距离。
-pub(crate) fn required_distance(
-    data: &ModelData,
-    skeleton: &Skeleton,
-    texture: &Texture,
-    outer_layer: bool,
-    view: &ViewBasis,
-) -> Option<f32> {
-    let size = view.size();
-    let ax = size.x * 0.5;
-    let ay = size.y * 0.5;
-    if !size.is_finite() || ax <= 0. || ay <= 0. {
-        return None;
-    }
-    let board = billboard(data, skeleton, texture, outer_layer, view)?;
-    let mut min = Vec2::splat(f32::INFINITY);
-    let mut max = Vec2::splat(f32::NEG_INFINITY);
-    for (vertex, _) in board.vertices() {
-        let point = view.project_view(vertex).0.truncate();
-        if !point.is_finite() {
-            return None;
-        }
-        min = min.min(point);
-        max = max.max(point);
-    }
-    // 正交投影的屏幕偏移随 1/d 缩放；只有正比值构成收缩约束。
-    let constraints = [
-        (ax - min.x) / ax,
-        (max.x - ax) / ax,
-        (ay - min.y) / ay,
-        (max.y - ay) / ay,
-    ];
-    let mut required: f32 = 0.;
-    for distance in constraints {
-        if distance.is_finite() && distance > 0. {
-            required = required.max(distance);
-        }
-    }
-    Some(required)
-}
-
 /// 把公告板作为无拾取、无光照的两个三角形追加到 CPU 帧。
 pub(crate) fn collect(
     skeleton: &Skeleton,

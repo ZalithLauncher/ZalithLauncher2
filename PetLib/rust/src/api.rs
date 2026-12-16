@@ -79,7 +79,6 @@ pub struct PetModel {
     skin_texture: Arc<Texture>,
     cape: Option<Arc<Texture>>,
     name_tag: Option<Arc<Texture>>,
-    allow_name_tag_overflow: bool,
     /// NameTag 叠加前的人物 alpha，避免公告板参与命中测试。
     hit_alpha: Vec<u8>,
     /// 材质索引对应的纹理；仅在皮肤、披风或臂型变化时重建。
@@ -121,7 +120,6 @@ impl PetModel {
             skin_texture,
             cape: None,
             name_tag: None,
-            allow_name_tag_overflow: true,
             hit_alpha: Vec::new(),
             textures,
             lighting: Lighting::new(&LightingParams::default()),
@@ -184,11 +182,6 @@ impl PetModel {
         self.name_tag = texture.map(Arc::new);
         self.hit_alpha.clear();
         Ok(())
-    }
-
-    /// false 时自动增加相机距离，使 NameTag 四角留在视图内。
-    pub fn set_name_tag_overflow(&mut self, allow: bool) {
-        self.allow_name_tag_overflow = allow;
     }
 
     pub fn set_lighting(&mut self, params: LightingParams) {
@@ -381,29 +374,6 @@ impl PetModel {
         result
     }
 
-    fn camera_distance_for_frame(&self, view: Vec2) -> f32 {
-        if self.allow_name_tag_overflow {
-            return self.camera_distance;
-        }
-        let Some(texture) = self.name_tag.as_deref() else {
-            return self.camera_distance;
-        };
-        let unit_view = render::legacy_basis_with_camera(
-            view,
-            1.,
-            self.name_tag_clearance.current,
-        );
-        let required = crate::name_tag::required_distance(
-            self.skeleton.model.as_ref(),
-            &self.skeleton,
-            texture,
-            self.outer_layer,
-            &unit_view,
-        )
-        .unwrap_or(0.);
-        self.camera_distance.max(required)
-    }
-
     fn render_impl(
         &mut self,
         width: usize,
@@ -423,7 +393,7 @@ impl PetModel {
         }
         let view = Vec2::new(width as f32, height as f32);
         self.advance_name_tag_clearance(dt);
-        let camera_distance = self.camera_distance_for_frame(view);
+        let camera_distance = self.camera_distance;
         self.skeleton.update_with_rig(
             &GazeRig::legacy_with_camera(
                 view,
@@ -485,7 +455,7 @@ impl PetModel {
         }
         let view = Vec2::new(width as f32, height as f32);
         self.advance_name_tag_clearance(dt);
-        let camera_distance = self.camera_distance_for_frame(view);
+        let camera_distance = self.camera_distance;
         self.skeleton.update_with_rig(
             &GazeRig::legacy_with_camera(
                 view,
@@ -859,25 +829,6 @@ mod tests {
             .write_to(&mut Cursor::new(&mut png), image::ImageFormat::Png)
             .unwrap();
         png
-    }
-
-    fn projected_name_tag_corners(model: &PetModel, view: Vec2, distance: f32) -> [Vec3; 4] {
-        let basis = render::legacy_basis_with_camera(
-            view,
-            distance,
-            model.name_tag_clearance.current,
-        );
-        let board = crate::name_tag::billboard(
-            &model.skeleton.model,
-            &model.skeleton,
-            model.name_tag.as_deref().unwrap(),
-            model.outer_layer,
-            &basis,
-        )
-        .unwrap();
-        board
-            .vertices()
-            .map(|(vertex, _)| basis.project_view(vertex).0)
     }
 
     #[test]
@@ -1463,65 +1414,6 @@ mod tests {
             assert!(y >= previous - 1e-6, "not monotonic at {i}: {previous} -> {y}");
             assert!((0. ..=1.).contains(&y), "out of range at {i}: {y}");
             previous = y;
-        }
-    }
-
-    #[test]
-    fn name_tag_overflow_default_is_byte_identical_to_explicit_true() {
-        let (width, height) = (256usize, 512usize);
-        let png = name_tag_png(128, 2);
-        let render = |allow_overflow: Option<bool>| {
-            let mut model = test_model();
-            model.set_super_sample(1.);
-            model.set_name_tag(Some(&png)).unwrap();
-            if let Some(allow) = allow_overflow {
-                model.set_name_tag_overflow(allow);
-            }
-            let mut out = vec![0u8; width * height * 4];
-            model.render(width, height, 0., 0., &mut out).unwrap();
-            out
-        };
-        let baseline = render(None);
-        assert_eq!(baseline, render(Some(true)));
-        assert_ne!(baseline, render(Some(false)));
-    }
-
-    #[test]
-    fn name_tag_fit_distance_contains_wide_top_and_horizontal_overflow() {
-        for (width, height, texture_width, texture_height, horizontal, top) in [
-            (256usize, 512usize, 128u32, 2u32, true, false),
-            (64, 64, 2, 2, false, true),
-        ] {
-            let view = Vec2::new(width as f32, height as f32);
-            let mut model = test_model();
-            model.set_super_sample(1.);
-            let mut out = vec![0u8; width * height * 4];
-            model.render(width, height, 0., 0., &mut out).unwrap();
-            model
-                .set_name_tag(Some(&name_tag_png(texture_width, texture_height)))
-                .unwrap();
-            model.set_name_tag_overflow(false);
-
-            let initial = projected_name_tag_corners(&model, view, 1.);
-            if horizontal {
-                assert!(initial.iter().any(|point| point.x < 0.));
-                assert!(initial.iter().any(|point| point.x > view.x));
-            }
-            if top {
-                assert!(initial.iter().any(|point| point.y < 0.));
-            }
-            let required = model.camera_distance_for_frame(view);
-            assert!(required > 1., "fit distance must increase: {required}");
-            let fitted = projected_name_tag_corners(&model, view, required);
-            for point in fitted {
-                assert!(point.x >= -0.01 && point.x <= view.x + 0.01, "x={} width={}", point.x, view.x);
-                assert!(point.y >= -0.01 && point.y <= view.y + 0.01, "y={} height={}", point.y, view.y);
-            }
-            let supersampled = model.camera_distance_for_frame(view * 2.);
-            assert!((supersampled - required).abs() < 1e-4);
-            model.render(width, height, 0., 0., &mut out).unwrap();
-            model.set_camera_distance(required + 1.);
-            assert_eq!(model.camera_distance_for_frame(view), required + 1.);
         }
     }
 

@@ -69,7 +69,7 @@ final class PetLibNative {
      * @param nameTag 预合成的非预乘 RGBA PNG；null 清除。
      * @return 返回错误消息，null 表示成功
      */
-    static native String nativeSetNameTag(long ptr, byte[] nameTag, boolean allowOverflow);
+    static native String nativeSetNameTag(long ptr, byte[] nameTag);
 
     static native void nativeSetLighting(long ptr, float azimuth, float elevation, float brightness, float softness);
 

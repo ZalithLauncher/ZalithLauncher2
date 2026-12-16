@@ -136,6 +136,8 @@ data class WardrobeUiState(
     /** 选中槽的预览；未选中时回退到账号当前皮肤。 */
     val preview: WardrobePreview = WardrobePreview(),
     val applying: Boolean = false,
+    /** 是否显示应用高清皮肤前的警告弹窗。 */
+    val hdWarning: Boolean = false,
     /** 编辑器状态；null 表示编辑器未打开。 */
     val editor: WardrobeEditorState? = null,
     /** 删除确认状态；null 表示未打开删除弹窗。 */

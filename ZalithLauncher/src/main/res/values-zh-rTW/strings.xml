@@ -494,6 +494,9 @@
     <string name="wardrobe_default_library">預設皮膚庫</string>
     <string name="wardrobe_online_library">線上皮膚庫</string>
     <string name="wardrobe_hd_requires_offline">微軟帳號並不支援使用高畫質皮膚，這是官方的硬性要求。</string>
+    <string name="wardrobe_hd_warning_title">高畫質皮膚警告</string>
+    <string name="wardrobe_hd_warning_message">原版 Minecraft 無法正常顯示高畫質皮膚，進入遊戲後可能出現顯示錯誤。若要在遊戲中正常使用，請為對應遊戲版本安裝高畫質皮膚支援模組，如 CustomSkinLoader（萬用皮膚補丁，部分版本也可使用 OptiFine）。</string>
+    <string name="wardrobe_hd_warning_get_mod">取得 CustomSkinLoader：</string>
     <string name="wardrobe_add_skin">新增皮膚</string>
     <string name="wardrobe_delete_title">刪除皮膚？</string>
     <string name="wardrobe_delete_message">此皮膚將從共享皮膚庫中移除。</string>

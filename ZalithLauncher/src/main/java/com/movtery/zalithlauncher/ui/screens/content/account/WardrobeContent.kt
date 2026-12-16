@@ -69,6 +69,7 @@ import com.movtery.zalithlauncher.R
 import com.movtery.zalithlauncher.game.account.Account
 import com.movtery.zalithlauncher.game.account.getAccountTypeName
 import com.movtery.zalithlauncher.game.account.isMicrosoftAccount
+import com.movtery.zalithlauncher.game.download.addon.platform.Platform
 import com.movtery.zalithlauncher.ui.components.ExpandableCard
 import com.movtery.zalithlauncher.ui.components.LittleTextLabel
 import com.movtery.zalithlauncher.ui.components.MarqueeText
@@ -76,6 +77,7 @@ import com.movtery.zalithlauncher.ui.components.SimpleAlertDialog
 import com.movtery.zalithlauncher.ui.components.animated
 import com.movtery.zalithlauncher.ui.components.rememberAnimatedContext
 import com.movtery.zalithlauncher.ui.screens.content.elements.PlayerFace
+import com.movtery.zalithlauncher.ui.screens.main.control_editor.InfoLayoutTextItem
 import com.movtery.zalithlauncher.ui.theme.cardTitleColor
 import com.movtery.zalithlauncher.ui.theme.itemColor
 import com.movtery.zalithlauncher.ui.theme.onItemColor
@@ -83,11 +85,17 @@ import com.movtery.zalithlauncher.viewmodel.AccountManageViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 
+/** CustomSkinLoader 在 Modrinth 上的项目 ID */
+private const val CSL_MODRINTH_PROJECT_ID = "idMHQ4n2"
+/** CustomSkinLoader 在 CurseForge 上的项目 ID */
+private const val CSL_CURSEFORGE_PROJECT_ID = "286924"
+
 @Composable
 fun WardrobeContent(
     isVisible: Boolean,
     viewModel: AccountManageViewModel,
     state: WardrobeUiState,
+    onOpenProjectPage: (projectId: String, platform: Platform) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val ctx = rememberAnimatedContext(isVisible = isVisible)
@@ -290,6 +298,39 @@ fun WardrobeContent(
             onConfirm = viewModel::confirmDelete,
             onCancel = viewModel::dismissDelete,
             onDismissRequest = viewModel::dismissDelete
+        )
+    }
+
+    if (state.hdWarning) {
+        val openProject = { projectId: String, platform: Platform ->
+            viewModel.dismissHdWarning()
+            onOpenProjectPage(projectId, platform)
+        }
+        SimpleAlertDialog(
+            title = stringResource(R.string.wardrobe_hd_warning_title),
+            text = {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(text = stringResource(R.string.wardrobe_hd_warning_message))
+                    Text(text = stringResource(R.string.wardrobe_hd_warning_get_mod))
+                    InfoLayoutTextItem(
+                        modifier = Modifier.fillMaxWidth(),
+                        title = Platform.MODRINTH.displayName,
+                        onClick = { openProject(CSL_MODRINTH_PROJECT_ID, Platform.MODRINTH) }
+                    )
+                    InfoLayoutTextItem(
+                        modifier = Modifier.fillMaxWidth(),
+                        title = Platform.CURSEFORGE.displayName,
+                        onClick = { openProject(CSL_CURSEFORGE_PROJECT_ID, Platform.CURSEFORGE) }
+                    )
+                }
+            },
+            confirmText = stringResource(R.string.generic_anyway),
+            onConfirm = viewModel::confirmHdWarning,
+            onCancel = viewModel::dismissHdWarning,
+            onDismissRequest = viewModel::dismissHdWarning
         )
     }
 }

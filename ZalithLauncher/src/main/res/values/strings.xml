@@ -1033,6 +1033,12 @@
     <string name="wardrobe_online_library">Online Skins</string>
     <!-- Tooltip shown below the selected HD skin slot for Microsoft accounts -->
     <string name="wardrobe_hd_requires_offline">Microsoft accounts cannot use HD skins, this is an official requirement.</string>
+    <!-- Title of the warning dialog shown before applying an HD skin to an offline account -->
+    <string name="wardrobe_hd_warning_title">HD Skin Warning</string>
+    <!-- Message explaining that vanilla Minecraft cannot render HD skins without a supporting mod -->
+    <string name="wardrobe_hd_warning_message">Vanilla Minecraft cannot display HD skins properly, so the skin may look broken in game. To use it in game, install an HD skin support mod for the target game version, such as CustomSkinLoader (OptiFine also works for some versions).</string>
+    <!-- Label above the Modrinth and CurseForge links that open the CustomSkinLoader project pages -->
+    <string name="wardrobe_hd_warning_get_mod">Get CustomSkinLoader:</string>
     <!-- Label of the card in the skin library that opens the skin file picker -->
     <string name="wardrobe_add_skin">Add Skin</string>
     <!-- Title of the wardrobe skin deletion confirmation dialog -->

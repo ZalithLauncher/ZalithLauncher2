@@ -559,6 +559,9 @@
     <string name="wardrobe_default_library">默认皮肤库</string>
     <string name="wardrobe_online_library">在线皮肤库</string>
     <string name="wardrobe_hd_requires_offline">微软账号并不支持使用高清皮肤，这是官方的硬性要求。</string>
+    <string name="wardrobe_hd_warning_title">高清皮肤警告</string>
+    <string name="wardrobe_hd_warning_message">原版 Minecraft 无法正常显示高清皮肤，进入游戏后可能出现显示错误。若要在游戏中正常使用，请为对应游戏版本安装高清皮肤支持模组，如 CustomSkinLoader（万用皮肤补丁，部分版本也可使用 OptiFine）。</string>
+    <string name="wardrobe_hd_warning_get_mod">获取 CustomSkinLoader：</string>
     <string name="wardrobe_add_skin">添加皮肤</string>
     <string name="wardrobe_delete_title">删除皮肤？</string>
     <string name="wardrobe_delete_message">此皮肤将从共享皮肤库中移除。</string>

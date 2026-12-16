@@ -478,6 +478,31 @@ class AccountManageViewModel @AssistedInject constructor(
         val account = _wardrobeUiState.value.account ?: return
         val slot = _wardrobeUiState.value.selectedSlot ?: return
         if (!canApplyWardrobeSlot(account, slot)) return
+        if (slot.hd) {
+            // 应用高清皮肤前先警告
+            _wardrobeUiState.update { it.copy(hdWarning = true) }
+            return
+        }
+        launchApply(account, slot)
+    }
+
+    /** 确认高清皮肤警告，继续应用当前选中的槽位 */
+    fun confirmHdWarning() {
+        if (!_wardrobeUiState.value.hdWarning) return
+        _wardrobeUiState.update { it.copy(hdWarning = false) }
+        val account = _wardrobeUiState.value.account ?: return
+        val slot = _wardrobeUiState.value.selectedSlot ?: return
+        if (!canApplyWardrobeSlot(account, slot)) return
+        launchApply(account, slot)
+    }
+
+    /** 取消高清皮肤警告，不执行任何操作 */
+    fun dismissHdWarning() {
+        _wardrobeUiState.update { it.copy(hdWarning = false) }
+    }
+
+    private fun launchApply(account: Account, slot: WardrobeSlot) {
+        if (applyJob?.isActive == true) return
         applyJob = viewModelScope.launch {
             _wardrobeUiState.update { it.copy(applying = true) }
             try {

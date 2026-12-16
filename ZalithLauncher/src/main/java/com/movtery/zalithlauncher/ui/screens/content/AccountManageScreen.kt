@@ -58,6 +58,8 @@ import com.movtery.zalithlauncher.game.account.isMicrosoftLogging
 import com.movtery.zalithlauncher.game.account.wardrobe.AccountSkinStore
 import com.movtery.zalithlauncher.game.account.wardrobe.ResolvedAccountSkin
 import com.movtery.zalithlauncher.game.account.wardrobe.toArmModel
+import com.movtery.zalithlauncher.game.download.addon.platform.Platform
+import com.movtery.zalithlauncher.game.download.addon.platform.PlatformClasses
 import com.movtery.zalithlauncher.ui.AndroidStringText
 import com.movtery.zalithlauncher.ui.androidText
 import com.movtery.zalithlauncher.ui.base.BaseScreen
@@ -231,6 +233,13 @@ private fun AccountManageContent(
     val wardrobeMode = contentKey is NormalNavKey.AccountManager.Wardrobe
     val activeWardrobeState = wardrobeUiState.takeIf { wardrobeMode }
 
+    val openProjectPage = { projectId: String, platform: Platform ->
+        backStackViewModel.mainScreen.removeAndNavigateTo(
+            NestedNavKey.AddonInfo::class,
+            NestedNavKey.AddonInfo(platform, projectId, PlatformClasses.MOD)
+        )
+    }
+
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val wide = maxWidth >= 600.dp
         if (wide) {
@@ -256,6 +265,7 @@ private fun AccountManageContent(
                     profileUiState = profileUiState,
                     viewModel = viewModel,
                     wardrobeUiState = wardrobeUiState,
+                    onOpenProjectPage = openProjectPage,
                     actions = actions
                 )
             }
@@ -283,6 +293,7 @@ private fun AccountManageContent(
                     profileUiState = profileUiState,
                     viewModel = viewModel,
                     wardrobeUiState = wardrobeUiState,
+                    onOpenProjectPage = openProjectPage,
                     actions = actions
                 )
             }
@@ -769,6 +780,7 @@ private fun AccountNavigation(
     profileUiState: AccountManageViewModel.ProfileUiState,
     viewModel: AccountManageViewModel,
     wardrobeUiState: WardrobeUiState,
+    onOpenProjectPage: (projectId: String, platform: Platform) -> Unit,
     actions: AccountActions
 ) {
     val context = LocalContext.current
@@ -843,6 +855,7 @@ private fun AccountNavigation(
                             isVisible = contentVisible,
                             viewModel = viewModel,
                             state = wardrobeUiState,
+                            onOpenProjectPage = onOpenProjectPage
                         )
                     }
                 }

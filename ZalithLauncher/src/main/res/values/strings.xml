@@ -810,6 +810,8 @@
     <string name="game_menu_option_force_close_text">Forcing the currently running game to close may cause save data corruption or prevent settings from being saved. Avoid this action unless necessary.</string>
     <!-- Button in the in-game menu to toggle the game log output view -->
     <string name="game_menu_option_switch_log">Log Output</string>
+    <string name="game_menu_start_recording">Start screen recording</string>
+    <string name="game_menu_stop_recording">Stop screen recording</string>
     <!-- Button in the in-game menu to switch the text input method; also an event option in the control editor -->
     <string name="game_menu_option_input_method">Switch Input Method</string>
     <!-- Switch in the in-game menu, auto-showing the input method when the game uses SDL -->

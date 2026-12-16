@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.movtery.zalithlauncher.game.recorder.ScreenRecorderState
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.movtery.inputmap.keycodes.ControlEventKeycode
@@ -776,6 +777,11 @@ fun GameScreen(
             onOpenNoteWeaver = {
                 viewModel.gameMenuState = MenuState.HIDE
                 eventViewModel.sendEvent(EventViewModel.Event.Game.OpenNoteWeaver)
+            },
+            isRecording = ScreenRecorderState.isRecording.collectAsStateWithLifecycle().value,
+            onToggleRecording = {
+                viewModel.gameMenuState = MenuState.HIDE
+                eventViewModel.sendEvent(EventViewModel.Event.Game.ToggleRecording)
             },
             enableTerracotta = MiscSettings.enableTerracotta.state,
             onOpenTerracottaMenu = { terracottaViewModel.openMenu() },

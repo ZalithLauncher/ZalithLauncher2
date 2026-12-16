@@ -27,6 +27,7 @@ import android.graphics.Bitmap
 import android.graphics.SurfaceTexture
 import android.hardware.display.DisplayManager
 import android.os.Build
+import android.media.projection.MediaProjectionManager
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.Display
@@ -40,6 +41,7 @@ import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.annotation.Keep
 import androidx.compose.foundation.background
@@ -124,6 +126,8 @@ import com.movtery.zalithlauncher.setting.MiscSettings
 import com.movtery.zalithlauncher.setting.RendererSettings
 import com.movtery.zalithlauncher.setting.enums.ResolutionRule
 import com.movtery.zalithlauncher.terracotta.TerracottaVPNService
+import com.movtery.zalithlauncher.game.recorder.ScreenRecorderService
+import com.movtery.zalithlauncher.game.recorder.ScreenRecorderState
 import com.movtery.zalithlauncher.ui.base.BaseAppCompatActivity
 import com.movtery.zalithlauncher.ui.base.ObserveFullScreenSetting
 import com.movtery.zalithlauncher.ui.components.rememberBoxSize
@@ -436,6 +440,16 @@ class VMViewModel : ViewModel() {
 }
 
 class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener {
+    /** 申请屏幕录制授权，通过后启动录屏服务 */
+    private val recordPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val data = result.data
+        if (result.resultCode == RESULT_OK && data != null) {
+            ScreenRecorderService.start(this, result.resultCode, data)
+        }
+    }
+
     override fun isIgnoreNotch(): Boolean = RendererSettings.gameFullScreen.getValue()
 
     private val errorViewModel: ErrorViewModel by viewModels()
@@ -534,6 +548,15 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener {
                     }
                     is EventViewModel.Event.Game.OpenNoteWeaver -> {
                         noteWeaverViewModel.openPlayer()
+                    }
+                    is EventViewModel.Event.Game.ToggleRecording -> {
+                        if (ScreenRecorderState.isRecording.value) {
+                            ScreenRecorderService.stop(this@VMActivity)
+                        } else {
+                            getSystemService(MediaProjectionManager::class.java)?.let {
+                                recordPermissionLauncher.launch(it.createScreenCaptureIntent())
+                            }
+                        }
                     }
                     is EventViewModel.Event.Game.SwitchIme -> {
                         vmViewModel.textInputMode = event.mode ?: vmViewModel.textInputMode.switch()

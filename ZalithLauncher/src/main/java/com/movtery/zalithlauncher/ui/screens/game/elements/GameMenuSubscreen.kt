@@ -114,6 +114,8 @@ fun GameMenuSubscreen(
     onForceClose: () -> Unit,
     onSwitchLog: () -> Unit,
     onOpenNoteWeaver: () -> Unit,
+    isRecording: Boolean,
+    onToggleRecording: () -> Unit,
     enableTerracotta: Boolean,
     onOpenTerracottaMenu: () -> Unit,
     onRefreshWindowSize: () -> Unit,
@@ -200,6 +202,8 @@ fun GameMenuSubscreen(
                 onForceClose = onForceClose,
                 onSwitchLog = onSwitchLog,
                 onOpenNoteWeaver = onOpenNoteWeaver,
+                isRecording = isRecording,
+                onToggleRecording = onToggleRecording,
                 enableTerracotta = enableTerracotta,
                 onOpenTerracottaMenu = onOpenTerracottaMenu,
                 onRefreshWindowSize = onRefreshWindowSize,
@@ -214,6 +218,8 @@ private fun GameActionContent(
     onForceClose: () -> Unit,
     onSwitchLog: () -> Unit,
     onOpenNoteWeaver: () -> Unit,
+    isRecording: Boolean,
+    onToggleRecording: () -> Unit,
     enableTerracotta: Boolean,
     onOpenTerracottaMenu: () -> Unit,
     onRefreshWindowSize: () -> Unit,
@@ -275,6 +281,20 @@ private fun GameActionContent(
                 modifier = Modifier.fillMaxWidth(),
                 text = "NoteWeaver",
                 onClick = onOpenNoteWeaver,
+                color = color,
+                contentColor = contentColor,
+            )
+        }
+
+        //录屏
+        item {
+            MenuTextButton(
+                modifier = Modifier.fillMaxWidth(),
+                text = stringResource(
+                    if (isRecording) R.string.game_menu_stop_recording
+                    else R.string.game_menu_start_recording
+                ),
+                onClick = onToggleRecording,
                 color = color,
                 contentColor = contentColor,
             )

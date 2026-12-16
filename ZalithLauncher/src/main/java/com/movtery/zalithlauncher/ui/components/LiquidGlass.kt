@@ -15,6 +15,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardColors
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -27,6 +28,8 @@ import androidx.compose.ui.unit.dp
 import com.movtery.zalithlauncher.setting.LauncherSettings
 import com.movtery.zalithlauncher.setting.enums.isLauncherInDarkTheme
 import com.movtery.zalithlauncher.ui.screens.content.elements.backgroundGlass
+import com.movtery.zalithlauncher.ui.theme.cardTitleColor
+import com.movtery.zalithlauncher.ui.theme.itemColor
 
 /**
  * 液态玻璃：半透明灰色底色
@@ -42,8 +45,33 @@ fun liquidGlassTint(): Color =
  */
 @Composable
 fun liquidGlassItemColor(): Color =
-    if (isLauncherInDarkTheme()) Color.White.copy(alpha = 0.10f)
+    if (!liquidGlassEnabled()) itemColor(influencedByBackground = false)
+    else if (isLauncherInDarkTheme()) Color.White.copy(alpha = 0.10f)
     else Color.White.copy(alpha = 0.45f)
+
+/**
+ * 菜单标题栏底色，关闭液态玻璃时回到原来的半透明 surface
+ */
+@Composable
+fun liquidGlassTitleColor(): Color =
+    if (liquidGlassEnabled()) liquidGlassItemColor() else cardTitleColor()
+
+/**
+ * 是否启用了液态玻璃外观
+ */
+@Composable
+fun liquidGlassEnabled(): Boolean = LauncherSettings.liquidGlass.state
+
+/**
+ * 液态玻璃表面：毛玻璃模糊 + 顶部高光，用在没有 Card 的地方
+ */
+@Composable
+fun Modifier.liquidGlassSurface(
+    tint: Color = liquidGlassTint(),
+    blur: Int = LauncherSettings.backgroundBlur.state
+): Modifier = this
+    .backgroundGlass(blur, tint, true)
+    .background(liquidGlassSheen())
 
 /**
  * 液态玻璃：玻璃边缘的高光描边（左上亮、右下暗）
@@ -60,7 +88,7 @@ fun liquidGlassBorder(): BorderStroke {
 }
 
 @Composable
-private fun liquidGlassSheen(): Brush {
+fun liquidGlassSheen(): Brush {
     val dark = isLauncherInDarkTheme()
     return Brush.verticalGradient(
         listOf(
@@ -80,8 +108,29 @@ fun LiquidGlassCard(
     tint: Color = liquidGlassTint(),
     blur: Int = LauncherSettings.backgroundBlur.state,
     border: BorderStroke? = liquidGlassBorder(),
+    solidInfluencedByBackground: Boolean = true,
+    solidColors: CardColors? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    if (!liquidGlassEnabled()) {
+        if (solidColors != null) {
+            BackgroundCard(
+                modifier = modifier,
+                influencedByBackground = solidInfluencedByBackground,
+                shape = shape,
+                colors = solidColors,
+                content = content
+            )
+        } else {
+            BackgroundCard(
+                modifier = modifier,
+                influencedByBackground = solidInfluencedByBackground,
+                shape = shape,
+                content = content
+            )
+        }
+        return
+    }
     Card(
         modifier = modifier,
         shape = shape,
@@ -93,9 +142,7 @@ fun LiquidGlassCard(
         border = border
     ) {
         Column(
-            modifier = Modifier
-                .backgroundGlass(blur, tint, true)
-                .background(liquidGlassSheen()),
+            modifier = Modifier.liquidGlassSurface(tint, blur),
             content = content
         )
     }
@@ -111,10 +158,22 @@ fun LiquidGlassCard(
     tint: Color = liquidGlassTint(),
     blur: Int = LauncherSettings.backgroundBlur.state,
     border: BorderStroke? = liquidGlassBorder(),
+    solidInfluencedByBackground: Boolean = true,
     onClick: () -> Unit,
     enabled: Boolean = true,
     content: @Composable @UiComposable ColumnScope.() -> Unit
 ) {
+    if (!liquidGlassEnabled()) {
+        BackgroundCard(
+            modifier = modifier,
+            influencedByBackground = solidInfluencedByBackground,
+            shape = shape,
+            onClick = onClick,
+            enabled = enabled,
+            content = content
+        )
+        return
+    }
     Card(
         modifier = modifier,
         shape = shape,
@@ -129,9 +188,7 @@ fun LiquidGlassCard(
         enabled = enabled
     ) {
         Column(
-            modifier = Modifier
-                .backgroundGlass(blur, tint, true)
-                .background(liquidGlassSheen()),
+            modifier = Modifier.liquidGlassSurface(tint, blur),
             content = content
         )
     }

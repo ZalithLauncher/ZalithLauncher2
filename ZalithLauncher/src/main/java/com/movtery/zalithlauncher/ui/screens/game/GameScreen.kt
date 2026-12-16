@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.movtery.zalithlauncher.game.recorder.ScreenRecorderState
+import com.movtery.zalithlauncher.ui.components.LiquidGlassCard
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.movtery.inputmap.keycodes.ControlEventKeycode
@@ -921,9 +922,9 @@ private fun GameInfoBox(
         exit = fadeOut(),
         modifier = modifier
     ) {
-        BackgroundCard(
+        LiquidGlassCard(
             modifier = modifier,
-            influencedByBackground = false,
+            solidInfluencedByBackground = false,
             shape = MaterialTheme.shapes.extraLarge
         ) {
             Row {

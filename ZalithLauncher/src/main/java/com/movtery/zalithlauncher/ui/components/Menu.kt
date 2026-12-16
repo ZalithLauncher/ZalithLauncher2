@@ -171,6 +171,7 @@ fun MenuSubscreen(
                 LiquidGlassCard(
                     shape = shape,
                     modifier = Modifier.fillMaxSize(),
+                    solidInfluencedByBackground = false,
                     content = content
                 )
             }
@@ -234,6 +235,11 @@ fun DualMenuSubscreen(
                 LiquidGlassCard(
                     shape = shape,
                     modifier = Modifier.fillMaxSize(),
+                    solidInfluencedByBackground = false,
+                    solidColors = CardDefaults.cardColors(
+                        containerColor = backgroundColor(),
+                        contentColor = onBackgroundColor()
+                    ),
                     content = {
                         leftMenuTitle?.let { titleLayout ->
                             MenuTitleLayout(titleLayout, titleHeight)
@@ -266,6 +272,11 @@ fun DualMenuSubscreen(
                 LiquidGlassCard(
                     shape = shape,
                     modifier = Modifier.fillMaxSize(),
+                    solidInfluencedByBackground = false,
+                    solidColors = CardDefaults.cardColors(
+                        containerColor = backgroundColor(),
+                        contentColor = onBackgroundColor()
+                    ),
                     content = {
                         rightMenuTitle?.let { titleLayout ->
                             MenuTitleLayout(titleLayout, titleHeight)
@@ -287,7 +298,7 @@ private fun MenuTitleLayout(
         modifier = Modifier
             .height(height)
             .fillMaxWidth(),
-        color = liquidGlassItemColor(),
+        color = liquidGlassTitleColor(),
         contentColor = onCardColor()
     ) {
         Box(

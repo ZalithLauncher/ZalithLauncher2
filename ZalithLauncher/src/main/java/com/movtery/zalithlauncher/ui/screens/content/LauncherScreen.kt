@@ -91,6 +91,7 @@ import com.movtery.zalithlauncher.setting.enums.ActionMenuSide
 import com.movtery.zalithlauncher.ui.base.BaseScreen
 import com.movtery.zalithlauncher.ui.components.AnimatedDirection
 import com.movtery.zalithlauncher.ui.components.BackgroundCard
+import com.movtery.zalithlauncher.ui.components.LiquidGlassCard
 import com.movtery.zalithlauncher.ui.components.CutoutBox
 import com.movtery.zalithlauncher.ui.components.MarqueeText
 import com.movtery.zalithlauncher.ui.components.PetModelView
@@ -595,7 +596,7 @@ private fun ActionMenuContent(
             val accShape = rememberSettingsCardShape(CardPosition.Top)
             val bottomShape = rememberSettingsCardShape(CardPosition.Bottom)
 
-            BackgroundCard(
+            LiquidGlassCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .guideNode(
@@ -633,7 +634,7 @@ private fun ActionMenuContent(
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 if (isRefreshing) {
-                    BackgroundCard(
+                    LiquidGlassCard(
                         modifier = Modifier.fillMaxWidth(),
                         shape = bottomShape,
                     ) {
@@ -646,7 +647,7 @@ private fun ActionMenuContent(
                 } else {
                     // 版本图标
                     version?.let {
-                        BackgroundCard(
+                        LiquidGlassCard(
                             modifier = Modifier.fillMaxHeight(),
                             shape = rememberSettingsCardShape(CardPosition.BottomStart),
                         ) {
@@ -678,7 +679,7 @@ private fun ActionMenuContent(
                         }
                     }
 
-                    BackgroundCard(
+                    LiquidGlassCard(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight(),

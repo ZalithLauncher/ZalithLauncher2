@@ -40,6 +40,11 @@ object LauncherSettings : SettingsRegistry() {
     )
 
     /**
+     * 液态玻璃外观，关闭后使用原来的实色卡片
+     */
+    val liquidGlass = boolSetting("liquidGlass", true)
+
+    /**
      * 自定义颜色主题色
      */
     val launcherCustomColor = intSetting("launcherCustomColor", Color.Blue.toArgb())

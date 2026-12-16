@@ -73,6 +73,9 @@ import com.movtery.zalithlauncher.ui.screens.content.home.server.ServerCardManag
 import com.movtery.zalithlauncher.ui.screens.content.home.server.ServerCardSettingsHost
 import com.movtery.zalithlauncher.ui.screens.content.home.version.VersionCardManager
 import com.movtery.zalithlauncher.ui.theme.cardColor
+import com.movtery.zalithlauncher.ui.components.liquidGlassEnabled
+import com.movtery.zalithlauncher.ui.components.liquidGlassSurface
+import com.movtery.zalithlauncher.ui.components.liquidGlassTint
 import com.movtery.zalithlauncher.ui.theme.onCardColor
 import kotlinx.coroutines.flow.distinctUntilChanged
 
@@ -226,14 +229,18 @@ fun HomeGrid(
 
             CardGrid(
                 state = state,
-                containerColor = cardColor(),
+                containerColor = if (liquidGlassEnabled()) liquidGlassTint() else cardColor(),
                 contentColor = onCardColor(),
                 cardBackground = { base ->
-                    base.backgroundGlass(
-                        blur = LauncherSettings.backgroundBlur.state,
-                        color = cardColor(),
-                        enabled = true
-                    )
+                    if (liquidGlassEnabled()) {
+                        base.liquidGlassSurface()
+                    } else {
+                        base.backgroundGlass(
+                            blur = LauncherSettings.backgroundBlur.state,
+                            color = cardColor(),
+                            enabled = true
+                        )
+                    }
                 },
             )
         }

@@ -759,7 +759,6 @@
     <string name="microphone_check_no_permissions">Izin Mikrofon Tidak Diberikan ke Launcher</string>
     <string name="game_menu_option_replacement_control">Ganti Layout Kontrol</string>
     <string name="account_change_skin_failed_to_import">Gagal menyimpan file target dalam cache</string>
-    <string name="account_change_skin_invalid">Ukuran piksel skin tidak valid, seharusnya 64x32 piksel atau 64x64 piksel</string>
     <string name="account_change_skin_uploading">Mengunggah file skin</string>
     <string name="account_change_skin_failed_to_upload">(%d) Gagal mengunggah file skin</string>
     <string name="account_change_skin_update_local">Perbarui skin lokal</string>

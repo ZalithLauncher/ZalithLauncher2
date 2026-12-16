@@ -25,10 +25,13 @@ import com.movtery.zalithlauncher.coroutine.TaskSystem
 import com.movtery.zalithlauncher.database.AppDatabase
 import com.movtery.zalithlauncher.game.account.auth_server.data.AuthServer
 import com.movtery.zalithlauncher.game.account.auth_server.data.AuthServerDao
+import com.movtery.zalithlauncher.game.account.wardrobe.AccountSkinStore
 import com.movtery.zalithlauncher.setting.MiscSettings
 import com.movtery.zalithlauncher.ui.androidText
 import com.movtery.zalithlauncher.utils.logging.Logger
 import com.movtery.zalithlauncher.utils.network.isNetworkAvailable
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -36,9 +39,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import org.apache.commons.io.FileUtils
-import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.CopyOnWriteArrayList
 
 private const val TAG = "AccountManager"
 
@@ -110,6 +110,16 @@ object AccountsManager {
         }
 
         refreshCurrentAccountState()
+
+        runCatching {
+            AccountSkinStore.migrateLegacySkins(loadedAccounts).forEach { failure ->
+                Logger.error(TAG, "Failed to migrate legacy skin: ${failure.account.username}", failure.error)
+            }
+        }.onFailure { e ->
+            if (e is CancellationException) throw e
+            Logger.error(TAG, "Failed to migrate legacy skins", e)
+        }
+        AccountSkinStore.syncOnlineOnColdStart(loadedAccounts)
 
         Logger.info(TAG, "Loaded ${_accounts.size} accounts")
     }
@@ -261,13 +271,40 @@ object AccountsManager {
     }
 
     /**
+     * 保存账号但不更改当前账号，数据库异常由调用方处理
+     */
+    suspend fun suspendSaveAccountWithoutSwitching(account: Account) {
+        runCatching {
+            accountDao.saveAccount(account)
+        }.onFailure { e ->
+            if (e is CancellationException) throw e
+            Logger.error(TAG, "Failed to save account: ${account.username}", e)
+            throw e
+        }
+
+        val index = _accounts.indexOfFirst { it.uniqueUUID == account.uniqueUUID }
+        if (index >= 0) _accounts[index] = account else _accounts.add(account)
+        _accounts.sortWith(compareBy<Account>(
+            { it.accountTypePriority() },
+            { it.username },
+        ))
+        _accountsFlow.value = _accounts.toList()
+        refreshCurrentAccountState()
+        Logger.info(TAG, "Saved account without switching: ${account.username}")
+    }
+
+    /**
      * 从数据库中删除账号，并刷新
      */
     fun deleteAccount(account: Account) {
         scope.launch {
             accountDao.deleteAccount(account)
-            val skinFile = account.getSkinFile()
-            FileUtils.deleteQuietly(skinFile)
+            runCatching {
+                AccountSkinStore.removeAccount(account)
+            }.onFailure { e ->
+                if (e is CancellationException) throw e
+                Logger.error(TAG, "Failed to remove the account skins: ${account.username}", e)
+            }
             suspendReloadAccounts()
         }
     }

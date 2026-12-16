@@ -434,6 +434,29 @@ mod tests {
     }
 
     #[test]
+    fn builtin_models_keep_legacy_clips_and_add_wardrobe_idle() {
+        for arm in [ArmModel::Classic, ArmModel::Slim] {
+            let data = builtin_data(arm).unwrap();
+            let names: Vec<&str> = data.clips.iter().map(|clip| clip.name.as_str()).collect();
+            assert_eq!(
+                names,
+                [
+                    "CINEMA_4D_Main",
+                    "idle",
+                    "idle_sub_1",
+                    "idle_sub_2",
+                    "idle_sub_3",
+                    "interact",
+                    "wardrobe_idle"
+                ]
+            );
+            let wardrobe = data.clip("wardrobe_idle").unwrap();
+            assert!(wardrobe.duration > 0.9);
+            assert_eq!(wardrobe.channels.len(), 8);
+        }
+    }
+
+    #[test]
     fn draw_list_walks_tree_with_material_mapping() {
         let data = builtin_data(ArmModel::Classic).unwrap();
         // 13 个 primitive（12 皮肤 + 1 披风）

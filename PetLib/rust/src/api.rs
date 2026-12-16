@@ -4,9 +4,9 @@ use std::sync::Arc;
 
 use glam::{Vec2, Vec3};
 
-use crate::animation::AnimationId;
 #[cfg(target_os = "android")]
 use crate::android_gl::GlRenderer;
+use crate::animation::AnimationId;
 use crate::clip::clip_duration;
 use crate::lighting::Lighting;
 use crate::model::{self, ModelData};
@@ -38,6 +38,10 @@ pub struct PetModel {
     skin: Skin,
     skin_texture: Arc<Texture>,
     cape: Option<Arc<Texture>>,
+    name_tag: Option<Arc<Texture>>,
+    allow_name_tag_overflow: bool,
+    /// NameTag 叠加前的人物 alpha，避免公告板参与命中测试。
+    hit_alpha: Vec<u8>,
     /// 材质索引对应的纹理；仅在皮肤、披风或臂型变化时重建。
     textures: Vec<Option<Arc<Texture>>>,
     lighting: Lighting,
@@ -48,6 +52,8 @@ pub struct PetModel {
     super_sample: f32,
     /// 旧固定机位的相对距离；1 为原始取景
     camera_distance: f32,
+    /// 旧固定机位的竖直注视点偏移（模型像素）
+    camera_target_y_offset: f32,
     #[cfg(target_os = "android")]
     gl_renderer: Option<GlRenderer>,
     #[cfg(target_os = "android")]
@@ -74,6 +80,9 @@ impl PetModel {
             skin,
             skin_texture,
             cape: None,
+            name_tag: None,
+            allow_name_tag_overflow: true,
+            hit_alpha: Vec::new(),
             textures,
             lighting: Lighting::new(&LightingParams::default()),
             lighting_params: LightingParams::default(),
@@ -81,6 +90,7 @@ impl PetModel {
             outer_layer: true,
             super_sample: 2.,
             camera_distance: 1.,
+            camera_target_y_offset: 0.,
             #[cfg(target_os = "android")]
             gl_renderer: None,
             #[cfg(target_os = "android")]
@@ -122,6 +132,25 @@ impl PetModel {
         Ok(())
     }
 
+    /// 设置预合成的 NameTag PNG；None 清除。纹理所含 RGBA 不得预乘。
+    pub fn set_name_tag(&mut self, bytes: Option<&[u8]>) -> Result<(), String> {
+        let texture = bytes.map(Texture::decode).transpose()?;
+        if texture
+            .as_ref()
+            .is_some_and(|texture| texture.width == 0 || texture.height == 0)
+        {
+            return Err("NameTag texture dimensions must be positive.".into());
+        }
+        self.name_tag = texture.map(Arc::new);
+        self.hit_alpha.clear();
+        Ok(())
+    }
+
+    /// false 时自动增加相机距离，使 NameTag 四角留在视图内。
+    pub fn set_name_tag_overflow(&mut self, allow: bool) {
+        self.allow_name_tag_overflow = allow;
+    }
+
     pub fn set_lighting(&mut self, params: LightingParams) {
         self.lighting_params = params;
     }
@@ -138,6 +167,11 @@ impl PetModel {
     /// 旧固定机位的相对距离：1 为原始取景，值越大模型越小。
     pub fn set_camera_distance(&mut self, value: f32) {
         self.camera_distance = value.max(1e-3);
+    }
+
+    /// 旧固定机位的竖直注视点偏移（模型像素），正值使画面向下平移；非有限值按 0 处理。
+    pub fn set_camera_target_y_offset(&mut self, offset_px: f32) {
+        self.camera_target_y_offset = if offset_px.is_finite() { offset_px } else { 0. };
     }
 
     pub fn set_outer_layer(&mut self, enabled: bool) {
@@ -188,6 +222,26 @@ impl PetModel {
         self.skeleton.stop_animation();
     }
 
+    /// 剪辑名列表（文档序）。
+    pub fn clip_names(&self) -> Vec<&str> {
+        self.skeleton
+            .model
+            .clips
+            .iter()
+            .map(|clip| clip.name.as_str())
+            .collect()
+    }
+
+    /// 取出动画对象（剪辑不存在时返回 None）。
+    pub fn animation(&mut self, name: &str) -> Option<Animation<'_>> {
+        let clip = self.skeleton.model.clip_index_of(name)?;
+        let index = self.skeleton.manual_slot(clip);
+        Some(Animation {
+            skeleton: &mut self.skeleton,
+            index,
+        })
+    }
+
     /// 点按压扁。
     pub fn squash_tap(&mut self, now: f32) {
         self.skeleton.squash_tap(now);
@@ -221,6 +275,75 @@ impl PetModel {
         result
     }
 
+    /// 以固定帧间隔离屏热身并输出最后一帧；默认不包含 NameTag。
+    pub fn render_still(
+        &mut self,
+        width: usize,
+        height: usize,
+        warmup_frames: usize,
+        frame_dt: f32,
+        out: &mut [u8],
+    ) -> Result<(), String> {
+        self.render_still_with_name_tag(width, height, warmup_frames, frame_dt, false, out)
+    }
+
+    /// 固定 dt 离屏出图，可选择叠加当前 NameTag。
+    pub fn render_still_with_name_tag(
+        &mut self,
+        width: usize,
+        height: usize,
+        warmup_frames: usize,
+        frame_dt: f32,
+        include_name_tag: bool,
+        out: &mut [u8],
+    ) -> Result<(), String> {
+        let saved = if include_name_tag {
+            None
+        } else {
+            self.name_tag.take()
+        };
+        let result = (|| {
+            let frame_dt = frame_dt.max(0.);
+            let frames = warmup_frames.max(1);
+            for frame in 0..frames {
+                let dt = if frames == 1 && warmup_frames == 0 {
+                    0.
+                } else {
+                    frame_dt
+                };
+                self.render(width, height, frame as f32 * frame_dt, dt, out)?;
+            }
+            Ok(())
+        })();
+        if !include_name_tag {
+            self.name_tag = saved;
+        }
+        result
+    }
+
+    fn camera_distance_for_frame(&self, view: Vec2) -> f32 {
+        if self.allow_name_tag_overflow {
+            return self.camera_distance;
+        }
+        let Some(texture) = self.name_tag.as_deref() else {
+            return self.camera_distance;
+        };
+        let unit_view = render::legacy_basis_with_camera(
+            view,
+            1.,
+            self.camera_target_y_offset,
+        );
+        let required = crate::name_tag::required_distance(
+            self.skeleton.model.as_ref(),
+            &self.skeleton,
+            texture,
+            self.outer_layer,
+            &unit_view,
+        )
+        .unwrap_or(0.);
+        self.camera_distance.max(required)
+    }
+
     fn render_impl(
         &mut self,
         width: usize,
@@ -239,8 +362,13 @@ impl PetModel {
             return Ok(());
         }
         let view = Vec2::new(width as f32, height as f32);
+        let camera_distance = self.camera_distance_for_frame(view);
         self.skeleton.update_with_rig(
-            &GazeRig::legacy_with_distance(view, self.camera_distance),
+            &GazeRig::legacy_with_camera(
+                view,
+                camera_distance,
+                self.camera_target_y_offset,
+            ),
             dt,
         );
         self.lighting.prepare(&self.lighting_params);
@@ -258,8 +386,31 @@ impl PetModel {
                 outer_layer: self.outer_layer,
             },
             &self.lighting,
-            self.camera_distance,
+            camera_distance,
+            self.camera_target_y_offset,
         );
+        if let Some(texture) = &self.name_tag {
+            self.hit_alpha.clear();
+            self.hit_alpha
+                .resize(self.frame.width * self.frame.height, 0);
+            for (alpha, pixel) in self
+                .hit_alpha
+                .iter_mut()
+                .zip(self.frame.pixels.chunks_exact(4))
+            {
+                *alpha = pixel[3];
+            }
+            self.frame.draw_name_tag(
+                skeleton,
+                texture,
+                self.outer_layer,
+                &self.lighting,
+                camera_distance,
+                self.camera_target_y_offset,
+            );
+        } else {
+            self.hit_alpha.clear();
+        }
         self.frame.present_into(out, width, height);
         Ok(())
     }
@@ -272,8 +423,13 @@ impl PetModel {
             return Err("OpenGL output dimensions must be positive.".into());
         }
         let view = Vec2::new(width as f32, height as f32);
+        let camera_distance = self.camera_distance_for_frame(view);
         self.skeleton.update_with_rig(
-            &GazeRig::legacy_with_distance(view, self.camera_distance),
+            &GazeRig::legacy_with_camera(
+                view,
+                camera_distance,
+                self.camera_target_y_offset,
+            ),
             dt,
         );
         self.lighting.prepare(&self.lighting_params);
@@ -288,8 +444,10 @@ impl PetModel {
             self.outer_layer,
             width,
             height,
-            self.camera_distance,
+            camera_distance,
+            self.camera_target_y_offset,
             self.super_sample,
+            self.name_tag.as_ref(),
         )?;
         self.gl_output_size = (width, height);
         self.gl_active = true;
@@ -339,7 +497,12 @@ impl PetModel {
         }
         let px = ((x * self.frame.width as f32) as usize).min(self.frame.width - 1);
         let py = ((y * self.frame.height as f32) as usize).min(self.frame.height - 1);
-        self.frame.pixels[(py * self.frame.width + px) * 4 + 3] != 0
+        let pixel = py * self.frame.width + px;
+        if self.hit_alpha.len() == self.frame.width * self.frame.height {
+            self.hit_alpha[pixel] != 0
+        } else {
+            self.frame.pixels[pixel * 4 + 3] != 0
+        }
     }
 
     /// 调试：当前帧各部件的种类（"skin"/"cape"）、尺寸与列主序变换矩阵。
@@ -622,6 +785,37 @@ mod tests {
 
     fn test_model() -> PetModel {
         PetModel::new(&skin_png(), None).unwrap()
+    }
+
+    fn name_tag_png(width: u32, height: u32) -> Vec<u8> {
+        let mut image = image::RgbaImage::new(width, height);
+        for pixel in image.pixels_mut() {
+            *pixel = image::Rgba([200, 100, 50, 255]);
+        }
+        let mut png = Vec::new();
+        image
+            .write_to(&mut Cursor::new(&mut png), image::ImageFormat::Png)
+            .unwrap();
+        png
+    }
+
+    fn projected_name_tag_corners(model: &PetModel, view: Vec2, distance: f32) -> [Vec3; 4] {
+        let basis = render::legacy_basis_with_camera(
+            view,
+            distance,
+            model.camera_target_y_offset,
+        );
+        let board = crate::name_tag::billboard(
+            &model.skeleton.model,
+            &model.skeleton,
+            model.name_tag.as_deref().unwrap(),
+            model.outer_layer,
+            &basis,
+        )
+        .unwrap();
+        board
+            .vertices()
+            .map(|(vertex, _)| basis.project_view(vertex).0)
     }
 
     #[test]
@@ -934,6 +1128,46 @@ mod tests {
         );
     }
 
+    #[test]
+    fn wardrobe_still_is_deterministic_and_stop_restarts() {
+        fn prepare(model: &mut PetModel) {
+            model.stop_animation();
+            model.set_tau(0.001, 0.001, 0.001, 0.001);
+            let mut clip = model.animation("wardrobe_idle").unwrap();
+            clip.set_loop(true);
+            clip.play(1.);
+        }
+
+        let (width, height) = (96usize, 192usize);
+        let mut first = test_model();
+        assert!(first.clip_names().contains(&"wardrobe_idle"));
+        prepare(&mut first);
+        let mut initial = vec![0u8; width * height * 4];
+        first
+            .render_still(width, height, 6, 1. / 60., &mut initial)
+            .unwrap();
+        assert!(initial.iter().skip(3).step_by(4).any(|&alpha| alpha != 0));
+
+        first.animation("wardrobe_idle").unwrap().stop();
+        first.animation("wardrobe_idle").unwrap().play(1.);
+        let mut replayed = vec![0u8; width * height * 4];
+        first
+            .render_still(width, height, 6, 1. / 60., &mut replayed)
+            .unwrap();
+
+        let mut second = test_model();
+        prepare(&mut second);
+        let mut fresh = vec![0u8; width * height * 4];
+        second
+            .render_still(width, height, 6, 1. / 60., &mut fresh)
+            .unwrap();
+        assert_eq!(
+            initial, replayed,
+            "stop must restart the clip from time zero"
+        );
+        assert_eq!(initial, fresh, "fixed-dt stills must be byte-identical");
+    }
+
     /// 手动层不影响 PetModel 现有路径（空手动表 = 逐位原路径）。
     #[test]
     fn petmodel_stream_unchanged_by_manual_layer() {
@@ -1031,6 +1265,7 @@ mod tests {
                 reference.width,
                 reference.height,
                 model.camera_distance,
+                model.camera_target_y_offset,
                 &mut scratch,
                 &mut textures,
                 &mut triangles,
@@ -1090,6 +1325,130 @@ mod tests {
             distant_count * 3 < base_count,
             "distance 2 should shrink the model: {base_count} -> {distant_count}"
         );
+    }
+
+    #[test]
+    fn camera_target_y_offset_zero_and_nan_preserve_render() {
+        let (w, h) = (96usize, 128usize);
+        let render = |offset: Option<f32>| {
+            let mut model = test_model();
+            model.set_super_sample(1.);
+            if let Some(offset) = offset {
+                model.set_camera_target_y_offset(offset);
+            }
+            let mut out = vec![0u8; w * h * 4];
+            model.render(w, h, 0., 0., &mut out).unwrap();
+            out
+        };
+        let baseline = render(None);
+        assert_eq!(baseline, render(Some(0.)));
+        assert_eq!(baseline, render(Some(f32::NAN)));
+        assert_ne!(baseline, render(Some(4.)));
+    }
+
+    #[test]
+    fn name_tag_overflow_default_is_byte_identical_to_explicit_true() {
+        let (width, height) = (256usize, 512usize);
+        let png = name_tag_png(128, 2);
+        let render = |allow_overflow: Option<bool>| {
+            let mut model = test_model();
+            model.set_super_sample(1.);
+            model.set_name_tag(Some(&png)).unwrap();
+            if let Some(allow) = allow_overflow {
+                model.set_name_tag_overflow(allow);
+            }
+            let mut out = vec![0u8; width * height * 4];
+            model.render(width, height, 0., 0., &mut out).unwrap();
+            out
+        };
+        let baseline = render(None);
+        assert_eq!(baseline, render(Some(true)));
+        assert_ne!(baseline, render(Some(false)));
+    }
+
+    #[test]
+    fn name_tag_fit_distance_contains_wide_top_and_horizontal_overflow() {
+        for (width, height, texture_width, texture_height, horizontal, top) in [
+            (256usize, 512usize, 128u32, 2u32, true, false),
+            (64, 64, 2, 2, false, true),
+        ] {
+            let view = Vec2::new(width as f32, height as f32);
+            let mut model = test_model();
+            model.set_super_sample(1.);
+            let mut out = vec![0u8; width * height * 4];
+            model.render(width, height, 0., 0., &mut out).unwrap();
+            model
+                .set_name_tag(Some(&name_tag_png(texture_width, texture_height)))
+                .unwrap();
+            model.set_name_tag_overflow(false);
+
+            let initial = projected_name_tag_corners(&model, view, 1.);
+            if horizontal {
+                assert!(initial.iter().any(|point| point.x < 0.));
+                assert!(initial.iter().any(|point| point.x > view.x));
+            }
+            if top {
+                assert!(initial.iter().any(|point| point.y < 0.));
+            }
+            let required = model.camera_distance_for_frame(view);
+            assert!(required > 1., "fit distance must increase: {required}");
+            let fitted = projected_name_tag_corners(&model, view, required);
+            for point in fitted {
+                assert!(point.x >= -0.01 && point.x <= view.x + 0.01, "x={} width={}", point.x, view.x);
+                assert!(point.y >= -0.01 && point.y <= view.y + 0.01, "y={} height={}", point.y, view.y);
+            }
+            let supersampled = model.camera_distance_for_frame(view * 2.);
+            assert!((supersampled - required).abs() < 1e-4);
+            model.render(width, height, 0., 0., &mut out).unwrap();
+            model.set_camera_distance(required + 1.);
+            assert_eq!(model.camera_distance_for_frame(view), required + 1.);
+        }
+    }
+
+    #[test]
+    fn name_tag_premultiplies_once_stays_unhit_and_clears() {
+        let (width, height) = (256usize, 512usize);
+        let mut model = test_model();
+        model.set_super_sample(1.);
+        let mut baseline = vec![0u8; width * height * 4];
+        model.render(width, height, 0., 0., &mut baseline).unwrap();
+
+        let mut image = image::RgbaImage::new(2, 2);
+        for pixel in image.pixels_mut() {
+            *pixel = image::Rgba([200, 100, 50, 64]);
+        }
+        let mut png = Vec::new();
+        image
+            .write_to(&mut Cursor::new(&mut png), image::ImageFormat::Png)
+            .unwrap();
+        model.set_name_tag(Some(&png)).unwrap();
+        let mut tagged = vec![0u8; width * height * 4];
+        model.render(width, height, 0., 0., &mut tagged).unwrap();
+
+        let anchor =
+            crate::name_tag::head_anchor(&model.skeleton.model, &model.skeleton, true).unwrap();
+        let view = render::legacy_basis_with_distance(Vec2::new(width as f32, height as f32), 1.);
+        let (point, _) = view.project_view(anchor);
+        let (x, y) = (point.x as usize, point.y as usize);
+        let offset = (y * width + x) * 4;
+        assert_eq!(&baseline[offset..offset + 4], &[0, 0, 0, 0]);
+        assert_eq!(&tagged[offset..offset + 4], &[50, 25, 13, 64]);
+        assert!(!model.hit_test(x as f32 / width as f32, y as f32 / height as f32));
+
+        let mut still = vec![0u8; width * height * 4];
+        model
+            .render_still(width, height, 0, 0., &mut still)
+            .unwrap();
+        assert_eq!(still, baseline, "still must omit NameTag by default");
+        model
+            .render_still_with_name_tag(width, height, 0, 0., true, &mut still)
+            .unwrap();
+        assert_eq!(still, tagged);
+
+        model.set_name_tag(None).unwrap();
+        let mut cleared = vec![0u8; width * height * 4];
+        model.render(width, height, 0., 0., &mut cleared).unwrap();
+        assert_eq!(cleared, baseline, "clearing must restore color and depth");
     }
 
     #[test]

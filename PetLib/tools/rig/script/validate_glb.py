@@ -10,7 +10,8 @@ import sys
 from pathlib import Path
 
 JOINTS = {"Body", "Head", "Left_Arm", "Right_Arm", "Left_Leg", "Right_Leg", "Cape"}
-CLIP_PREFIXES = ("idle", "idle_sub_", "interact")
+CLIP_PREFIXES = ("idle", "idle_sub_", "interact", "wardrobe_")
+LEGACY_CLIPS = {"CINEMA_4D_Main"}
 
 
 def read_glb(path: Path) -> dict:
@@ -64,7 +65,7 @@ def check(gltf: dict) -> list[str]:
         errors.append("no animations")
     for anim in animations:
         name = anim.get("name", "?")
-        if not name.startswith(CLIP_PREFIXES):
+        if name not in LEGACY_CLIPS and not name.startswith(CLIP_PREFIXES):
             errors.append(f"animation {name!r} does not follow clip naming ({CLIP_PREFIXES})")
         for ch in anim.get("channels", []):
             path = ch["target"]["path"]

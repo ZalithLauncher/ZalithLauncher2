@@ -2,7 +2,7 @@
 
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
-use jni::objects::{JByteArray, JClass, JObject, JString};
+use jni::objects::{JByteArray, JClass, JObject, JObjectArray, JString};
 use jni::sys::{jboolean, jfloat, jint, jlong};
 use jni::JNIEnv;
 
@@ -183,6 +183,31 @@ fn with_clip(
     })
 }
 
+/// 单模型剪辑操作的公共前置。
+fn with_model_clip(
+    env: &mut JNIEnv,
+    ptr: jlong,
+    name: &JString,
+    op: impl FnOnce(&mut crate::api::Animation<'_>),
+) -> Option<String> {
+    let Some(name) = read_jstring(env, name) else {
+        return Some("Clip name is required.".to_string());
+    };
+    guard(|| {
+        // SAFETY: 句柄由宿主渲染线程独占使用。
+        let Some(model) = (unsafe { model_from(ptr) }) else {
+            return Some("Invalid model handle.".to_string());
+        };
+        match model.animation(&name) {
+            Some(mut anim) => {
+                op(&mut anim);
+                None
+            }
+            None => Some(format!("Clip {name:?} not found.")),
+        }
+    })
+}
+
 fn read_bytes(env: &mut JNIEnv, array: &JByteArray) -> Option<Vec<u8>> {
     if array.is_null() {
         return None;
@@ -291,6 +316,29 @@ pub extern "system" fn Java_com_movtery_petlib_PetLibNative_nativeSetCape<'local
 }
 
 #[no_mangle]
+pub extern "system" fn Java_com_movtery_petlib_PetLibNative_nativeSetNameTag<'local>(
+    mut env: JNIEnv<'local>,
+    _class: JClass,
+    ptr: jlong,
+    bytes: JByteArray,
+    allow_overflow: jboolean,
+) -> JString<'local> {
+    let error = guard(|| {
+        // SAFETY: 句柄由宿主渲染线程独占使用。
+        let Some(model) = (unsafe { model_from(ptr) }) else {
+            return Some("Invalid model handle.".to_string());
+        };
+        let data = read_bytes(&mut env, &bytes);
+        let result = model.set_name_tag(data.as_deref());
+        if result.is_ok() {
+            model.set_name_tag_overflow(allow_overflow != 0);
+        }
+        result.err()
+    });
+    error_or_null(&mut env, error)
+}
+
+#[no_mangle]
 pub extern "system" fn Java_com_movtery_petlib_PetLibNative_nativeSetLighting(
     _env: JNIEnv,
     _class: JClass,
@@ -339,6 +387,21 @@ pub extern "system" fn Java_com_movtery_petlib_PetLibNative_nativeSetCameraDista
         // SAFETY: 句柄由宿主渲染线程独占使用。
         if let Some(model) = unsafe { model_from(ptr) } {
             model.set_camera_distance(value);
+        }
+    })
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_movtery_petlib_PetLibNative_nativeSetCameraTargetYOffset(
+    _env: JNIEnv,
+    _class: JClass,
+    ptr: jlong,
+    offset_px: jfloat,
+) {
+    guard(|| {
+        // SAFETY: 句柄由宿主渲染线程独占使用。
+        if let Some(model) = unsafe { model_from(ptr) } {
+            model.set_camera_target_y_offset(offset_px);
         }
     })
 }
@@ -483,6 +546,126 @@ pub extern "system" fn Java_com_movtery_petlib_PetLibNative_nativeStopAnimation(
 }
 
 #[no_mangle]
+pub extern "system" fn Java_com_movtery_petlib_PetLibNative_nativeClipNames<'local>(
+    mut env: JNIEnv<'local>,
+    _class: JClass,
+    ptr: jlong,
+) -> JObjectArray<'local> {
+    guard(|| {
+        // SAFETY: 句柄由宿主渲染线程独占使用。
+        let Some(model) = (unsafe { model_from(ptr) }) else {
+            return JObjectArray::default();
+        };
+        let names = model.clip_names();
+        let Ok(array) =
+            env.new_object_array(names.len() as jint, "java/lang/String", JString::default())
+        else {
+            return JObjectArray::default();
+        };
+        for (index, name) in names.into_iter().enumerate() {
+            let Ok(name) = env.new_string(name) else {
+                return JObjectArray::default();
+            };
+            if env
+                .set_object_array_element(&array, index as jint, name)
+                .is_err()
+            {
+                return JObjectArray::default();
+            }
+        }
+        array
+    })
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_movtery_petlib_PetLibNative_nativePlayClip<'local>(
+    mut env: JNIEnv<'local>,
+    _class: JClass,
+    ptr: jlong,
+    name: JString<'local>,
+    speed: jfloat,
+) -> JString<'local> {
+    let error = with_model_clip(&mut env, ptr, &name, |anim| anim.play(speed));
+    error_or_null(&mut env, error)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_movtery_petlib_PetLibNative_nativePauseClip<'local>(
+    mut env: JNIEnv<'local>,
+    _class: JClass,
+    ptr: jlong,
+    name: JString<'local>,
+) -> JString<'local> {
+    let error = with_model_clip(&mut env, ptr, &name, |anim| anim.pause());
+    error_or_null(&mut env, error)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_movtery_petlib_PetLibNative_nativeStopClip<'local>(
+    mut env: JNIEnv<'local>,
+    _class: JClass,
+    ptr: jlong,
+    name: JString<'local>,
+) -> JString<'local> {
+    let error = with_model_clip(&mut env, ptr, &name, |anim| anim.stop());
+    error_or_null(&mut env, error)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_movtery_petlib_PetLibNative_nativeSetClipSpeed<'local>(
+    mut env: JNIEnv<'local>,
+    _class: JClass,
+    ptr: jlong,
+    name: JString<'local>,
+    speed: jfloat,
+) -> JString<'local> {
+    let error = with_model_clip(&mut env, ptr, &name, |anim| anim.set_speed(speed));
+    error_or_null(&mut env, error)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_movtery_petlib_PetLibNative_nativeSetClipLoop<'local>(
+    mut env: JNIEnv<'local>,
+    _class: JClass,
+    ptr: jlong,
+    name: JString<'local>,
+    loop_: jboolean,
+) -> JString<'local> {
+    let error = with_model_clip(&mut env, ptr, &name, |anim| anim.set_loop(loop_ != 0));
+    error_or_null(&mut env, error)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_movtery_petlib_PetLibNative_nativeSetClipWeight<'local>(
+    mut env: JNIEnv<'local>,
+    _class: JClass,
+    ptr: jlong,
+    name: JString<'local>,
+    weight: jfloat,
+) -> JString<'local> {
+    let error = with_model_clip(&mut env, ptr, &name, |anim| anim.set_weight(weight));
+    error_or_null(&mut env, error)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_movtery_petlib_PetLibNative_nativeClipIsPlaying<'local>(
+    mut env: JNIEnv<'local>,
+    _class: JClass,
+    ptr: jlong,
+    name: JString<'local>,
+) -> jboolean {
+    guard(|| {
+        let Some(name) = read_jstring(&mut env, &name) else {
+            return 0;
+        };
+        // SAFETY: 句柄由宿主渲染线程独占使用。
+        unsafe { model_from(ptr) }
+            .and_then(|model| model.animation(&name))
+            .is_some_and(|anim| anim.is_playing()) as jboolean
+    })
+}
+
+#[no_mangle]
 pub extern "system" fn Java_com_movtery_petlib_PetLibNative_nativeSquashTap(
     _env: JNIEnv,
     _class: JClass,
@@ -556,6 +739,54 @@ pub extern "system" fn Java_com_movtery_petlib_PetLibNative_nativeRender<'local>
         bitmap::unlock(&mut env, &bitmap);
         if let Ok(Err(e)) = result {
             throw(&mut env, &e);
+        }
+    })
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_movtery_petlib_PetLibNative_nativeRenderStill<'local>(
+    mut env: JNIEnv<'local>,
+    _class: JClass,
+    ptr: jlong,
+    width: jint,
+    height: jint,
+    warmup_frames: jint,
+    frame_dt: jfloat,
+    include_name_tag: jboolean,
+    bitmap: JObject<'local>,
+) {
+    guard(|| {
+        if width <= 0 || height <= 0 || warmup_frames < 0 {
+            throw(
+                &mut env,
+                "Still dimensions must be positive and warmup non-negative.",
+            );
+            return;
+        }
+        // SAFETY: 句柄由宿主渲染线程独占使用。
+        let Some(model) = (unsafe { model_from(ptr) }) else {
+            return;
+        };
+        let pixels = match bitmap::lock(&mut env, &bitmap, width as usize, height as usize) {
+            Ok(pixels) => pixels,
+            Err(message) => {
+                throw(&mut env, &message);
+                return;
+            }
+        };
+        let result = catch_unwind(AssertUnwindSafe(|| {
+            model.render_still_with_name_tag(
+                width as usize,
+                height as usize,
+                warmup_frames as usize,
+                frame_dt,
+                include_name_tag != 0,
+                pixels,
+            )
+        }));
+        bitmap::unlock(&mut env, &bitmap);
+        if let Ok(Err(error)) = result {
+            throw(&mut env, &error);
         }
     })
 }

@@ -32,6 +32,7 @@ import androidx.annotation.FloatRange
 import androidx.core.graphics.createBitmap
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.PI
 
@@ -87,6 +88,14 @@ class PetController(
     // 偏航目标角的调用侧镜像，供增量旋转直接累加
     @Volatile
     private var yawTarget = 0f
+
+    @Volatile
+    private var nameTagText: String? = null
+
+    @Volatile
+    private var nameTagAllowOverflow = true
+
+    private val nameTagGeneration = AtomicLong(0)
 
     private var frameCallback: Choreographer.FrameCallback? = null
     // 双缓冲：光栅写后台缓冲，提交展示前台缓冲，锁画布的等待期不再把
@@ -151,6 +160,62 @@ class PetController(
     }
 
     /**
+     * 设置单行 NameTag
+     * @param allowOverflow false 时自动收缩公告板，避免四角越出视图
+     */
+    fun setNameTag(
+        text: String?,
+        onError: ((String) -> Unit)? = null,
+        allowOverflow: Boolean = true
+    ) {
+        val normalized = text?.replace('\r', ' ')?.replace('\n', ' ')?.takeUnless { it.isBlank() }
+        updateNameTag(normalized, onError, allowOverflow)
+    }
+
+    /** 清除 NameTag */
+    fun clearNameTag() {
+        updateNameTag(null, null, nameTagAllowOverflow)
+    }
+
+    @Synchronized
+    private fun updateNameTag(
+        text: String?,
+        onError: ((String) -> Unit)?,
+        allowOverflow: Boolean
+    ) {
+        val previousText = nameTagText
+        val previousAllowOverflow = nameTagAllowOverflow
+        if (previousText == text && previousAllowOverflow == allowOverflow) return
+        nameTagText = text
+        nameTagAllowOverflow = allowOverflow
+        val generation = nameTagGeneration.incrementAndGet()
+        post {
+            if (generation != nameTagGeneration.get()) return@post
+            try {
+                if (previousText != text) {
+                    PetLibNative.nativeSetNameTag(ptr, null, allowOverflow)
+                }
+                val png = text?.let { PetNameTagBitmap.compose(it) }
+                if (generation != nameTagGeneration.get()) return@post
+                val error = PetLibNative.nativeSetNameTag(ptr, png, allowOverflow)
+                if (error != null && generation == nameTagGeneration.get()) {
+                    nameTagText = if (previousText != text) null else previousText
+                    nameTagAllowOverflow = previousAllowOverflow
+                    Log.w(TAG, "NameTag rejected: $error")
+                    onError?.invoke(error)
+                }
+            } catch (error: Exception) {
+                if (generation == nameTagGeneration.get()) {
+                    nameTagText = if (previousText != text) null else previousText
+                    nameTagAllowOverflow = previousAllowOverflow
+                    Log.w(TAG, "NameTag composition failed", error)
+                    onError?.invoke(error.message ?: "NameTag composition failed.")
+                }
+            }
+        }
+    }
+
+    /**
      * 方向光照参数
      * @param azimuth 光源方位角（度）
      * @param elevation 光源仰角（度）
@@ -180,6 +245,11 @@ class PetController(
      */
     fun setCameraDistance(@FloatRange(from = 0.001) distance: Float) {
         post { PetLibNative.nativeSetCameraDistance(ptr, distance) }
+    }
+
+    /** 竖直注视点偏移（模型像素），正值使画面向下平移；非有限值按 0 处理。 */
+    fun setCameraTargetYOffset(offsetPx: Float) {
+        post { PetLibNative.nativeSetCameraTargetYOffset(ptr, offsetPx) }
     }
 
     /**
@@ -279,6 +349,106 @@ class PetController(
     /** 停止动画 */
     fun stopAnimation() {
         post { PetLibNative.nativeStopAnimation(ptr) }
+    }
+
+    /** 查询模型内嵌剪辑名（文档序）。 */
+    fun getClipNames(onResult: (List<String>) -> Unit) {
+        post { onResult(PetLibNative.nativeClipNames(ptr).orEmpty().toList()) }
+    }
+
+    /** 播放指定内嵌剪辑，暂停中继续，停止后从头播放。 */
+    fun playClip(clip: String, speed: Float = 1f, onError: ((String) -> Unit)? = null) {
+        post {
+            PetLibNative.nativePlayClip(ptr, clip, speed)?.let { error ->
+                Log.w(TAG, "Clip rejected: $error")
+                onError?.invoke(error)
+            }
+        }
+    }
+
+    /** 暂停指定剪辑并保留播放位置。 */
+    fun pauseClip(clip: String, onError: ((String) -> Unit)? = null) {
+        post {
+            PetLibNative.nativePauseClip(ptr, clip)?.let { error ->
+                Log.w(TAG, "Clip rejected: $error")
+                onError?.invoke(error)
+            }
+        }
+    }
+
+    /** 停止指定剪辑并将播放位置归零。 */
+    fun stopClip(clip: String, onError: ((String) -> Unit)? = null) {
+        post {
+            PetLibNative.nativeStopClip(ptr, clip)?.let { error ->
+                Log.w(TAG, "Clip rejected: $error")
+                onError?.invoke(error)
+            }
+        }
+    }
+
+    fun setClipSpeed(clip: String, speed: Float, onError: ((String) -> Unit)? = null) {
+        post {
+            PetLibNative.nativeSetClipSpeed(ptr, clip, speed)?.let { error ->
+                Log.w(TAG, "Clip rejected: $error")
+                onError?.invoke(error)
+            }
+        }
+    }
+
+    fun setClipLoop(clip: String, loop: Boolean, onError: ((String) -> Unit)? = null) {
+        post {
+            PetLibNative.nativeSetClipLoop(ptr, clip, loop)?.let { error ->
+                Log.w(TAG, "Clip rejected: $error")
+                onError?.invoke(error)
+            }
+        }
+    }
+
+    /** 设置指定剪辑的混合权重。 */
+    fun setClipWeight(
+        clip: String,
+        @FloatRange(0.0, 1.0) weight: Float,
+        onError: ((String) -> Unit)? = null
+    ) {
+        post {
+            PetLibNative.nativeSetClipWeight(ptr, clip, weight)?.let { error ->
+                Log.w(TAG, "Clip rejected: $error")
+                onError?.invoke(error)
+            }
+        }
+    }
+
+    /** 查询指定剪辑是否正在播放。 */
+    fun isClipPlaying(clip: String, onResult: (Boolean) -> Unit) {
+        post { onResult(PetLibNative.nativeClipIsPlaying(ptr, clip)) }
+    }
+
+    /** 固定 dt 离屏热身后返回末帧，不创建 Surface 或启动帧回调。 */
+    fun renderStill(
+        width: Int,
+        height: Int,
+        warmupFrames: Int,
+        frameDt: Float,
+        onResult: (Bitmap) -> Unit,
+        onError: ((String) -> Unit)? = null,
+        includeNameTag: Boolean = false
+    ) {
+        require(width > 0 && height > 0) { "Still dimensions must be positive." }
+        require(warmupFrames >= 0) { "warmupFrames must be non-negative." }
+        require(frameDt.isFinite() && frameDt >= 0f) { "frameDt must be finite and non-negative." }
+        post {
+            val bitmap = createBitmap(width, height)
+            try {
+                PetLibNative.nativeRenderStill(
+                    ptr, width, height, warmupFrames, frameDt, includeNameTag, bitmap
+                )
+                onResult(bitmap)
+            } catch (error: Exception) {
+                bitmap.recycle()
+                Log.w(TAG, "Still rendering failed", error)
+                onError?.invoke(error.message ?: "Still rendering failed.")
+            }
+        }
     }
 
     /**

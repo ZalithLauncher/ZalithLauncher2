@@ -46,4 +46,9 @@ class PetCameraFitTest {
         assertTrue(calculatePetCameraDistance(100, 80, 1000f).isFinite())
         assertEquals(42f / 44f, calculatePetCameraDistance(440, 440, -1f), 1e-6f)
     }
+
+    @Test
+    fun `thumbnail uses the stable fitted frame`() {
+        assertEquals(38.4f / 44f, calculatePetCameraDistance(256, 512, 0f), 1e-6f)
+    }
 }

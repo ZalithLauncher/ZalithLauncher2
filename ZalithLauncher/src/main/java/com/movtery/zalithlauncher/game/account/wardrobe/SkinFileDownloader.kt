@@ -19,23 +19,24 @@
 package com.movtery.zalithlauncher.game.account.wardrobe
 
 import com.movtery.zalithlauncher.utils.logging.Logger
-import java.io.File
 
 private const val TAG = "SkinFileDownloader"
 
+data class YggdrasilSkin(
+    val url: String,
+    val modelType: SkinModelType
+)
+
 class SkinFileDownloader: WardrobeDownloader() {
-    /**
-     * 尝试下载yggdrasil皮肤
-     */
-    @Throws(Exception::class)
-    suspend fun download(
-        url: String,
-        skinFile: File,
-        uuid: String,
-        changeSkinModel: (SkinModelType) -> Unit
-    ) {
+    /** 读取外置认证账号当前使用的皮肤；远端无皮肤时返回 null */
+    suspend fun fetchOrNull(url: String, uuid: String): YggdrasilSkin? {
         val valueObject = yggdrasil(url, uuid)
-        val skinObject = valueObject.get("textures").asJsonObject.get("SKIN").asJsonObject
+        val skinObject = valueObject
+            .get("textures")
+            ?.takeIf { it.isJsonObject }?.asJsonObject
+            ?.get("SKIN")
+            ?.takeIf { it.isJsonObject }?.asJsonObject
+            ?: return null
         val skinUrl = skinObject.get("url").asString
 
         val skinModelType = runCatching {
@@ -50,8 +51,6 @@ class SkinFileDownloader: WardrobeDownloader() {
             Logger.warning(TAG, "Can not get skin model type.")
             SkinModelType.NONE
         }
-
-        download(skinUrl, skinFile)
-        changeSkinModel(skinModelType)
+        return YggdrasilSkin(skinUrl, skinModelType)
     }
 }

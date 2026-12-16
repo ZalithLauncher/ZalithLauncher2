@@ -3,7 +3,7 @@
 use std::ffi::{c_char, c_void, CString};
 use std::sync::Arc;
 
-use glam::Mat4;
+use glam::{Mat4, Vec2};
 
 use crate::lighting::{Lighting, LIGHT_LEVELS};
 use crate::model::ModelData;
@@ -237,6 +237,42 @@ void main() {
 }
 "#;
 
+const NAME_TAG_VERTEX_SHADER: &str = r#"#version 300 es
+precision highp float;
+uniform mat4 u_view_projection;
+uniform vec3 u_center;
+uniform vec3 u_right;
+uniform vec3 u_up;
+uniform float u_half_width;
+uniform float u_half_height;
+out vec2 v_uv;
+const vec2 CORNERS[6] = vec2[6](
+    vec2(-1.0, 1.0), vec2(-1.0, -1.0), vec2(1.0, 1.0),
+    vec2(1.0, 1.0), vec2(-1.0, -1.0), vec2(1.0, -1.0)
+);
+void main() {
+    vec2 corner = CORNERS[gl_VertexID];
+    vec3 world = u_center + u_right * (corner.x * u_half_width)
+        + u_up * (corner.y * u_half_height);
+    gl_Position = u_view_projection * vec4(world, 1.0);
+    v_uv = vec2((corner.x + 1.0) * 0.5, (1.0 - corner.y) * 0.5);
+}
+"#;
+
+const NAME_TAG_FRAGMENT_SHADER: &str = r#"#version 300 es
+precision highp float;
+uniform sampler2D u_texture;
+in vec2 v_uv;
+out vec4 out_color;
+void main() {
+    vec4 base = texture(u_texture, v_uv);
+    if (base.a * 255.0 < 16.0) {
+        discard;
+    }
+    out_color = vec4(base.rgb * base.a, base.a);
+}
+"#;
+
 const PRESENT_VERTEX_SHADER: &str = r#"#version 300 es
 precision highp float;
 void main() {
@@ -311,10 +347,37 @@ impl ModelUniforms {
 }
 
 #[derive(Default)]
+struct NameTagUniforms {
+    view_projection: GLint,
+    center: GLint,
+    right: GLint,
+    up: GLint,
+    half_width: GLint,
+    half_height: GLint,
+    texture: GLint,
+}
+
+impl NameTagUniforms {
+    fn load(program: GLuint) -> Result<Self, String> {
+        Ok(Self {
+            view_projection: uniform_location(program, "u_view_projection")?,
+            center: uniform_location(program, "u_center")?,
+            right: uniform_location(program, "u_right")?,
+            up: uniform_location(program, "u_up")?,
+            half_width: uniform_location(program, "u_half_width")?,
+            half_height: uniform_location(program, "u_half_height")?,
+            texture: uniform_location(program, "u_texture")?,
+        })
+    }
+}
+
+#[derive(Default)]
 pub(crate) struct GlRenderer {
     model_program: GLuint,
     present_program: GLuint,
+    name_tag_program: GLuint,
     model_uniforms: ModelUniforms,
+    name_tag_uniforms: NameTagUniforms,
     present_image: GLint,
     present_ratio: GLint,
     vbo: GLuint,
@@ -351,6 +414,8 @@ impl GlRenderer {
         self.present_program = create_program(PRESENT_VERTEX_SHADER, PRESENT_FRAGMENT_SHADER)?;
         self.present_image = uniform_location(self.present_program, "u_image")?;
         self.present_ratio = uniform_location(self.present_program, "u_ratio")?;
+        self.name_tag_program = create_program(NAME_TAG_VERTEX_SHADER, NAME_TAG_FRAGMENT_SHADER)?;
+        self.name_tag_uniforms = NameTagUniforms::load(self.name_tag_program)?;
         unsafe {
             glGenTextures(1, &mut self.lut);
             glGenVertexArrays(1, &mut self.present_vao);
@@ -376,7 +441,9 @@ impl GlRenderer {
         width: usize,
         height: usize,
         camera_distance: f32,
+        camera_target_y_offset: f32,
         super_sample: f32,
+        name_tag: Option<&Arc<Texture>>,
     ) -> Result<(), String> {
         let ratio = if super_sample == 1. {
             1
@@ -402,10 +469,15 @@ impl GlRenderer {
             self.data_id = data_id;
         }
         self.ensure_target(fw, fh, target_width, target_height)?;
-        self.sync_textures(textures)?;
+        self.sync_textures(textures, name_tag)?;
         self.sync_lighting(light)?;
 
-        let projection = render::legacy_view_projection(fw as f32, fh as f32, camera_distance);
+        let projection = render::legacy_view_projection_with_camera(
+            fw as f32,
+            fh as f32,
+            camera_distance,
+            camera_target_y_offset,
+        );
         unsafe {
             glBindFramebuffer(GL_FRAMEBUFFER, self.fbo);
             glViewport(0, 0, target_width, target_height);
@@ -491,6 +563,61 @@ impl GlRenderer {
             }
         }
         check_gl("OpenGL model draw")?;
+
+        if let Some(texture) = name_tag {
+            let view = render::legacy_basis_with_camera(
+                Vec2::new(fw as f32, fh as f32),
+                camera_distance,
+                camera_target_y_offset,
+            );
+            if let Some(board) =
+                crate::name_tag::billboard(data, skeleton, texture, outer_layer, &view)
+            {
+                let texture_id = self.texture_id(texture).ok_or_else(|| {
+                    "OpenGL texture cache is missing the NameTag texture.".to_string()
+                })?;
+                unsafe {
+                    glUseProgram(self.name_tag_program);
+                    glBindVertexArray(self.present_vao);
+                    glDisable(GL_CULL_FACE);
+                    glEnable(GL_DEPTH_TEST);
+                    glDepthMask(GL_TRUE);
+                    glEnable(GL_BLEND);
+                    glActiveTexture(GL_TEXTURE0);
+                    glBindTexture(GL_TEXTURE_2D, texture_id);
+                    glUniform1i(self.name_tag_uniforms.texture, 0);
+                    glUniform3f(
+                        self.name_tag_uniforms.center,
+                        board.center.x,
+                        board.center.y,
+                        board.center.z,
+                    );
+                    glUniform3f(
+                        self.name_tag_uniforms.right,
+                        board.right.x,
+                        board.right.y,
+                        board.right.z,
+                    );
+                    glUniform3f(
+                        self.name_tag_uniforms.up,
+                        board.up.x,
+                        board.up.y,
+                        board.up.z,
+                    );
+                    glUniform1f(self.name_tag_uniforms.half_width, board.half_width);
+                    glUniform1f(self.name_tag_uniforms.half_height, board.half_height);
+                    let values = projection.to_cols_array();
+                    glUniformMatrix4fv(
+                        self.name_tag_uniforms.view_projection,
+                        1,
+                        GL_FALSE,
+                        values.as_ptr(),
+                    );
+                    glDrawArrays(GL_TRIANGLES, 0, 6);
+                }
+                check_gl("OpenGL NameTag draw")?;
+            }
+        }
 
         unsafe {
             glBindFramebuffer(GL_FRAMEBUFFER, 0);
@@ -659,9 +786,13 @@ impl GlRenderer {
         Ok(())
     }
 
-    fn sync_textures(&mut self, textures: &[Option<Arc<Texture>>]) -> Result<(), String> {
+    fn sync_textures(
+        &mut self,
+        textures: &[Option<Arc<Texture>>],
+        name_tag: Option<&Arc<Texture>>,
+    ) -> Result<(), String> {
         let mut desired: Vec<Arc<Texture>> = Vec::new();
-        for texture in textures.iter().flatten() {
+        for texture in textures.iter().flatten().chain(name_tag.into_iter()) {
             if !desired.iter().any(|old| Arc::ptr_eq(old, texture)) {
                 desired.push(Arc::clone(texture));
             }
@@ -751,12 +882,17 @@ impl GlRenderer {
             if self.present_program != 0 {
                 glDeleteProgram(self.present_program);
             }
+            if self.name_tag_program != 0 {
+                glDeleteProgram(self.name_tag_program);
+            }
         }
         self.lut = 0;
         self.present_vao = 0;
         self.model_program = 0;
         self.present_program = 0;
+        self.name_tag_program = 0;
         self.model_uniforms = ModelUniforms::default();
+        self.name_tag_uniforms = NameTagUniforms::default();
         self.present_image = 0;
         self.present_ratio = 0;
         self.lut_signature = None;

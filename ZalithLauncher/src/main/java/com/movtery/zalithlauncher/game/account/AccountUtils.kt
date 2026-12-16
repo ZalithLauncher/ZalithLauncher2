@@ -42,6 +42,9 @@ import com.movtery.zalithlauncher.ui.screens.content.elements.MicrosoftLoginOper
 import com.movtery.zalithlauncher.utils.copyText
 import com.movtery.zalithlauncher.utils.logging.Logger
 import com.movtery.zalithlauncher.viewmodel.ErrorViewModel
+import java.util.Locale
+import java.util.Objects
+import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
@@ -49,7 +52,6 @@ import kotlinx.coroutines.withContext
 import okhttp3.Request
 import okhttp3.Response
 import org.json.JSONObject
-import java.util.*
 
 private const val TAG = "AccountUtils"
 
@@ -237,13 +239,13 @@ fun microsoftRefresh(
     )
 }
 
-suspend fun Account.refreshMicrosoft(task: Task) {
+suspend fun Account.refreshMicrosoft(task: Task? = null) {
     val newAcc = microsoftAuth(
         AuthType.Refresh,
         refreshToken,
         accessToken,
-        updateProgress = task::updateProgress,
-        updateMessage = task::updateMessage,
+        updateProgress = { task?.updateProgress(it) },
+        updateMessage = { task?.updateMessage(it) },
     )
     apply {
         this.accessToken = newAcc.accessToken

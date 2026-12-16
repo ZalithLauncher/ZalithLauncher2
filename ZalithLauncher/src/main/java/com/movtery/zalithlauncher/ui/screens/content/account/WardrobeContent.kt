@@ -21,9 +21,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.hoverable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -457,8 +454,6 @@ private fun WardrobeSlotCard(
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val hovered by interactionSource.collectIsHoveredAsState()
     /** 是否可以进行编辑 */
     val actionable = slot.group == WardrobeGroup.LIBRARY && slot.id != WARDROBE_EMPTY_SLOT_ID
     val borderWidth by animateDpAsState(
@@ -491,9 +486,8 @@ private fun WardrobeSlotCard(
             slot = slot,
             selected = selected,
             renderer = renderer,
-            showActions = actionable && (selected || hovered),
+            showActions = actionable && selected,
             borderWidth = borderWidth,
-            interactionSource = interactionSource,
             onClick = onClick,
             onEdit = onEdit,
             onDelete = onDelete
@@ -508,7 +502,6 @@ private fun SlotCardSurface(
     renderer: WardrobeThumbnailRenderer,
     showActions: Boolean,
     borderWidth: Dp,
-    interactionSource: MutableInteractionSource,
     onClick: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit
@@ -516,7 +509,6 @@ private fun SlotCardSurface(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .hoverable(interactionSource)
             .semantics {
                 this.selected = selected
             },

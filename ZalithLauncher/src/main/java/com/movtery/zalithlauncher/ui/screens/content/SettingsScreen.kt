@@ -65,6 +65,7 @@ import com.movtery.zalithlauncher.ui.screens.content.settings.LauncherSettingsSc
 import com.movtery.zalithlauncher.ui.screens.content.settings.RendererSettingsScreen
 import com.movtery.zalithlauncher.ui.screens.navigateOnce
 import com.movtery.zalithlauncher.ui.screens.onBack
+import com.movtery.zalithlauncher.ui.theme.GrayTheme
 import com.movtery.zalithlauncher.ui.screens.rememberTransitionSpec
 import com.movtery.zalithlauncher.viewmodel.ErrorViewModel
 import com.movtery.zalithlauncher.viewmodel.EventViewModel
@@ -83,27 +84,29 @@ fun SettingsScreen(
         currentKey = backStackViewModel.mainScreen.currentKey
     ) { isVisible ->
 
-        Row(modifier = Modifier.fillMaxSize()) {
-            TabMenu(
-                modifier = Modifier.fillMaxHeight(),
-                isVisible = isVisible,
-                settingsScreenKey = backStackViewModel.settingsScreen.currentKey,
-                navigateTo = { settingKey ->
-                    key.backStack.navigateOnce(settingKey)
-                }
-            )
-            NavigationUI(
-                key = key,
-                mainScreenKey = backStackViewModel.mainScreen.currentKey,
-                settingsScreenKey = backStackViewModel.settingsScreen.currentKey,
-                onCurrentKeyChange = { newKey ->
-                    backStackViewModel.settingsScreen.currentKey = newKey
-                },
-                openLicenseScreen = openLicenseScreen,
-                eventViewModel = eventViewModel,
-                submitError = submitError,
-                modifier = Modifier.fillMaxHeight()
-            )
+        GrayTheme {
+            Row(modifier = Modifier.fillMaxSize()) {
+                TabMenu(
+                    modifier = Modifier.fillMaxHeight(),
+                    isVisible = isVisible,
+                    settingsScreenKey = backStackViewModel.settingsScreen.currentKey,
+                    navigateTo = { settingKey ->
+                        key.backStack.navigateOnce(settingKey)
+                    }
+                )
+                NavigationUI(
+                    key = key,
+                    mainScreenKey = backStackViewModel.mainScreen.currentKey,
+                    settingsScreenKey = backStackViewModel.settingsScreen.currentKey,
+                    onCurrentKeyChange = { newKey ->
+                        backStackViewModel.settingsScreen.currentKey = newKey
+                    },
+                    openLicenseScreen = openLicenseScreen,
+                    eventViewModel = eventViewModel,
+                    submitError = submitError,
+                    modifier = Modifier.fillMaxHeight()
+                )
+            }
         }
     }
 }

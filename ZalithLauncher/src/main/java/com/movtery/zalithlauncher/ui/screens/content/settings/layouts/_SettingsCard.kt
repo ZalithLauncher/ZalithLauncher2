@@ -36,7 +36,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.movtery.zalithlauncher.ui.components.BackgroundCard
+import com.movtery.zalithlauncher.ui.components.LiquidGlassCard
 import com.movtery.zalithlauncher.ui.components.TitleAndSummary
 
 /**
@@ -211,7 +211,7 @@ fun SettingsCard(
 ) {
     val shape = rememberSettingsCardShape(position, outerShape, innerShape)
 
-    BackgroundCard(
+    LiquidGlassCard(
         modifier = modifier,
         shape = shape,
         content = content
@@ -230,7 +230,7 @@ fun SettingsCard(
 ) {
     val shape = rememberSettingsCardShape(position, outerShape, innerShape)
 
-    BackgroundCard(
+    LiquidGlassCard(
         modifier = modifier,
         shape = shape,
         onClick = onClick,
@@ -256,7 +256,7 @@ fun SettingsCard(
 ) {
     val shape = rememberSettingsCardShape(position, outerShape, innerShape)
 
-    BackgroundCard(
+    LiquidGlassCard(
         modifier = modifier,
         shape = shape,
         onClick = onClick,

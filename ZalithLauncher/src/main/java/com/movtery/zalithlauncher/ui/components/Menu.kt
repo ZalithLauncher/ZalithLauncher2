@@ -168,9 +168,8 @@ fun MenuSubscreen(
                     if (isRtl) -40 else 40
                 }
             ) {
-                BackgroundCard(
+                LiquidGlassCard(
                     shape = shape,
-                    influencedByBackground = false,
                     modifier = Modifier.fillMaxSize(),
                     content = content
                 )
@@ -232,14 +231,9 @@ fun DualMenuSubscreen(
                     if (isRtl) 40 else -40
                 }
             ) {
-                BackgroundCard(
+                LiquidGlassCard(
                     shape = shape,
-                    influencedByBackground = false,
                     modifier = Modifier.fillMaxSize(),
-                    colors = CardDefaults.cardColors(
-                        containerColor = backgroundColor(),
-                        contentColor = onBackgroundColor()
-                    ),
                     content = {
                         leftMenuTitle?.let { titleLayout ->
                             MenuTitleLayout(titleLayout, titleHeight)
@@ -269,14 +263,9 @@ fun DualMenuSubscreen(
                     if (isRtl) -40 else 40
                 }
             ) {
-                BackgroundCard(
+                LiquidGlassCard(
                     shape = shape,
-                    influencedByBackground = false,
                     modifier = Modifier.fillMaxSize(),
-                    colors = CardDefaults.cardColors(
-                        containerColor = backgroundColor(),
-                        contentColor = onBackgroundColor()
-                    ),
                     content = {
                         rightMenuTitle?.let { titleLayout ->
                             MenuTitleLayout(titleLayout, titleHeight)
@@ -298,7 +287,7 @@ private fun MenuTitleLayout(
         modifier = Modifier
             .height(height)
             .fillMaxWidth(),
-        color = cardTitleColor(),
+        color = liquidGlassItemColor(),
         contentColor = onCardColor()
     ) {
         Box(
@@ -317,7 +306,7 @@ fun MenuTextButton(
     enabled: Boolean = true,
     influencedByBackground: Boolean = false,
     shape: Shape = MaterialTheme.shapes.large,
-    color: Color = itemColor(influencedByBackground),
+    color: Color = liquidGlassItemColor(),
     contentColor: Color = onItemColor(),
     appendLayout: (@Composable () -> Unit)? = null,
     onClick: () -> Unit = {}
@@ -354,7 +343,7 @@ fun MenuSwitchButton(
     enabled: Boolean = true,
     influencedByBackground: Boolean = false,
     shape: Shape = MaterialTheme.shapes.large,
-    color: Color = itemColor(influencedByBackground),
+    color: Color = liquidGlassItemColor(),
     contentColor: Color = onItemColor(),
 ) {
     MenuButtonLayout(
@@ -406,7 +395,7 @@ fun <E> MenuListLayout(
     maxListHeight: Dp = 200.dp,
     influencedByBackground: Boolean = false,
     shape: Shape = MaterialTheme.shapes.large,
-    color: Color = itemColor(influencedByBackground),
+    color: Color = liquidGlassItemColor(),
     contentColor: Color = onItemColor(),
 ) {
     var expanded by remember { mutableStateOf(false) }
@@ -566,7 +555,7 @@ fun MenuSliderLayout(
     influencedByBackground: Boolean = false,
     colors: SliderColors = SliderDefaults.colors(),
     shape: Shape = MaterialTheme.shapes.large,
-    color: Color = itemColor(influencedByBackground),
+    color: Color = liquidGlassItemColor(),
     contentColor: Color = onItemColor(),
 ) {
     val interactionSource = remember { MutableInteractionSource() }
@@ -646,7 +635,7 @@ fun MenuSliderLayout(
     influencedByBackground: Boolean = false,
     colors: SliderColors = SliderDefaults.colors(),
     shape: Shape = MaterialTheme.shapes.large,
-    color: Color = itemColor(influencedByBackground),
+    color: Color = liquidGlassItemColor(),
     contentColor: Color = onItemColor(),
 ) {
     val formatter = remember(decimalFormat) { DecimalFormat(decimalFormat) }
@@ -720,7 +709,7 @@ fun MenuButtonLayout(
     enabled: Boolean = true,
     influencedByBackground: Boolean = false,
     shape: Shape = MaterialTheme.shapes.large,
-    color: Color = itemColor(influencedByBackground),
+    color: Color = liquidGlassItemColor(),
     contentColor: Color = onItemColor(),
     blur: Int = LauncherSettings.backgroundBlur.state,
     onClick: () -> Unit = {},

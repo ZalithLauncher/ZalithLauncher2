@@ -50,7 +50,7 @@ object RendererSettings : SettingsRegistry() {
     /**
      * 分辨率
      */
-    val resolutionRatio = intSetting("resolutionRatio", 100, 25..300)
+    val resolutionRatio = intSetting("resolutionRatio", 75, 25..300)
 
     /**
      * 分辨率规则
@@ -76,6 +76,11 @@ object RendererSettings : SettingsRegistry() {
      * 持续性能模式
      */
     val sustainedPerformance = boolSetting("sustainedPerformance", false)
+
+    /**
+     * 性能模式：开启持续性能模式，并为游戏附加垃圾回收器调优参数
+     */
+    val performanceMode = boolSetting("performanceMode", true)
 
     /**
      * 游戏运行时请求系统切换到同分辨率最高刷新率档位（关闭则回落系统自适应刷新）

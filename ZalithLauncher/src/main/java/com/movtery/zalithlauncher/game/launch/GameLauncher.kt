@@ -59,6 +59,7 @@ import com.movtery.zalithlauncher.game.versioninfo.models.GameManifest
 import com.movtery.zalithlauncher.path.LibPath
 import com.movtery.zalithlauncher.path.PathManager
 import com.movtery.zalithlauncher.setting.GameSettings
+import com.movtery.zalithlauncher.setting.RendererSettings
 import com.movtery.zalithlauncher.utils.GSON
 import com.movtery.zalithlauncher.utils.device.Architecture
 import com.movtery.zalithlauncher.utils.file.child
@@ -251,9 +252,26 @@ class GameLauncher(
 
     override fun progressFinalUserArgs(args: MutableList<String>, ramAllocation: Int) {
         super.progressFinalUserArgs(args, version.getRamAllocation(activity))
+        if (RendererSettings.performanceMode.getValue()) {
+            addPerformanceArgs(args)
+        }
         if (Renderers.isCurrentRendererValid()) {
             args.add("-Dorg.lwjgl.opengl.libname=${getGameRendererLibrary(version, configuredRenderer)}")
         }
+    }
+
+    /**
+     * 性能模式的 JVM 参数：使用 G1 并限制单次停顿时间，减少卡顿
+     * 带上 IgnoreUnrecognizedVMOptions，运行时不支持的参数会被忽略而不是导致 JVM 启动失败
+     * 玩家已经自己指定了垃圾回收器时，不再追加，避免出现冲突
+     */
+    private fun addPerformanceArgs(args: MutableList<String>) {
+        args.add(0, "-XX:+IgnoreUnrecognizedVMOptions")
+        val hasCustomGc = args.any { it.startsWith("-XX:+Use") && it.endsWith("GC") }
+        if (hasCustomGc) return
+        args.add("-XX:+UseG1GC")
+        args.add("-XX:MaxGCPauseMillis=30")
+        args.add("-XX:+ParallelRefProcEnabled")
     }
 
     private suspend fun launchGame(

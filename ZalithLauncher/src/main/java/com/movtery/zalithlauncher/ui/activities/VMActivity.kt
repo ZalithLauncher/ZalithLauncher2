@@ -518,7 +518,7 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener {
 
         window?.apply {
             setBackgroundDrawable(NativeColor.BLACK.toDrawable())
-            if (RendererSettings.sustainedPerformance.getValue()) {
+            if (RendererSettings.sustainedPerformance.getValue() || RendererSettings.performanceMode.getValue()) {
                 setSustainedPerformanceMode(true)
             }
             addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) // 防止系统息屏

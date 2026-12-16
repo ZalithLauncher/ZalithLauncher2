@@ -18,6 +18,7 @@
 
 package com.movtery.zalithlauncher.ui.components
 
+import android.os.Build
 import androidx.compose.animation.core.DurationBasedAnimationSpec
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.TweenSpec
@@ -42,9 +43,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.GraphicsLayerScope
+import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlin.math.cos
+import kotlin.math.pow
+import kotlin.math.sin
+import com.movtery.zalithlauncher.setting.AllSettings
+import com.movtery.zalithlauncher.setting.enums.AnimationStyle
 import com.movtery.zalithlauncher.utils.animation.EaseOutFluent
 import com.movtery.zalithlauncher.utils.animation.EnterTranslateEasing
 import com.movtery.zalithlauncher.utils.animation.SwapTimeline
@@ -120,7 +129,11 @@ fun Modifier.animated(
 ): Modifier = this.graphicsLayer {
     val progress = ctx.progress.value
     val direction = if (from == AnimatedDirection.Auto) ctx.defaultDirection else from
-    if (direction != AnimatedDirection.None) {
+    val style = AllSettings.launcherAnimationStyle.state
+    if (style != AnimationStyle.DEFAULT && direction != AnimatedDirection.None) {
+        //Plag Launcher: one of the styles of the settings (bubbles, bounce, jelly...)
+        applyAnimationStyle(style, progress, distance.toPx())
+    } else if (direction != AnimatedDirection.None) {
         //退场位移距离小于进场：进场滑入全程，退场仅向进入方向溜出一段短距离
         //位移比例随动画平滑过渡，打断反转时从当前值回退，不会因比例硬切换而跳变
         val hiddenOffset = distance.toPx() * ctx.distanceScale.value * (1f - progress)
@@ -153,6 +166,125 @@ fun Modifier.animated(
     alpha = if (fade) ctx.alphaProgress.value else 1f
 }
 
+/**
+ * Plag Launcher: the styles of the animation. [progress] goes from 0 (hidden) to 1 (in its place) in a straight
+ * line of time (the styles make their own curve), and runs backwards when the item leaves.
+ * Everything is a transformation of the layer of the item (no extra animation clock per item).
+ */
+private fun GraphicsLayerScope.applyAnimationStyle(
+    style: AnimationStyle,
+    progress: Float,
+    distancePx: Float
+) {
+    val x = progress.coerceIn(0f, 1f)
+    //1 = hidden, 0 = in its place
+    val hidden = 1f - x
+    val eased = 1f - hidden.pow(3)
+    val cameraPx = 14f * density
+
+    translationX = 0f
+    translationY = 0f
+    scaleX = 1f
+    scaleY = 1f
+    rotationX = 0f
+    rotationY = 0f
+    renderEffect = null
+
+    when (style) {
+        AnimationStyle.BUBBLES -> {
+            //grows past its size and settles, floating up and wobbling to the sides
+            val scale = 0.35f + 0.65f * outBack(x)
+            scaleX = scale
+            scaleY = scale
+            translationY = hidden * distancePx * 0.9f
+            translationX = sin(hidden * 11f) * hidden * distancePx * 0.22f
+        }
+        AnimationStyle.BOUNCE -> {
+            //drops from above and bounces on its place
+            translationY = -(1f - bounceOut(x)) * distancePx * 1.8f
+        }
+        AnimationStyle.FRONT -> {
+            val scale = 0.84f + 0.16f * eased
+            scaleX = scale
+            scaleY = scale
+            translationY = (1f - eased) * distancePx * 0.35f
+        }
+        AnimationStyle.BACK -> {
+            val scale = 1.16f - 0.16f * eased
+            scaleX = scale
+            scaleY = scale
+            translationY = -(1f - eased) * distancePx * 0.35f
+        }
+        AnimationStyle.FROM_BEHIND -> {
+            val scale = 0.62f + 0.38f * eased
+            scaleX = scale
+            scaleY = scale
+            cameraDistance = cameraPx
+            rotationX = -38f * (1f - eased)
+        }
+        AnimationStyle.FROM_FRONT -> {
+            val scale = 1.5f - 0.5f * eased
+            scaleX = scale
+            scaleY = scale
+            cameraDistance = cameraPx
+            rotationX = 26f * (1f - eased)
+        }
+        AnimationStyle.BLUR -> {
+            val scale = 1f + 0.07f * (1f - eased)
+            scaleX = scale
+            scaleY = scale
+            //the blur only exists on Android 12+, older ones only get the zoom
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val radius = (1f - eased) * 16f * density
+                if (radius > 0.6f) {
+                    renderEffect = BlurEffect(radius, radius, TileMode.Decal)
+                }
+            }
+        }
+        AnimationStyle.JELLY -> {
+            //squashes and stretches, each time a little less
+            val base = 0.7f + 0.3f * eased
+            val wobble = hidden * cos(x * 13f)
+            scaleX = base * (1f + 0.28f * wobble)
+            scaleY = base * (1f - 0.28f * wobble)
+        }
+        AnimationStyle.FLIP -> {
+            cameraDistance = cameraPx
+            rotationY = -90f * (1f - eased)
+        }
+        AnimationStyle.DEFAULT -> Unit
+    }
+}
+
+/** Goes a little past 1 and comes back */
+private fun outBack(x: Float): Float {
+    val c1 = 1.70158f
+    val c3 = c1 + 1f
+    val t = x - 1f
+    return 1f + c3 * t * t * t + c1 * t * t
+}
+
+/** Falls to 1 and bounces three times */
+private fun bounceOut(x: Float): Float {
+    val n = 7.5625f
+    val d = 2.75f
+    return when {
+        x < 1f / d -> n * x * x
+        x < 2f / d -> {
+            val t = x - 1.5f / d
+            n * t * t + 0.75f
+        }
+        x < 2.5f / d -> {
+            val t = x - 2.25f / d
+            n * t * t + 0.9375f
+        }
+        else -> {
+            val t = x - 2.625f / d
+            n * t * t + 0.984375f
+        }
+    }
+}
+
 @Composable
 private fun swapAnimateProgressAsState(
     isVisible: Boolean,
@@ -160,11 +292,13 @@ private fun swapAnimateProgressAsState(
     extraDelayMillis: Int
 ): State<Float> {
     if (SwapTimeline.isSwapClosed()) return rememberUpdatedState(newValue = 1f)
+    val style = AllSettings.launcherAnimationStyle.state
     val spec: TweenSpec<Float> = if (isVisible) {
         tween(
-            durationMillis = SwapTimeline.swapTime(SwapTimeline.ENTER_ITEM),
+            durationMillis = SwapTimeline.enterItem(style),
             delayMillis = SwapTimeline.enterStagger(index) + SwapTimeline.swapTime(extraDelayMillis),
-            easing = EnterTranslateEasing
+            //the new styles make their own curve out of a straight line of time
+            easing = if (style == AnimationStyle.DEFAULT) EnterTranslateEasing else LinearEasing
         )
     } else {
         tween(

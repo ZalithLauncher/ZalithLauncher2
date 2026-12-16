@@ -29,6 +29,7 @@ import com.movtery.zalithlauncher.game.download.addon.platform.Platform
 import com.movtery.zalithlauncher.game.path.GamePathManager
 import com.movtery.zalithlauncher.game.version.installed.GraphicsApi
 import com.movtery.zalithlauncher.setting.enums.ActionMenuSide
+import com.movtery.zalithlauncher.setting.enums.AnimationStyle
 import com.movtery.zalithlauncher.setting.enums.AppLanguage
 import com.movtery.zalithlauncher.setting.enums.BackgroundBlur
 import com.movtery.zalithlauncher.setting.enums.DarkMode
@@ -411,6 +412,12 @@ object AllSettings : SettingsRegistry() {
     val launcherOptimizationMode = enumSetting("launcherOptimizationMode", OptimizationMode.OFF)
 
     /**
+     * Plag Launcher r0.0.2: the strong optimization was already turned on once for this install (after that the switch
+     * of the Performance page is the choice of the player).
+     */
+    val plagStrongOptimizationSet = boolSetting("plagStrongOptimizationSet", false)
+
+    /**
      * Tokito Launcher: the optimization mode that was on before the Stream panel turned the Live mode on
      * (it comes back when the Live mode is turned off)
      */
@@ -735,6 +742,12 @@ object AllSettings : SettingsRegistry() {
      * 动画速度
      */
     val launcherAnimateSpeedLevel = intSetting("launcherAnimateSpeedLevel", 10, 1..30)
+
+    /**
+     * Plag Launcher: the style of the animation of the items when a screen opens
+     * (the default one is the original slide)
+     */
+    val launcherAnimationStyle = enumSetting("launcherAnimationStyle", AnimationStyle.DEFAULT)
 
     /**
      * Plag Launcher: the opening video ("Plag Launcher Studios") plays when the launcher opens (a tap skips it)

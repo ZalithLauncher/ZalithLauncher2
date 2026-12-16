@@ -53,7 +53,6 @@ enum class HomeMainItem(
     NOTICES("notices", HomeMainGroup.UPDATES, R.string.home_notices, R.string.home_item_notices_desc, R.drawable.ic_chat_info),
     UPDATES("updates", HomeMainGroup.UPDATES, R.string.home_modpacks_updated, R.string.home_item_updates_desc, R.drawable.ic_update),
     LIBRARY("library", HomeMainGroup.LIBRARY, R.string.tokito_main_item_library, R.string.home_item_library_desc, R.drawable.ic_extension_outlined),
-    MODES("modes", HomeMainGroup.GAME, R.string.tokito_main_item_modes, R.string.home_item_modes_desc, R.drawable.ic_videogame_asset_outlined),
     SKINS("skins", HomeMainGroup.GAME, R.string.tokito_main_item_skins, R.string.home_item_skins_desc, R.drawable.ic_checkroom),
     POPUPS("popups", HomeMainGroup.GAME, R.string.tokito_main_item_popups, R.string.home_item_wall_desc, R.drawable.ic_photo_library_outlined),
     NEWS("news", HomeMainGroup.GAME, R.string.tokito_main_item_news, R.string.home_item_news_desc, R.drawable.ic_info_outlined),

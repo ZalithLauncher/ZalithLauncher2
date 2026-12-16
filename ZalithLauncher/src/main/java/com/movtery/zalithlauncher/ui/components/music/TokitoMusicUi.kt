@@ -83,6 +83,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import com.movtery.zalithlauncher.ui.theme.LocalPlagClock
+import com.movtery.zalithlauncher.ui.theme.pingPong
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -298,36 +302,30 @@ private fun EqualizerBars(
     level: Int,
     modifier: Modifier = Modifier
 ) {
-    val transition = rememberInfiniteTransition(label = "equalizer")
-    val base = 560 - level.coerceIn(1, 5) * 70
-    val h1 by transition.animateFloat(
-        initialValue = 0.25f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(base, easing = LinearEasing), RepeatMode.Reverse),
-        label = "bar1"
-    )
-    val h2 by transition.animateFloat(
-        initialValue = 0.4f,
-        targetValue = 0.9f,
-        animationSpec = infiniteRepeatable(tween(base + 130, easing = LinearEasing), RepeatMode.Reverse),
-        label = "bar2"
-    )
-    val h3 by transition.animateFloat(
-        initialValue = 0.2f,
-        targetValue = 0.8f,
-        animationSpec = infiniteRepeatable(tween(base - 90, easing = LinearEasing), RepeatMode.Reverse),
-        label = "bar3"
-    )
+    //the slow clock (a few ticks a second) moves the bars; they are scaled from the bottom while drawing (nothing is composed again)
+    val clock = LocalPlagClock.current
+    val base = 1500 - level.coerceIn(1, 5) * 160
+    val periods = intArrayOf(base, base + 240, base - 120)
+    val lows = floatArrayOf(0.25f, 0.4f, 0.2f)
+    val highs = floatArrayOf(1f, 0.9f, 0.8f)
     Row(
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(2.dp),
         verticalAlignment = Alignment.Bottom
     ) {
-        listOf(h1, h2, h3).forEach { h ->
+        for (bar in 0..2) {
             Box(
                 modifier = Modifier
                     .width(4.dp)
-                    .fillMaxHeight(if (active) h else 0.3f)
+                    .fillMaxHeight()
+                    .graphicsLayer {
+                        scaleY = if (active) {
+                            lows[bar] + (highs[bar] - lows[bar]) * clock.pingPong(periods[bar])
+                        } else {
+                            0.3f
+                        }
+                        transformOrigin = TransformOrigin(0.5f, 1f)
+                    }
                     .background(color, RoundedCornerShape(1.dp))
             )
         }

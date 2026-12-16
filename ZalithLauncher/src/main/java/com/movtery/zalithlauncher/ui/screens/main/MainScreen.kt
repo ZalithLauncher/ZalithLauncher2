@@ -18,7 +18,11 @@
 
 package com.movtery.zalithlauncher.ui.screens.main
 
+import android.app.Activity
+import android.widget.Toast
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.fadeIn
@@ -65,6 +69,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -76,7 +81,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.entryProvider
 import com.movtery.zalithlauncher.BuildKeys
 import com.movtery.zalithlauncher.R
+import com.movtery.zalithlauncher.context.getFileName
 import com.movtery.zalithlauncher.coroutine.TaskSystem
+import com.movtery.zalithlauncher.game.launch.executeJarWithUri
+import com.movtery.zalithlauncher.game.multirt.RuntimesManager
 import com.movtery.zalithlauncher.game.version.installed.Version
 import com.movtery.zalithlauncher.game.version.installed.VersionsManager
 import com.movtery.zalithlauncher.path.PathManager
@@ -172,6 +180,24 @@ fun MainScreen(
     //Tokito Launcher: the side rail item that matches the screen that is open
     val selectedDestination = tokitoDestinationOf(mainScreenKey)
 
+    //Plag Launcher: the "Importar Jar" button of the rail picks a .jar and runs it (same as Settings > Java > Execute Jar)
+    val context = LocalContext.current
+    val jarPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            val fileName = context.getFileName(uri).orEmpty()
+            if (!fileName.endsWith(".jar", ignoreCase = true)) {
+                eventViewModel.sendToast(androidText(R.string.plag_import_jar_not_jar), Toast.LENGTH_LONG)
+            } else if (RuntimesManager.getExactJreName(8) == null) {
+                eventViewModel.sendToast(androidText(R.string.multirt_no_java_8), Toast.LENGTH_LONG)
+            } else {
+                (context as? Activity)?.let { activity ->
+                    val jreName = AllSettings.javaRuntime.takeIf { AllSettings.autoPickJavaRuntime.getValue() }?.getValue()
+                    executeJarWithUri(activity, uri, jreName)
+                }
+            }
+        }
+    }
+
     //Tokito Launcher: Liquid Glass, Transparent, Neon and Minecraft use floating panels with gaps between them
     val floatingPanels = AllSettings.launcherStyle.state.isFloating
 
@@ -180,128 +206,81 @@ fun MainScreen(
         color = backgroundColor,
         contentColor = onBackgroundColor()
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxSize()
                 .then(if (floatingPanels) Modifier.padding(8.dp) else Modifier)
         ) {
-            //left rail: app icon, home, versions, downloads, mods, textures, modpacks, settings
-            TokitoSideRail(
+            Row(
                 modifier = Modifier
-                    .fillMaxHeight()
-                    .width(72.dp),
-                selected = selectedDestination,
-                onSelect = { destination ->
-                    when (destination) {
-                        TokitoDestination.HOME -> {
-                            if (!inLauncherScreen) toMainScreen()
-                        }
-                        TokitoDestination.VERSIONS -> {
-                            if (selectedDestination != TokitoDestination.VERSIONS) {
-                                val removes: List<KClass<*>> =
-                                    screenBackStackModel.clearBeforeNavKeys + NestedNavKey.VersionSettings::class
-                                screenBackStackModel.mainScreen.removeAndNavigateTo(
-                                    removes = removes,
-                                    screenKey = NormalNavKey.VersionsManager
+                    .fillMaxWidth()
+                    .weight(1f)
+            ) {
+                //left rail: only the buttons, always on top (home, download, version, folder, settings, import jar)
+                TokitoSideRail(
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .width(76.dp),
+                    selected = selectedDestination,
+                    onSelect = { destination ->
+                        when (destination) {
+                            TokitoDestination.HOME -> {
+                                if (!inLauncherScreen) toMainScreen()
+                            }
+                            TokitoDestination.VERSIONS -> {
+                                if (selectedDestination != TokitoDestination.VERSIONS) {
+                                    val removes: List<KClass<*>> =
+                                        screenBackStackModel.clearBeforeNavKeys + NestedNavKey.VersionSettings::class
+                                    screenBackStackModel.mainScreen.removeAndNavigateTo(
+                                        removes = removes,
+                                        screenKey = NormalNavKey.VersionsManager
+                                    )
+                                }
+                            }
+                            TokitoDestination.DOWNLOAD -> {
+                                if (selectedDestination != TokitoDestination.DOWNLOAD) {
+                                    screenBackStackModel.navigateToDownload()
+                                }
+                            }
+                            TokitoDestination.FOLDER -> {
+                                //the files of the launcher
+                                eventViewModel.sendEvent(
+                                    EventViewModel.Event.OpenFileManager(
+                                        rootPath = PathManager.DIR_FILES_EXTERNAL.absolutePath
+                                    )
                                 )
                             }
-                        }
-                        TokitoDestination.DOWNLOAD -> {
-                            if (selectedDestination != TokitoDestination.DOWNLOAD) {
-                                screenBackStackModel.navigateToDownload()
+                            TokitoDestination.SETTINGS -> {
+                                if (selectedDestination != TokitoDestination.SETTINGS) {
+                                    screenBackStackModel.mainScreen.removeAndNavigateTo(
+                                        removes = screenBackStackModel.clearBeforeNavKeys,
+                                        screenKey = screenBackStackModel.settingsScreen
+                                    )
+                                }
                             }
-                        }
-                        TokitoDestination.MODS -> {
-                            if (selectedDestination != TokitoDestination.MODS) {
-                                screenBackStackModel.navigateToDownload(screenBackStackModel.downloadModScreen)
-                            }
-                        }
-                        TokitoDestination.TEXTURES -> {
-                            if (selectedDestination != TokitoDestination.TEXTURES) {
-                                screenBackStackModel.navigateToDownload(screenBackStackModel.downloadResourcePackScreen)
-                            }
-                        }
-                        TokitoDestination.MODPACKS -> {
-                            if (selectedDestination != TokitoDestination.MODPACKS) {
-                                screenBackStackModel.navigateToDownload(screenBackStackModel.downloadModPackScreen)
-                            }
-                        }
-                        TokitoDestination.SETTINGS -> {
-                            if (selectedDestination != TokitoDestination.SETTINGS) {
-                                screenBackStackModel.mainScreen.removeAndNavigateTo(
-                                    removes = screenBackStackModel.clearBeforeNavKeys,
-                                    screenKey = screenBackStackModel.settingsScreen
-                                )
+                            TokitoDestination.IMPORT_JAR -> {
+                                //pick a .jar and run it (an installer of Forge, for example)
+                                jarPicker.launch(arrayOf("*/*"))
                             }
                         }
                     }
+                )
+
+                if (floatingPanels) {
+                    Spacer(modifier = Modifier.width(8.dp))
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .width(1.dp)
+                            .background(MaterialTheme.colorScheme.outlineVariant)
+                    )
                 }
-            )
-
-            if (floatingPanels) {
-                Spacer(modifier = Modifier.width(8.dp))
-            } else {
-                Box(
-                    modifier = Modifier
-                        .fillMaxHeight()
-                        .width(1.dp)
-                        .background(MaterialTheme.colorScheme.outlineVariant)
-                )
-            }
-
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-            ) {
-                TokitoTopBar(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(52.dp),
-                    mainScreenKey = mainScreenKey,
-                    inLauncherScreen = inLauncherScreen,
-                    taskRunning = taskRunning,
-                    isTasksExpanded = isTaskMenuExpanded,
-                    onScreenBack = {
-                        screenBackStackModel.mainScreen.backStack.removeFirstOrNull()
-                    },
-                    toAccountScreen = {
-                        screenBackStackModel.mainScreen.navigateTo(
-                            screenKey = NormalNavKey.AccountManager(FirstLoginMenu.NONE)
-                        )
-                    },
-                    toVersionsScreen = {
-                        val removes: List<KClass<*>> =
-                            screenBackStackModel.clearBeforeNavKeys + NestedNavKey.VersionSettings::class
-                        screenBackStackModel.mainScreen.removeAndNavigateTo(
-                            removes = removes,
-                            screenKey = NormalNavKey.VersionsManager
-                        )
-                    },
-                    toMultiplayerScreen = {
-                        screenBackStackModel.mainScreen.removeAndNavigateTo(
-                            removes = screenBackStackModel.clearBeforeNavKeys,
-                            screenKey = NormalNavKey.Multiplayer
-                        )
-                    },
-                    openFileManager = {
-                        eventViewModel.sendEvent(
-                            EventViewModel.Event.OpenFileManager(
-                                rootPath = PathManager.DIR_FILES_EXTERNAL.absolutePath
-                            )
-                        )
-                    },
-                    changeExpandedState = {
-                        changeTasksExpandedState()
-                    },
-                )
-
-                if (floatingPanels) Spacer(modifier = Modifier.height(8.dp))
 
                 Box(
                     modifier = Modifier
-                        .fillMaxWidth()
                         .weight(1f)
+                        .fillMaxHeight()
                 ) {
                     NavStateHost(rootKey = screenBackStackModel.mainScreen) {
                         NavigationUI(
@@ -327,6 +306,56 @@ fun MainScreen(
                     }
                 }
             }
+
+            if (floatingPanels) {
+                Spacer(modifier = Modifier.height(8.dp))
+            } else {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(1.dp)
+                        .background(MaterialTheme.colorScheme.outlineVariant)
+                )
+            }
+
+            //the dock at the bottom: icon, name and version of the launcher, title, version and account
+            TokitoBottomDock(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(60.dp),
+                mainScreenKey = mainScreenKey,
+                inLauncherScreen = inLauncherScreen,
+                taskRunning = taskRunning,
+                isTasksExpanded = isTaskMenuExpanded,
+                onScreenBack = {
+                    screenBackStackModel.mainScreen.backStack.removeFirstOrNull()
+                },
+                onHome = {
+                    if (!inLauncherScreen) toMainScreen()
+                },
+                toAccountScreen = {
+                    screenBackStackModel.mainScreen.navigateTo(
+                        screenKey = NormalNavKey.AccountManager(FirstLoginMenu.NONE)
+                    )
+                },
+                toVersionsScreen = {
+                    val removes: List<KClass<*>> =
+                        screenBackStackModel.clearBeforeNavKeys + NestedNavKey.VersionSettings::class
+                    screenBackStackModel.mainScreen.removeAndNavigateTo(
+                        removes = removes,
+                        screenKey = NormalNavKey.VersionsManager
+                    )
+                },
+                toMultiplayerScreen = {
+                    screenBackStackModel.mainScreen.removeAndNavigateTo(
+                        removes = screenBackStackModel.clearBeforeNavKeys,
+                        screenKey = NormalNavKey.Multiplayer
+                    )
+                },
+                changeExpandedState = {
+                    changeTasksExpandedState()
+                },
+            )
         }
 
         //Plag Launcher: the island of the music floats over the whole launcher while a song is loaded

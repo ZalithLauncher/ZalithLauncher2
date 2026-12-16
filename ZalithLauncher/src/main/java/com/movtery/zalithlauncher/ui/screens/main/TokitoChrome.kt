@@ -58,6 +58,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -78,36 +79,32 @@ import com.movtery.zalithlauncher.ui.screens.content.elements.ProfileAvatar
 import com.movtery.zalithlauncher.ui.screens.content.elements.VersionIconImage
 import com.movtery.zalithlauncher.ui.theme.tokitoPanel
 
-/** Places that can be opened from the Tokito side rail */
+/**
+ * Places of the Plag side rail. The folder and the jar are actions (they open the file manager of the launcher and
+ * run a .jar), not screens, so they are never the "selected" item.
+ */
 internal enum class TokitoDestination {
     HOME,
-    VERSIONS,
     DOWNLOAD,
-    MODS,
-    TEXTURES,
-    MODPACKS,
-    SETTINGS
+    VERSIONS,
+    FOLDER,
+    SETTINGS,
+    IMPORT_JAR
 }
 
 /** Which rail item matches the screen that is open right now (null when none does) */
 internal fun tokitoDestinationOf(key: TitledNavKey?): TokitoDestination? {
     if (key == null || key is NormalNavKey.LauncherMain) return TokitoDestination.HOME
     if (key is NormalNavKey.VersionsManager || key is NestedNavKey.VersionSettings) return TokitoDestination.VERSIONS
-    if (key is NestedNavKey.Download) {
-        return when (key.currentKey) {
-            is NestedNavKey.DownloadMod -> TokitoDestination.MODS
-            is NestedNavKey.DownloadResourcePack -> TokitoDestination.TEXTURES
-            is NestedNavKey.DownloadModPack -> TokitoDestination.MODPACKS
-            else -> TokitoDestination.DOWNLOAD
-        }
-    }
+    //Versions, Mods, Textures, Modpacks and Shaders are tabs at the bottom of the Download screen
+    if (key is NestedNavKey.Download) return TokitoDestination.DOWNLOAD
     if (key is NestedNavKey.Settings) return TokitoDestination.SETTINGS
     return null
 }
 
 /**
- * Tokito side rail: the app icon on top, then the main places of the launcher
- * (home, versions, downloads, mods, textures, modpacks) and the settings at the bottom.
+ * Plag side rail: only the buttons, always starting at the top of the screen: Início, Baixar, Versão, Pasta, Ajustes
+ * and Importar Jar. The icon, the name and the version of the launcher moved to the dock at the bottom of the screen.
  */
 @Composable
 internal fun TokitoSideRail(
@@ -115,15 +112,6 @@ internal fun TokitoSideRail(
     modifier: Modifier = Modifier,
     onSelect: (TokitoDestination) -> Unit
 ) {
-    val middle = listOf(
-        TokitoDestination.HOME,
-        TokitoDestination.VERSIONS,
-        TokitoDestination.DOWNLOAD,
-        TokitoDestination.MODS,
-        TokitoDestination.TEXTURES,
-        TokitoDestination.MODPACKS
-    )
-
     val style = AllSettings.launcherStyle.state
 
     Column(
@@ -139,44 +127,18 @@ internal fun TokitoSideRail(
                     Modifier.background(MaterialTheme.colorScheme.surfaceContainerLow)
                 }
             )
-            .padding(horizontal = 6.dp, vertical = 6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+            .padding(horizontal = 6.dp, vertical = 6.dp)
+            .verticalScroll(rememberScrollState()),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(3.dp)
     ) {
-        //the app icon; the app name is written on its right side, in the top bar
-        Image(
-            modifier = Modifier
-                .size(40.dp)
-                .clip(RoundedCornerShape(PlagCorners.of(12.dp)))
-                .clickable { onSelect(TokitoDestination.HOME) },
-            painter = painterResource(R.drawable.tokito_logo),
-            contentDescription = BuildKeys.LAUNCHER_NAME
-        )
-
-        Spacer(modifier = Modifier.height(4.dp))
-
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
-            middle.forEach { destination ->
-                TokitoRailEntry(
-                    destination = destination,
-                    selected = selected,
-                    onSelect = onSelect
-                )
-            }
+        TokitoDestination.entries.forEach { destination ->
+            TokitoRailEntry(
+                destination = destination,
+                selected = selected,
+                onSelect = onSelect
+            )
         }
-
-        Spacer(modifier = Modifier.height(3.dp))
-
-        TokitoRailEntry(
-            destination = TokitoDestination.SETTINGS,
-            selected = selected,
-            onSelect = onSelect
-        )
     }
 }
 
@@ -188,21 +150,19 @@ private fun TokitoRailEntry(
 ) {
     val iconRes = when (destination) {
         TokitoDestination.HOME -> R.drawable.ic_home_filled
-        TokitoDestination.VERSIONS -> R.drawable.ic_sports_esports_filled
         TokitoDestination.DOWNLOAD -> R.drawable.ic_download_2_filled
-        TokitoDestination.MODS -> R.drawable.ic_extension_outlined
-        TokitoDestination.TEXTURES -> R.drawable.ic_format_paint_outlined
-        TokitoDestination.MODPACKS -> R.drawable.ic_package_2_outlined
+        TokitoDestination.VERSIONS -> R.drawable.ic_sports_esports_filled
+        TokitoDestination.FOLDER -> R.drawable.ic_folder_filled
         TokitoDestination.SETTINGS -> R.drawable.ic_settings_filled
+        TokitoDestination.IMPORT_JAR -> R.drawable.ic_java
     }
     val labelRes = when (destination) {
         TokitoDestination.HOME -> R.string.tokito_rail_home
-        TokitoDestination.VERSIONS -> R.string.tokito_rail_versions
         TokitoDestination.DOWNLOAD -> R.string.tokito_rail_download
-        TokitoDestination.MODS -> R.string.tokito_rail_mods
-        TokitoDestination.TEXTURES -> R.string.tokito_rail_textures
-        TokitoDestination.MODPACKS -> R.string.tokito_rail_modpacks
+        TokitoDestination.VERSIONS -> R.string.tokito_rail_versions
+        TokitoDestination.FOLDER -> R.string.tokito_rail_folder
         TokitoDestination.SETTINGS -> R.string.tokito_rail_settings
+        TokitoDestination.IMPORT_JAR -> R.string.tokito_rail_import_jar
     }
 
     val isSelected = destination == selected
@@ -219,12 +179,12 @@ private fun TokitoRailEntry(
                 if (isSelected) Modifier.border(width = 1.5.dp, color = accent, shape = shape) else Modifier
             )
             .clickable { onSelect(destination) }
-            .padding(vertical = 4.dp),
+            .padding(vertical = 5.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(1.dp)
     ) {
         Icon(
-            modifier = Modifier.size(20.dp),
+            modifier = Modifier.size(22.dp),
             painter = painterResource(iconRes),
             contentDescription = null,
             tint = contentColor
@@ -235,7 +195,8 @@ private fun TokitoRailEntry(
             fontSize = 10.sp,
             lineHeight = 12.sp,
             color = contentColor,
-            maxLines = 1,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis
         )
     }
@@ -263,21 +224,22 @@ private fun TokitoPill(
 }
 
 /**
- * Tokito top bar: the app name and version (written on the right side of the app icon of the rail),
- * the title of the open screen, the version/account selectors and the quick buttons.
+ * Plag dock: the bar at the BOTTOM of the screen. On the left it has the icon, the name and the version of the
+ * launcher (they used to be on the top); then the title of the open screen, the quick buttons, the selector of the
+ * Minecraft version and the selector of the account.
  */
 @Composable
-internal fun TokitoTopBar(
+internal fun TokitoBottomDock(
     mainScreenKey: TitledNavKey?,
     inLauncherScreen: Boolean,
     taskRunning: Boolean,
     isTasksExpanded: Boolean,
     modifier: Modifier = Modifier,
     onScreenBack: () -> Unit,
+    onHome: () -> Unit,
     toAccountScreen: () -> Unit,
     toVersionsScreen: () -> Unit,
     toMultiplayerScreen: () -> Unit,
-    openFileManager: () -> Unit,
     changeExpandedState: () -> Unit,
 ) {
     val account by AccountsManager.currentAccountFlow.collectAsStateWithLifecycle()
@@ -321,21 +283,37 @@ internal fun TokitoTopBar(
             }
         }
 
-        //app name + version
-        Column(verticalArrangement = Arrangement.Center) {
-            Text(
-                text = BuildKeys.LAUNCHER_NAME.uppercase(),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.ExtraBold,
-                letterSpacing = 1.sp,
-                maxLines = 1
+        //the launcher: icon, name and version
+        Row(
+            modifier = Modifier
+                .clip(RoundedCornerShape(PlagCorners.of(12.dp)))
+                .clickable(onClick = onHome)
+                .padding(end = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Image(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(PlagCorners.of(12.dp))),
+                painter = painterResource(R.drawable.tokito_logo),
+                contentDescription = BuildKeys.LAUNCHER_NAME
             )
-            Text(
-                text = "v" + BuildConfig.VERSION_NAME.substringBefore("-"),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.primary,
-                maxLines = 1
-            )
+            Column(verticalArrangement = Arrangement.Center) {
+                Text(
+                    text = BuildKeys.LAUNCHER_NAME.uppercase(),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 1.sp,
+                    maxLines = 1
+                )
+                Text(
+                    text = "v" + BuildConfig.VERSION_NAME.substringBefore("-"),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1
+                )
+            }
         }
 
         //title of the open screen (settings, downloads...)
@@ -371,10 +349,10 @@ internal fun TokitoTopBar(
         AnimatedVisibility(
             visible = !(isTasksExpanded || taskRunning),
             enter = slideInVertically(
-                initialOffsetY = { -50 }
+                initialOffsetY = { 50 }
             ) + fadeIn(),
             exit = slideOutVertically(
-                targetOffsetY = { -50 }
+                targetOffsetY = { 50 }
             ) + fadeOut()
         ) {
             Row(
@@ -395,14 +373,14 @@ internal fun TokitoTopBar(
             }
         }
 
-        //version selector
+        //version selector (the Minecraft version that is selected)
         TokitoPill(onClick = toVersionsScreen) {
             VersionIconImage(
                 version = version,
                 modifier = Modifier.size(20.dp)
             )
             Text(
-                modifier = Modifier.widthIn(max = 120.dp),
+                modifier = Modifier.widthIn(max = 110.dp),
                 text = version?.getVersionName() ?: stringResource(R.string.versions_manage_no_versions),
                 style = MaterialTheme.typography.labelLarge,
                 maxLines = 1,
@@ -431,7 +409,7 @@ internal fun TokitoTopBar(
                 )
             }
             Text(
-                modifier = Modifier.widthIn(max = 100.dp),
+                modifier = Modifier.widthIn(max = 90.dp),
                 text = currentAccount?.username ?: stringResource(R.string.account_add_new_account),
                 style = MaterialTheme.typography.labelLarge,
                 maxLines = 1,
@@ -440,13 +418,6 @@ internal fun TokitoTopBar(
             Icon(
                 modifier = Modifier.size(20.dp),
                 painter = painterResource(R.drawable.ic_arrow_drop_down_rounded),
-                contentDescription = null
-            )
-        }
-
-        IconButton(onClick = openFileManager) {
-            Icon(
-                painter = painterResource(R.drawable.ic_folder_filled),
                 contentDescription = null
             )
         }

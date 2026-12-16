@@ -67,6 +67,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
+import com.movtery.zalithlauncher.ui.theme.LocalPlagClock
+import com.movtery.zalithlauncher.ui.theme.loop
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -128,10 +130,6 @@ fun TokitoHero(
     val isRefreshing by VersionsManager.isRefreshing.collectAsStateWithLifecycle()
 
     val style = AllSettings.launcherStyle.state
-    //PVP and Brutal modes: the character on the play screen is smaller
-    val optimization = AllSettings.launcherOptimizationMode.state
-    val shrink = optimization.shrinksLauncher
-    var showOptimization by remember { mutableStateOf(false) }
     var showSkins by remember { mutableStateOf(false) }
     var showCardSettings by remember { mutableStateOf(false) }
     //tela inicial mais leve e suave: com as animações desligadas o boneco fica parado e a grade não se move
@@ -187,11 +185,6 @@ fun TokitoHero(
                     compact = compact,
                     onClick = toAccountManageScreen
                 )
-                TokitoModeChip(
-                    mode = optimization,
-                    compact = compact,
-                    onClick = { showOptimization = true }
-                )
             }
 
             //The renderer of the character fits it by the WIDTH of its view (the body is about 0.73 times
@@ -220,7 +213,7 @@ fun TokitoHero(
                         }
                     }
 
-                    val factor = if (shrink) CHARACTER_SCALE_SHRUNK else CHARACTER_SCALE
+                    val factor = CHARACTER_SCALE
                     val viewHeight = maxHeight * factor
                     val viewWidth = minOf(maxWidth * factor, viewHeight / CHARACTER_VIEW_RATIO)
 
@@ -239,7 +232,7 @@ fun TokitoHero(
                 } else if (currentAccount != null) {
                     PlayerFace(
                         account = currentAccount,
-                        avatarSize = if (shrink) 52.dp else 72.dp
+                        avatarSize = 72.dp
                     )
                 }
 
@@ -269,9 +262,6 @@ fun TokitoHero(
         }
     }
 
-    if (showOptimization) {
-        OptimizationDialog(onDismiss = { showOptimization = false })
-    }
     if (showSkins) {
         TokitoSkinsDialog(onDismiss = { showSkins = false })
     }
@@ -366,9 +356,6 @@ private fun TokitoPlayerChip(
 /** Size of the 3D character (fraction of the room it has) */
 private const val CHARACTER_SCALE = 0.92f
 
-/** Size of the 3D character while the PVP or Brutal mode is on */
-private const val CHARACTER_SCALE_SHRUNK = 0.66f
-
 /** Height of the view of the character divided by its width: the body (0.73 of the width) fits with a margin */
 private const val CHARACTER_VIEW_RATIO = 0.9f
 
@@ -380,36 +367,6 @@ private const val GRID_PERIOD_MS = 9000
 
 /** Number of lines running across the floor */
 private const val GRID_ROWS = 6
-
-/** Chip of the optimization mode: lit when a mode is on, tap to choose the mode */
-@Composable
-private fun TokitoModeChip(
-    mode: OptimizationMode,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    compact: Boolean = false
-) {
-    val colors = MaterialTheme.colorScheme
-    val shape = MaterialTheme.shapes.large
-    val enabled = mode.isActive
-    Row(
-        modifier = modifier
-            .clip(shape)
-            .background(if (enabled) colors.tertiary else colors.surfaceContainerHigh.copy(alpha = 0.85f))
-            .clickable(onClick = onClick)
-            .padding(horizontal = if (compact) 8.dp else 14.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = stringResource(mode.chipRes),
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.ExtraBold,
-            letterSpacing = 1.sp,
-            color = if (enabled) colors.onTertiary else colors.onSurfaceVariant,
-            maxLines = 1
-        )
-    }
-}
 
 /**
  * Big PLAY button: [ PLAY + version name | v ] followed by the version settings button.
@@ -705,21 +662,14 @@ private fun MovingGridRows(
     alphaScale: Float,
     modifier: Modifier = Modifier
 ) {
-    val transition = rememberInfiniteTransition(label = "tokito_grid")
-    val scroll by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = GRID_PERIOD_MS, easing = LinearEasing)
-        ),
-        label = "tokito_grid_scroll"
-    )
+    //the slow clock (a few ticks a second) instead of an animation that asks for 60 frames a second
+    val clock = LocalPlagClock.current
 
     Canvas(modifier = modifier.graphicsLayer { }) {
-        //the value is read while drawing: only this layer is drawn again on each frame
+        //the clock is read while drawing: only this layer is drawn again, and only when the clock ticks
         drawGridRows(
             color = color,
-            scroll = scroll,
+            scroll = clock.loop(GRID_PERIOD_MS),
             horizon = size.height * HORIZON,
             alphaScale = alphaScale
         )

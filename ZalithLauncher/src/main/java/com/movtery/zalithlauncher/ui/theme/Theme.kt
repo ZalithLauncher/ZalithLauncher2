@@ -613,8 +613,6 @@ fun ZalithLauncherTheme(
     dynamicColor: Boolean = true,
     backgroundViewModel: BackgroundViewModel? = null,
     festivals: List<Festival> = emptyList(),
-    //Tokito Launcher: only the main screen of the launcher gets the lower DPI of the PVP and Brutal modes (the game and other screens do not)
-    scaleForPvp: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val launcherStyle = AllSettings.launcherStyle.state
@@ -629,7 +627,9 @@ fun ZalithLauncherTheme(
     //Plag Launcher: the Plag Colors (paid) put their accent over the colors of any theme
     val premium = PlagColors.activePalette()
     LaunchedEffect(Unit) { withContext(Dispatchers.IO) { PlagColors.refreshOwned() } }
-    val plagPhase = rememberPlagPhase(premium)
+    //the slow clock: everything that moves by itself reads it (a few ticks a second, no animation of its own)
+    val plagClock = rememberPlagClock()
+    val plagPhase = rememberPlagPhase(premium, clock = plagClock)
 
     val targetColorScheme = remember(
         darkTheme, dynamicColor, colorTheme, customColor, customPaletteStyle, launcherStyle, glassMode, premium
@@ -707,16 +707,9 @@ fun ZalithLauncherTheme(
     //the neon windows (dialogs) are made of the colors of the chosen theme
     SideEffect { PixelState.update(currentDisplayScheme) }
 
-    //PVP and Brutal modes: a bit lower DPI of the launcher (everything gets smaller and more of the screen is free)
-    val baseDensity = LocalDensity.current
-    val launcherDensity = if (scaleForPvp && AllSettings.launcherOptimizationMode.state.shrinksLauncher) {
-        Density(
-            density = baseDensity.density * PVP_DENSITY_SCALE,
-            fontScale = baseDensity.fontScale
-        )
-    } else {
-        baseDensity
-    }
+    //Plag Launcher: the whole launcher uses the DPI of the phone, with no scale of its own. Everything has the size that
+    //the player set in the system (Display size and Font size)
+    val launcherDensity = LocalDensity.current
 
     //Plag Launcher: the font that the player chose (the Minecraft font comes by itself with the Minecraft layout)
     val fontChoice = AllSettings.launcherFont.state
@@ -729,12 +722,14 @@ fun ZalithLauncherTheme(
         LocalBackgroundViewModel provides backgroundViewModel,
         LocalFestivals provides festivals,
         LocalPlagPalette provides premium,
-        LocalPlagPhase provides plagPhase
+        LocalPlagPhase provides plagPhase,
+        LocalPlagClock provides plagClock
     ) {
         MaterialExpressiveTheme(
             colorScheme = currentDisplayScheme,
             shapes = launcherStyle.shapes(),
-            motionScheme = MotionScheme.expressive(),
+            //the calm motion (the expressive one springs and overshoots in every component)
+            motionScheme = MotionScheme.standard(),
             typography = appTypography,
             content = content
         )

@@ -44,7 +44,20 @@ fun loadAllSettings(context: Context, reloadAll: Boolean = false) {
         AllSettings.jvmArgs.save(jvmArgs.replace(arg, ""))
     }
     migrateTokitoPvpSwitch()
+    migrateStrongOptimization()
     enforceLiveLogin()
+}
+
+/**
+ * Plag Launcher r0.0.2: the modes Live, PVP, Brutal and Survival are gone, there is one strong optimization that is on
+ * by default. Everyone gets it turned on once (also whoever had one of the old modes); after that the switch of the
+ * Performance page is the choice of the player.
+ */
+private fun migrateStrongOptimization() {
+    if (!AllSettings.plagStrongOptimizationSet.getValue()) {
+        AllSettings.launcherOptimizationMode.save(OptimizationMode.BRUTAL)
+        AllSettings.plagStrongOptimizationSet.save(true)
+    }
 }
 
 /**

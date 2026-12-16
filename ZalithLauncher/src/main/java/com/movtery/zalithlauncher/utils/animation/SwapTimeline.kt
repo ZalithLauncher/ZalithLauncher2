@@ -19,6 +19,7 @@
 package com.movtery.zalithlauncher.utils.animation
 
 import com.movtery.zalithlauncher.setting.AllSettings
+import com.movtery.zalithlauncher.setting.enums.AnimationStyle
 
 /**
  * 页面切换的串行时间轴
@@ -78,6 +79,13 @@ object SwapTimeline {
      * @return 按速度倍率缩放页面切换时间轴时长
      */
     fun swapTime(ms: Int): Int = if (isSwapClosed()) 0 else time(ms)
+
+    /**
+     * Plag Launcher: how long an item takes to arrive; the styles that need time to be seen
+     * (bounce, jelly...) last longer than the plain slide
+     */
+    fun enterItem(style: AnimationStyle = AllSettings.launcherAnimationStyle.state): Int =
+        swapTime((ENTER_ITEM * style.durationScale).toInt())
 
     /**
      * @return 进场第 [index] 项的错峰延迟

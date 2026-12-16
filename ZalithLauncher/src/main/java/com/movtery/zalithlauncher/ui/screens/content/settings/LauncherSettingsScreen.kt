@@ -77,6 +77,7 @@ import com.movtery.zalithlauncher.coroutine.Task
 import com.movtery.zalithlauncher.coroutine.TaskSystem
 import com.movtery.zalithlauncher.path.PathManager
 import com.movtery.zalithlauncher.setting.AllSettings
+import com.movtery.zalithlauncher.setting.enums.AnimationStyle
 import com.movtery.zalithlauncher.setting.enums.AppLanguage
 import com.movtery.zalithlauncher.setting.enums.BackgroundBlur
 import com.movtery.zalithlauncher.setting.enums.DarkMode
@@ -426,6 +427,23 @@ fun LauncherSettingsScreen(
                         valueRange = AllSettings.launcherAnimateSpeedLevel.floatRange,
                         valueText = { value -> "×" + (value / 10f) },
                         enabled = AllSettings.launcherSwapAnimEnabled.state,
+                    )
+
+                    //Plag Launcher: the style of the animation (bubbles, bounce, jelly...) and a preview of it
+                    ListSettingsCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        position = CardPosition.Middle,
+                        unit = AllSettings.launcherAnimationStyle,
+                        items = AnimationStyle.entries,
+                        title = stringResource(R.string.plag_anim_style_title),
+                        summary = stringResource(R.string.plag_anim_style_summary),
+                        getItemText = { stringResource(it.textRes) },
+                        enabled = AllSettings.launcherSwapAnimEnabled.state
+                    )
+
+                    AnimationStylePreview(
+                        modifier = Modifier.fillMaxWidth(),
+                        position = CardPosition.Middle
                     )
 
                     //Plag Launcher: the opening video

@@ -109,7 +109,6 @@ object HomeCards {
             if (!entry.visible) return@forEach
             when (entry.item) {
                 HomeMainItem.LIBRARY -> add(SystemCard(id = "system_tokito_library") { TokitoLibraryCard() })
-                HomeMainItem.MODES -> add(SystemCard(id = "system_tokito_modes") { TokitoModesCard() })
                 HomeMainItem.SKINS -> add(SystemCard(id = "system_tokito_skins") { TokitoSkinsCard() })
                 HomeMainItem.POPUPS -> add(SystemCard(id = "system_tokito_popups") { TokitoPopupsCard() })
                 HomeMainItem.NEWS -> add(SystemCard(id = "system_tokito_news") { TokitoNewsCard() })

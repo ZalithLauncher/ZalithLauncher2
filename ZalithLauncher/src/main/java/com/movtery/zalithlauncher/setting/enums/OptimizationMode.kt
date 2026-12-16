@@ -22,23 +22,24 @@ package com.movtery.zalithlauncher.setting.enums
 import com.movtery.zalithlauncher.R
 
 /**
- * Tokito Launcher: optimization modes. They work on the launcher and on the phone (frame limiter, refresh
- * rate, heat, shader cache, JVM). They never change the options inside the game (`options.txt`).
- * What each one does is in `OptimizationProfile` and `FpsGovernor`.
+ * Plag Launcher: the optimization of the launcher and of the phone (frame limiter, refresh rate, heat, shader cache,
+ * JVM). It never changes the options inside the game (`options.txt`). What it does is in `OptimizationProfile` and
+ * `FpsGovernor`.
+ *
+ * The menus of the old modes (Live, PVP, Brutal and Survival) are gone: the launcher has one strong optimization that
+ * is on by default ([BRUTAL] is the profile that it uses, shown as "Otimização forte") and a switch on the
+ * Performance page that turns it off ([OFF]). The other entries stay only so that old saved settings can be read;
+ * the launcher moves them to [BRUTAL] the first time r0.0.2 starts (see `SettingsInitializer`).
  *
  * - [OFF]: nothing is changed.
- * - [PVP]: steady FPS: the FPS limit moves in steps of 10 with the heat of the phone and with what the phone
- *   really holds, and the screen follows it (same Hz as the FPS).
- * - [SURVIVAL]: the same governor with a calmer ceiling, FPS calibrated outside the game, bigger shader cache
- *   and nothing of the launcher running in the background.
- * - [BRUTAL]: everything of the other modes plus light and fast chunks (JVM tuned so a chunk that loads does
- *   not freeze or crash the game).
- * - [LIVE]: for streaming (TikTok, YouTube, Twitch) while playing: the FPS never goes over 60 (what the video
- *   encoder of the phone follows well), steady clock, light chunks, bigger shader cache, and the game keeps its
- *   speed in the background (the live app may be in front). The Stream panel turns it on.
+ * - [BRUTAL] (the strong optimization): the FPS limit moves in steps of 10 with the heat of the phone and with what
+ *   the phone really holds, and the screen follows it (same Hz as the FPS); sustained performance; bigger shader
+ *   cache; light and fast chunks (JVM tuned so a chunk that loads does not freeze or crash the game); and the game
+ *   drops to a low FPS while it is in the background.
+ * - [PVP], [SURVIVAL] and [LIVE]: old modes, kept only for old settings.
  *
  * @param labelRes full name of the mode
- * @param chipRes short name, shown on the chip of the home screen
+ * @param chipRes short name
  * @param descRes what the mode does
  */
 enum class OptimizationMode(
@@ -62,9 +63,6 @@ enum class OptimizationMode(
             LIVE -> 60
             else -> Int.MAX_VALUE
         }
-
-    /** Lower DPI of the launcher and a smaller character on the home screen */
-    val shrinksLauncher: Boolean get() = this == PVP || this == BRUTAL
 
     /** Sustained performance mode while the game runs */
     val keepsSteadyClock: Boolean get() = this != OFF

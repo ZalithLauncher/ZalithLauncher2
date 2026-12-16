@@ -1801,12 +1801,12 @@
     <string name="tokito_opt_pvp_desc">FPS estável: o limite anda de 10 em 10 FPS conforme o calor do celular (quente: cerca de 80, depois 70) e o que ele realmente aguenta, e a tela fica no mesmo Hz do FPS. Pede desempenho sustentado e deixa o launcher e o boneco menores. Usa o benchmark do seu aparelho.</string>
     <string name="tokito_opt_survival">Modo Survival</string>
     <string name="tokito_opt_survival_desc">O mesmo controle de FPS, mais calmo (nunca pede mais de 90 FPS). Calibra o FPS fora do jogo (guarda o que o celular segurou e começa dali na próxima vez), mantém um cache de shaders maior e, com o jogo em segundo plano, cai para 10 FPS para esquentar menos. Feito para jogar por horas.</string>
-    <string name="tokito_opt_brutal">Modo Brutal</string>
+    <string name="tokito_opt_brutal">Otimização forte</string>
     <string name="tokito_opt_brutal_desc">Junta tudo dos outros modos mais as chunks leves e fluidas: a JVM é ajustada para as pausas do coletor de lixo serem curtas, assim uma chunk que carrega não trava nem derruba o jogo. Não muda a distância de renderização nem nenhuma opção do jogo. O porém: o celular trabalha mais e pode esquentar.</string>
     <string name="tokito_opt_chip_off">Otimizar</string>
     <string name="tokito_opt_chip_pvp">PVP</string>
     <string name="tokito_opt_chip_survival">Survival</string>
-    <string name="tokito_opt_chip_brutal">Brutal</string>
+    <string name="tokito_opt_chip_brutal">FORTE</string>
     <string name="tokito_light_chunks_title">Chunks leves e fluidas</string>
     <string name="tokito_light_chunks_summary">Ajusta a JVM (pausas curtas do coletor de lixo e limpeza de classes que não são usadas) para uma chunk que carrega não travar nem derrubar o jogo. Não muda nenhuma opção de dentro do jogo. Já faz parte do Brutal.</string>
     <string name="tokito_light_chunks_included">Já faz parte do modo Brutal.</string>
@@ -2556,5 +2556,26 @@
     <string name="maintenance_offline">Sem conexão: o launcher continua fechado até conseguir confirmar que a manutenção acabou.</string>
     <string name="maintenance_admin_chip">Manutenção LIGADA para os jogadores (acesso de admin)</string>
     <string name="music_island_launcher_only">Isto só pode ser feito no launcher, fora do jogo.</string>
+    <string name="plag_opt_title">Otimização</string>
+    <string name="plag_opt_strong">Otimização forte (automática)</string>
+    <string name="plag_opt_strong_desc">Fica sempre ligada sozinha: o limite de FPS anda de 10 em 10 conforme o calor do celular, pede desempenho sustentado, usa um cache de shaders maior, deixa as chunks leves (JVM ajustada contra travadas) e o jogo gasta menos quando fica em segundo plano. Nunca muda uma opção de dentro do jogo. O porém: o celular trabalha mais e pode esquentar. Desligue se o seu esquentar demais.</string>
+    <string name="tokito_rail_folder">Pasta</string>
+    <string name="tokito_rail_import_jar">Importar Jar</string>
+    <string name="plag_import_jar_not_jar">Escolha um arquivo .jar</string>
+    <string name="plag_anim_style_title">Estilo da animação</string>
+    <string name="plag_anim_style_summary">Como os itens aparecem quando você abre uma tela</string>
+    <string name="plag_anim_style_default">Padrão</string>
+    <string name="plag_anim_style_bubbles">Bolhas</string>
+    <string name="plag_anim_style_bounce">Quicar</string>
+    <string name="plag_anim_style_front">Frente</string>
+    <string name="plag_anim_style_back">Atrás</string>
+    <string name="plag_anim_style_from_behind">De trás</string>
+    <string name="plag_anim_style_from_front">De frente</string>
+    <string name="plag_anim_style_blur">Blur</string>
+    <string name="plag_anim_style_jelly">Gelatina</string>
+    <string name="plag_anim_style_flip">Flip</string>
+    <string name="plag_anim_style_preview_title">Prévia</string>
+    <string name="plag_anim_style_preview_summary">Toca de novo quando você troca o estilo</string>
+    <string name="plag_anim_style_preview_play">Ver animação</string>
     <!-- ==== Plag p3 end ==== -->
 </resources>

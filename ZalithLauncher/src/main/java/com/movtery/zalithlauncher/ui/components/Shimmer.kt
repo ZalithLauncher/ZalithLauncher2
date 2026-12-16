@@ -33,27 +33,21 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
+import com.movtery.zalithlauncher.ui.theme.LocalPlagClock
+import com.movtery.zalithlauncher.ui.theme.pingPong
 
 @Composable
 fun Modifier.infiniteShimmer(
     initialValue: Float = 0.3f,
     targetValue: Float = 0.6f
 ): Modifier {
-    val infiniteTransition = rememberInfiniteTransition()
+    //Plag Launcher: the slow clock (a few ticks a second, shared by every skeleton) instead of an animation of its own
+    val clock = LocalPlagClock.current
 
-    //循环动画
-    val animatedAlpha by infiniteTransition.animateFloat(
-        initialValue = initialValue,
-        targetValue = targetValue,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1000, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse
-        )
-    )
-
-    return this.then(
-        Modifier.alpha(animatedAlpha)
-    )
+    return this.graphicsLayer {
+        alpha = initialValue + (targetValue - initialValue) * clock.pingPong(2400)
+    }
 }
 
 /**

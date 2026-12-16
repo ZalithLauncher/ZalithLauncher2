@@ -169,7 +169,6 @@ fun TokitoStreamDialog(
                                 style = MaterialTheme.typography.bodyMedium
                             )
                             LiveAccountsCard()
-                            LiveModeCard()
                             StepsCard()
                             VoiceCard(onOpenMods = { onOpenLibrary(HomeLibraryCategory.MODS) })
                         }
@@ -441,7 +440,7 @@ internal val BlackColors = listOf(
  * @param showLive false inside the game (the Live mode is chosen before the game opens)
  */
 @Composable
-fun TokitoStreamKeys(modifier: Modifier = Modifier, showLive: Boolean = true) {
+fun TokitoStreamKeys(modifier: Modifier = Modifier, showLive: Boolean = false) {
     val context = LocalContext.current
     val liveOn = AllSettings.launcherOptimizationMode.state == OptimizationMode.LIVE
     var micMuted by remember { mutableStateOf(TokitoStream.isMicMuted(context)) }

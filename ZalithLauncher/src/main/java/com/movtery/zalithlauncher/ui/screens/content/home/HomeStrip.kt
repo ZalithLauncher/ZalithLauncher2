@@ -99,7 +99,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 
 /** Which window of the strip is open */
-private enum class StripDialog { NOTICES, UPDATES, MODES, STREAM, SKINS, NEWS, MUSIC, STATS, NUCLEO, TOKIAUTH, CHAT, ABOUT }
+private enum class StripDialog { NOTICES, UPDATES, STREAM, SKINS, NEWS, MUSIC, STATS, NUCLEO, TOKIAUTH, CHAT, ABOUT }
 
 /** One tile of the strip */
 private class StripTile(
@@ -155,7 +155,6 @@ fun HomeMainStrip(
     val savedItems = AllSettings.tokitoMainItems.state
     val entries = remember(savedItems) { HomeMainItems.resolve(savedItems) }
     val lastSeenNotice = AllSettings.tokitoLastNoticeId.state
-    val mode = AllSettings.launcherOptimizationMode.state
 
     var dialog by remember { mutableStateOf<StripDialog?>(null) }
 
@@ -206,16 +205,6 @@ fun HomeMainStrip(
                     add(libraryTile("lib_shaders", R.drawable.ic_lightbulb, stringResource(R.string.tokito_lib_shaders)) { onOpenLibrary(HomeLibraryCategory.SHADERS) })
                     add(libraryTile("lib_worlds", R.drawable.ic_public, stringResource(R.string.tokito_lib_worlds)) { onOpenLibrary(HomeLibraryCategory.WORLDS) })
                 }
-
-                HomeMainItem.MODES -> add(
-                    StripTile(
-                        key = "modes",
-                        iconRes = R.drawable.ic_videogame_asset_outlined,
-                        label = stringResource(R.string.tokito_main_item_modes),
-                        onClick = { dialog = StripDialog.MODES },
-                        highlight = mode.isActive
-                    )
-                )
 
                 HomeMainItem.SKINS -> add(
                     StripTile(
@@ -277,8 +266,7 @@ fun HomeMainStrip(
                         key = "stream",
                         iconRes = R.drawable.ic_video_settings,
                         label = stringResource(R.string.home_stream),
-                        onClick = { dialog = StripDialog.STREAM },
-                        highlight = mode == com.movtery.zalithlauncher.setting.enums.OptimizationMode.LIVE
+                        onClick = { dialog = StripDialog.STREAM }
                     )
                 )
 
@@ -346,7 +334,7 @@ fun HomeMainStrip(
     val density = LocalDensity.current
     Column(
         modifier = modifier.pointerInput(Unit) {
-            //Plag Launcher: dragging the strip down opens the Main Menu panel (a sideways drag still moves the strip)
+            //Plag Launcher: the strip is at the bottom now, so pulling it UP opens the Main Menu panel (a sideways drag still moves the strip)
             val threshold = with(density) { 40.dp.toPx() }
             var total = 0f
             var opened = false
@@ -358,7 +346,7 @@ fun HomeMainStrip(
                 onVerticalDrag = { change, amount ->
                     if (opened) return@detectVerticalDragGestures
                     total += amount
-                    if (total > threshold) {
+                    if (total < -threshold) {
                         opened = true
                         change.consume()
                         panel = true
@@ -368,6 +356,14 @@ fun HomeMainStrip(
         },
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        //the handle that tells the strip can be pulled up
+        Box(
+            modifier = Modifier
+                .padding(bottom = 4.dp)
+                .size(width = 40.dp, height = 4.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f))
+        )
         LazyRow(
             modifier = Modifier.fillMaxWidth(),
             contentPadding = PaddingValues(horizontal = 2.dp),
@@ -377,14 +373,6 @@ fun HomeMainStrip(
                 StripSectionView(section = section, showDivider = index > 0)
             }
         }
-        //the handle that tells the strip can be pulled down
-        Box(
-            modifier = Modifier
-                .padding(top = 4.dp)
-                .size(width = 40.dp, height = 4.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f))
-        )
     }
     if (panel) {
         HomeMainPanel(tiles = tiles, onDismiss = { panel = false })
@@ -408,8 +396,6 @@ fun HomeMainStrip(
             },
             onDismiss = { dialog = null }
         )
-
-        StripDialog.MODES -> OptimizationDialog(onDismiss = { dialog = null })
 
         StripDialog.STREAM -> TokitoStreamDialog(
             onOpenLibrary = { category ->

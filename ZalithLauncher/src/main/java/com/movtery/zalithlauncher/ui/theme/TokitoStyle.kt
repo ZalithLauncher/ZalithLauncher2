@@ -49,12 +49,6 @@ import com.movtery.zalithlauncher.viewmodel.BackgroundViewModel
 import com.movtery.zalithlauncher.viewmodel.backgroundVisible
 
 /**
- * How much the launcher density (DPI) is scaled while the PVP or Brutal mode is on.
- * A bit below 1 so everything gets slightly smaller and more of the screen is free.
- */
-const val PVP_DENSITY_SCALE = 0.86f
-
-/**
  * Mini wallpapers shipped with Tokito Launcher (original art made for this project).
  * Each one has the full image (res/raw) and a small thumbnail (res/drawable-nodpi).
  */

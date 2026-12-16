@@ -32,6 +32,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import com.movtery.zalithlauncher.ui.theme.LocalPlagClock
+import com.movtery.zalithlauncher.ui.theme.pingPong
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import com.movtery.zalithlauncher.ui.screens.content.versions.elements.MinecraftColorText
@@ -49,19 +51,8 @@ fun FestivalTitleText(
 ) {
     if (festivals.isEmpty()) return
 
-    val infiniteTransition = rememberInfiniteTransition(label = "title_text_scale")
-    val scale by infiniteTransition.animateFloat(
-        initialValue = 1f,
-        targetValue = 1.1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(
-                durationMillis = 200,
-                easing = LinearEasing
-            ),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "title_text_scale_anim"
-    )
+    //a slow pulse from the slow clock (it was a pulse of 0.4 s that asked for 60 frames a second)
+    val clock = LocalPlagClock.current
 
     var festival by remember { mutableStateOf(festivals.first()) }
     if (festivals.size > 1) {
@@ -78,6 +69,7 @@ fun FestivalTitleText(
     val text = stringResource(festival.textRes)
     MinecraftColorText(
         modifier = modifier.graphicsLayer {
+            val scale = 1f + 0.06f * clock.pingPong(2000)
             scaleX = scale
             scaleY = scale
         },

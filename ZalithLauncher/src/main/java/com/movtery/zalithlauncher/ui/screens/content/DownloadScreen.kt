@@ -50,6 +50,7 @@ import com.movtery.zalithlauncher.game.download.addon.favorites.FavoriteProjects
 import com.movtery.zalithlauncher.game.download.addon.platform.Platform
 import com.movtery.zalithlauncher.game.download.addon.platform.PlatformClasses
 import com.movtery.zalithlauncher.ui.base.BaseScreen
+import com.movtery.zalithlauncher.ui.components.TokitoBottomTabs
 import com.movtery.zalithlauncher.ui.components.AnimatedDirection
 import com.movtery.zalithlauncher.ui.components.animated
 import com.movtery.zalithlauncher.ui.components.fadeEdge
@@ -142,21 +143,24 @@ fun DownloadScreen(
             section = downloadBackdropSection(backScreenViewModel.downloadScreen.currentKey),
             modifier = Modifier.fillMaxSize()
         ) {
-        Row(modifier = Modifier.fillMaxSize()) {
-            TabMenu(
-                modifier = Modifier.fillMaxHeight(),
-                isVisible = isVisible,
-                backStack = key.backStack,
-                backScreenViewModel = backScreenViewModel,
-            )
-
+        //Plag Launcher: the tabs (Versions, Mods, Textures, Modpacks, Shaders...) are a bar at the bottom of the screen
+        Column(modifier = Modifier.fillMaxSize()) {
             NavigationUI(
                 key = key,
                 backScreenViewModel = backScreenViewModel,
                 eventViewModel = eventViewModel,
                 modpackImportViewModel = modpackImportViewModel,
                 submitError = submitError,
-                modifier = Modifier.fillMaxHeight()
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+            )
+
+            TabMenu(
+                modifier = Modifier.fillMaxWidth(),
+                isVisible = isVisible,
+                backStack = key.backStack,
+                backScreenViewModel = backScreenViewModel,
             )
         }
         }
@@ -182,50 +186,14 @@ private fun TabMenu(
     )
 
     val ctx = rememberAnimatedContext(isVisible = isVisible)
+    val currentKey = backScreenViewModel.downloadScreen.currentKey
 
-    val scrollState = rememberScrollState()
-    Column(
-        modifier = modifier
-            .fadeEdge(scrollState)
-            .width(IntrinsicSize.Min)
-            .padding(start = 8.dp)
-            .animated(ctx, from = AnimatedDirection.Left)
-            .verticalScroll(scrollState),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Spacer(modifier = Modifier.height(12.dp))
-        downloadsList.forEach { item ->
-            if (item.division) {
-                HorizontalDivider(
-                    modifier = Modifier
-                        .padding(vertical = 12.dp)
-                        .fillMaxWidth(0.4f)
-                        .alpha(0.4f),
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-            }
-
-            NavigationRailItem(
-                selected = backScreenViewModel.downloadScreen.currentKey == item.key,
-                onClick = {
-                    backStack.navigateOnce(item.key)
-                },
-                icon = {
-                    item.icon()
-                },
-                label = {
-                    Text(
-                        modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE),
-                        text = stringResource(item.textRes),
-                        maxLines = 1,
-                        style = MaterialTheme.typography.labelMedium
-                    )
-                }
-            )
-
-            Spacer(modifier = Modifier.height(8.dp))
-        }
-    }
+    TokitoBottomTabs(
+        modifier = modifier.animated(ctx, from = AnimatedDirection.Bottom),
+        items = downloadsList,
+        isSelected = { currentKey == it.key },
+        onSelect = { backStack.navigateOnce(it.key) }
+    )
 }
 
 @Composable

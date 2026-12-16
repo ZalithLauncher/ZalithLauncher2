@@ -24,6 +24,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
@@ -56,28 +57,26 @@ val LocalPlagPhase = staticCompositionLocalOf<() -> Float> { ZeroPhase }
  * check is made inside the draw scopes (the function that is returned never changes), so a relief recomposes nothing.
  */
 @Composable
-fun rememberPlagPhase(palette: PlagPalette?, enabled: Boolean = true): () -> Float {
+fun rememberPlagPhase(
+    palette: PlagPalette?,
+    enabled: Boolean = true,
+    clock: State<Long> = LocalPlagClock.current
+): () -> Float {
     val speed = palette?.speed ?: 0
     if (!enabled || speed <= 0) return ZeroPhase
-    val transition = rememberInfiniteTransition(label = "plagColors")
     val millis = when (speed) {
         1 -> 16000
         3 -> 3500
         else -> 7000
     }
-    val phase = transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(animation = tween(durationMillis = millis, easing = LinearEasing)),
-        label = "plagPhase"
-    )
     val held = remember { floatArrayOf(0f) }
-    return remember(phase) {
+    //the phase comes from the slow clock (a few steps a second): no animation of its own asking for 60 frames a second
+    return remember(clock, millis) {
         {
             if (TokitoPerf.lightUi()) {
                 held[0]
             } else {
-                phase.value.also { held[0] = it }
+                clock.loop(millis).also { held[0] = it }
             }
         }
     }

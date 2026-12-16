@@ -184,21 +184,6 @@ fun LauncherScreen(
                         .padding(10.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    //"Principais coisas": one strip at the top, dragged sideways
-                    HomeMainStrip(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .guideNode(
-                                key = GuideKeys.Main.Step.CardTip,
-                                holeRadius = 0.dp
-                            ),
-                        onOpenLibrary = openLibrary,
-                        onOpenModpackPage = openModpackPage,
-                        onOpenWallpaperSettings = { showWallpaper = true },
-                        onOpenAllCards = { showCards = true },
-                        onCustomize = { showCustomize = true }
-                    )
-
                     BoxWithConstraints(
                         modifier = Modifier
                             .weight(1f)
@@ -245,6 +230,22 @@ fun LauncherScreen(
                             }
                         }
                     }
+
+                    //"Principais coisas": one strip at the bottom (just above the dock with the name of the launcher), dragged sideways;
+                    //pull it up to open the whole panel
+                    HomeMainStrip(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .guideNode(
+                                key = GuideKeys.Main.Step.CardTip,
+                                holeRadius = 0.dp
+                            ),
+                        onOpenLibrary = openLibrary,
+                        onOpenModpackPage = openModpackPage,
+                        onOpenWallpaperSettings = { showWallpaper = true },
+                        onOpenAllCards = { showCards = true },
+                        onCustomize = { showCustomize = true }
+                    )
 
                     //the license asks for this notice to stay visible
                     Text(

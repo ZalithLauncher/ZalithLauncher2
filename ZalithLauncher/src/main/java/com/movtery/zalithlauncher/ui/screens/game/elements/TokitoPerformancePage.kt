@@ -164,26 +164,27 @@ internal fun TokitoPerformancePage(
 
         //-------------------------------------------------------------------------------------- what can be changed
         val change: @Composable ColumnScope.() -> Unit = {
-            SectionTitle(stringResource(R.string.tokito_sheet_modes))
-            //the modes as cards, two in each row
-            OptimizationMode.entries.chunked(2).forEach { pair ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    pair.forEach { entry ->
-                        ModeCard(
-                            modifier = Modifier.weight(1f),
-                            mode = entry,
-                            selected = entry == mode,
-                            onClick = { TokitoStream.chooseMode(entry) }
-                        )
+            SectionTitle(stringResource(R.string.plag_opt_title))
+            //Plag Launcher: one automatic profile (the modes Live, PVP, Brutal and Survival are gone)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    modifier = Modifier.weight(1f),
+                    text = stringResource(R.string.plag_opt_strong),
+                    style = MaterialTheme.typography.titleSmall
+                )
+                Switch(
+                    checked = mode.isActive,
+                    onCheckedChange = { on ->
+                        AllSettings.launcherOptimizationMode.save(if (on) OptimizationMode.BRUTAL else OptimizationMode.OFF)
                     }
-                    if (pair.size == 1) Spacer(modifier = Modifier.weight(1f))
-                }
+                )
             }
             Text(
-                text = stringResource(mode.descRes),
+                text = stringResource(R.string.plag_opt_strong_desc),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

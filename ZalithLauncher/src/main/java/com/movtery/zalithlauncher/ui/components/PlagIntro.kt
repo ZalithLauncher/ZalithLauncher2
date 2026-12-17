@@ -69,10 +69,11 @@ object PlagIntro {
     var played = false
 
     /**
-     * The longest time the video can hold the launcher. It is 4.5 seconds long, so this is only for a video that
-     * cannot play: it must never block anybody.
+     * Safety timeout for a broken or stalled intro player. The bundled Plag intro is longer than the
+     * original 4.5-second placeholder, so the timeout must leave enough room for the complete video.
+     * Normal playback leaves the intro through STATE_ENDED; this limit is only a failure fallback.
      */
-    const val HARD_LIMIT_MS = 7000L
+    const val HARD_LIMIT_MS = 24000L
 
     @Volatile
     private var preloadedPlayer: ExoPlayer? = null
@@ -119,7 +120,7 @@ object PlagIntro {
 }
 
 /**
- * Plag Launcher: the opening video ("Plag Launcher Studios", 4.5 seconds, with sound), the loading screen of the
+ * Plag Launcher: the bundled opening video ("Plag Launcher Studios", with sound), the loading screen of the
  * launcher. It plays over everything the first time the launcher opens in a process, before the entry screen
  * ([TokitoEntryOverlay] waits for it), and a tap on the screen (or the back button) skips it.
  *

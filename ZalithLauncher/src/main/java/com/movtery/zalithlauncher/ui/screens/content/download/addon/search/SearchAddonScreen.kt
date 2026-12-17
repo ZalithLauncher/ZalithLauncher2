@@ -296,11 +296,66 @@ fun SearchAddonScreen(
         Triple(screenKey, currentKey, false)
     ) { isVisible ->
         Row {
+            val filterCtx = rememberAnimatedContext(isVisible = isVisible)
+            val searchedMcMods by viewModel.searchedMcMods.collectAsStateWithLifecycle()
+            val searchedVersions by viewModel.searchedVersions.collectAsStateWithLifecycle()
+            SearchFilter(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .weight(2.6f)
+                    .animated(filterCtx, from = AnimatedDirection.Left),
+                contentPadding = PaddingValues(top = 12.dp, bottom = 12.dp, end = 12.dp),
+                enablePlatform = enablePlatform,
+                searchPlatform = viewModel.searchPlatform,
+                onPlatformChange = {
+                    viewModel.searchPlatform = it
+                    viewModel.researchWithFilter(
+                        viewModel.searchFilter.copy(categories = emptyList(), modloader = null)
+                    )
+                    onPlatformChange(it)
+                },
+                searchName = viewModel.searchFilter.searchName,
+                onSearchNameChange = {
+                    viewModel.updateNameFilter(it)
+                },
+                onSearch = {
+                    viewModel.resetSearch()
+                },
+                searchedMcMods = searchedMcMods,
+                searchedVersions = searchedVersions,
+                gameVersion = viewModel.searchFilter.gameVersion,
+                onGameVersionChange = {
+                    viewModel.updateVersionFilter(it)
+                },
+                sortField = viewModel.searchFilter.sortField,
+                onSortFieldChange = {
+                    viewModel.researchWithFilter(
+                        viewModel.searchFilter.copy(sortField = it)
+                    )
+                },
+                allCategories = categories,
+                categories = viewModel.searchFilter.categories,
+                onCategoryChanged = { categories ->
+                    viewModel.researchWithFilter(
+                        viewModel.searchFilter.copy(categories = categories)
+                    )
+                },
+                enableModLoader = enableModLoader,
+                modloaders = modloaders,
+                modloader = viewModel.searchFilter.modloader,
+                onModLoaderChange = {
+                    viewModel.researchWithFilter(
+                        viewModel.searchFilter.copy(modloader = it)
+                    )
+                },
+                extraFilter = extraFilter
+            )
+
             val resultCtx = rememberAnimatedContext(isVisible = isVisible)
             ResultListLayout(
                 modifier = Modifier
                     .fillMaxHeight()
-                    .weight(7f)
+                    .weight(7.4f)
                     .animated(resultCtx),
                 classes = platformClasses,
                 searchState = viewModel.searchResult,
@@ -354,61 +409,6 @@ fun SearchAddonScreen(
                         }
                     )
                 }
-            )
-
-            val filterCtx = rememberAnimatedContext(isVisible = isVisible)
-            val searchedMcMods by viewModel.searchedMcMods.collectAsStateWithLifecycle()
-            val searchedVersions by viewModel.searchedVersions.collectAsStateWithLifecycle()
-            SearchFilter(
-                modifier = Modifier
-                    .fillMaxHeight()
-                    .weight(3f)
-                    .animated(filterCtx, from = AnimatedDirection.Right),
-                contentPadding = PaddingValues(top = 12.dp, bottom = 12.dp, end = 12.dp),
-                enablePlatform = enablePlatform,
-                searchPlatform = viewModel.searchPlatform,
-                onPlatformChange = {
-                    viewModel.searchPlatform = it
-                    viewModel.researchWithFilter(
-                        viewModel.searchFilter.copy(categories = emptyList(), modloader = null)
-                    )
-                    onPlatformChange(it)
-                },
-                searchName = viewModel.searchFilter.searchName,
-                onSearchNameChange = {
-                    viewModel.updateNameFilter(it)
-                },
-                onSearch = {
-                    viewModel.resetSearch()
-                },
-                searchedMcMods = searchedMcMods,
-                searchedVersions = searchedVersions,
-                gameVersion = viewModel.searchFilter.gameVersion,
-                onGameVersionChange = {
-                    viewModel.updateVersionFilter(it)
-                },
-                sortField = viewModel.searchFilter.sortField,
-                onSortFieldChange = {
-                    viewModel.researchWithFilter(
-                        viewModel.searchFilter.copy(sortField = it)
-                    )
-                },
-                allCategories = categories,
-                categories = viewModel.searchFilter.categories,
-                onCategoryChanged = { categories ->
-                    viewModel.researchWithFilter(
-                        viewModel.searchFilter.copy(categories = categories)
-                    )
-                },
-                enableModLoader = enableModLoader,
-                modloaders = modloaders,
-                modloader = viewModel.searchFilter.modloader,
-                onModLoaderChange = {
-                    viewModel.researchWithFilter(
-                        viewModel.searchFilter.copy(modloader = it)
-                    )
-                },
-                extraFilter = extraFilter
             )
         }
     }

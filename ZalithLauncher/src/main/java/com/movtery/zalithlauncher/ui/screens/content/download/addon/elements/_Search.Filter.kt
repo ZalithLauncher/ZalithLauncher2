@@ -375,9 +375,9 @@ fun BaseFilterLayout(
     onClick: (() -> Unit)? = null,
     content: @Composable () -> Unit
 ) {
-    // Keep filters transparent so the launcher's selected background remains visible.
-    // The clickable behavior is not used by filter groups; their own rows handle input.
-    Column(modifier = modifier) { content() }
+    // Keep filter groups transparent so the launcher's selected background remains visible.
+    val interaction = if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier
+    Column(modifier = modifier.then(interaction)) { content() }
 }
 
 /**

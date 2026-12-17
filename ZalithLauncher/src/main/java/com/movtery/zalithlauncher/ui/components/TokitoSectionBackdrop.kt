@@ -77,21 +77,9 @@ fun TokitoSectionBackdrop(
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit
 ) {
-    Box(modifier = modifier) {
-        Crossfade(
-            targetState = section,
-            modifier = Modifier.matchParentSize(),
-            animationSpec = tween(durationMillis = 450),
-            label = "tokito_section_backdrop"
-        ) { target ->
-            SectionScene(section = target, modifier = Modifier.fillMaxSize())
-        }
-        val scrim = remember {
-            Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.34f), Color.Black.copy(alpha = 0.56f)))
-        }
-        Canvas(modifier = Modifier.matchParentSize()) { drawRect(brush = scrim) }
-        content()
-    }
+    // Download categories must reveal the launcher's configured background/media.
+    // Do not paint a per-category scene or scrim over the user's background.
+    Box(modifier = modifier) { content() }
 }
 
 /**

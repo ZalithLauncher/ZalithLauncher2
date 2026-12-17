@@ -75,7 +75,7 @@ data class WardrobeSlot(
 data class WardrobeCapeSlot(
     /** 披风 id */
     val id: String,
-    /** 官方别名原文，本地化名缺失时直接展示 */
+    /** 官方别名原文，本地化名缺失时直接展示；认证披风无官方别名，为空串 */
     val alias: String,
     /** 纹理内容哈希；空披风槽为空串 */
     val hash: String,
@@ -84,7 +84,13 @@ data class WardrobeCapeSlot(
     /** 当前账号是否持有该披风；微软账号仅可应用自己持有的披风 */
     val ownedByCurrent: Boolean = false,
     /** 是否为当前账号正在使用的披风 */
-    val inUse: Boolean = false
+    val inUse: Boolean = false,
+    /** 是否为宽度超过 64 像素的高清披风 */
+    val hd: Boolean = false,
+    /** 属主用户名；仅认证披风携带，微软披风为 null */
+    val ownerName: String? = null,
+    /** 认证披风所属服务器名；微软披风为 null */
+    val serverName: String? = null
 )
 
 /**
@@ -199,6 +205,8 @@ data class WardrobeCapeUiState(
     val account: Account? = null,
     /** 合并去重后的披风槽位，含清除披风槽。 */
     val capes: List<WardrobeCapeSlot> = emptyList(),
+    /** 认证服务器披风槽位，单独分组展示，不含清除披风槽。 */
+    val authCapes: List<WardrobeCapeSlot> = emptyList(),
     /** 是否有披风可选，驱动顶部 Tab 可见性与遇零回退。 */
     val hasCapes: Boolean = false,
     /** 当前选中的披风槽；未选择或槽位已消失时为 null。 */
@@ -206,6 +214,8 @@ data class WardrobeCapeUiState(
     /** 当前账号能否应用选中的披风槽；无账号、未选择、正在使用或权限不足时为 false。 */
     val selectedCapeAllowed: Boolean = false,
     val applying: Boolean = false,
+    /** 是否显示应用高清披风前的警告弹窗。 */
+    val hdWarning: Boolean = false,
     /** 预览是否展示披风；空披风槽选中时为 false。 */
     val previewShowCape: Boolean = true,
     /** 预览披风的纹理文件；为 null 时展示账号当前披风。 */

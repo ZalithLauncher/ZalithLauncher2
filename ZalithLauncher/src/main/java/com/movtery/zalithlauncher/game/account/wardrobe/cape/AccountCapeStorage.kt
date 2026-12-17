@@ -46,6 +46,9 @@ internal class AccountCapeStorage(
     val onlineRoot: File
         get() = File(root, "online")
 
+    val authRoot: File
+        get() = File(root, "auth")
+
     val bindingsRoot: File
         get() = File(root, "bindings")
 
@@ -100,6 +103,36 @@ internal class AccountCapeStorage(
 
     /** 列出具有披风快照的属主 ID */
     fun onlineOwnerIds(): List<String> = onlineRoot.listFiles()
+        ?.filter { it.isFile && it.name.endsWith(".json") && !it.name.startsWith('.') }
+        ?.map { it.name.removeSuffix(".json") }
+        .orEmpty()
+
+    /** 读取认证服务器账号的披风快照 */
+    fun readAuthSnapshot(ownerAccountUniqueUUID: String): OnlineCapeSnapshot? {
+        val file = authSnapshotFile(ownerAccountUniqueUUID)
+        if (!file.isFile) return null
+        return try {
+            json.decodeFromString(OnlineCapeSnapshot.serializer(), file.readText())
+        } catch (e: Exception) {
+            Logger.warning(TAG, "Skipped a corrupted auth cape snapshot: ${file.name}", e)
+            null
+        }
+    }
+
+    fun writeAuthSnapshot(ownerAccountUniqueUUID: String, snapshot: OnlineCapeSnapshot) {
+        snapshot.capes.forEach { entry ->
+            if (!hasTexture(entry.hash)) {
+                throw IOException("Cape texture is missing before snapshot publish: ${entry.hash}")
+            }
+        }
+        atomicReplaceFile(
+            authSnapshotFile(ownerAccountUniqueUUID),
+            encode(OnlineCapeSnapshot.serializer(), snapshot)
+        )
+    }
+
+    /** 列出具有认证披风快照的属主 ID */
+    fun authOwnerIds(): List<String> = authRoot.listFiles()
         ?.filter { it.isFile && it.name.endsWith(".json") && !it.name.startsWith('.') }
         ?.map { it.name.removeSuffix(".json") }
         .orEmpty()
@@ -167,18 +200,22 @@ internal class AccountCapeStorage(
             file.name.removeSuffix(".json") to readBinding(file.name.removeSuffix(".json"))
         }
 
-    /** 删除账号自身绑定及其披风快照。 */
+    /** 删除账号自身绑定及其在线与认证披风快照。 */
     fun deleteAccountFiles(accountUniqueUUID: String) {
         val binding = bindingFile(accountUniqueUUID)
         if (binding.exists() && !binding.delete()) throw IOException("Unable to delete cape binding")
-        val snapshot = onlineSnapshotFile(accountUniqueUUID)
-        if (snapshot.exists() && !snapshot.delete()) throw IOException("Unable to delete online cape snapshot")
+        val onlineSnapshot = onlineSnapshotFile(accountUniqueUUID)
+        if (onlineSnapshot.exists() && !onlineSnapshot.delete()) throw IOException("Unable to delete online cape snapshot")
+        val authSnapshot = authSnapshotFile(accountUniqueUUID)
+        if (authSnapshot.exists() && !authSnapshot.delete()) throw IOException("Unable to delete auth cape snapshot")
     }
 
-    /** 回收未被任何在线快照引用的纹理。 */
+    /** 回收未被任何在线/认证快照引用的纹理。 */
     fun recycleOrphanTextures() {
-        val referenced = onlineOwnerIds()
-            .flatMap { owner -> readOnlineSnapshot(owner)?.capes?.map { it.hash }.orEmpty() }
+        val referenced = (onlineOwnerIds() + authOwnerIds())
+            .flatMap { owner ->
+                (readOnlineSnapshot(owner) ?: readAuthSnapshot(owner))?.capes?.map { it.hash }.orEmpty()
+            }
             .toSet()
         texturesRoot.listFiles()
             ?.filter { it.isFile && it.name.endsWith(".png") }
@@ -191,6 +228,9 @@ internal class AccountCapeStorage(
 
     private fun onlineSnapshotFile(ownerAccountUniqueUUID: String): File =
         File(onlineRoot, "${safeStorageComponent(ownerAccountUniqueUUID)}.json")
+
+    private fun authSnapshotFile(ownerAccountUniqueUUID: String): File =
+        File(authRoot, "${safeStorageComponent(ownerAccountUniqueUUID)}.json")
 
     private fun bindingFile(accountUniqueUUID: String): File =
         File(bindingsRoot, "${safeStorageComponent(accountUniqueUUID)}.json")

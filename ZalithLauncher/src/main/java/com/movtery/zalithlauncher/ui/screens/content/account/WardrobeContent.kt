@@ -45,15 +45,20 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.movtery.zalithlauncher.R
 import com.movtery.zalithlauncher.game.download.addon.platform.Platform
 import com.movtery.zalithlauncher.ui.components.MarqueeText
+import com.movtery.zalithlauncher.ui.components.SimpleAlertDialog
 import com.movtery.zalithlauncher.ui.components.animated
 import com.movtery.zalithlauncher.ui.components.rememberAnimatedContext
+import com.movtery.zalithlauncher.ui.screens.main.control_editor.InfoLayoutTextItem
 import com.movtery.zalithlauncher.ui.theme.cardTitleColor
 import com.movtery.zalithlauncher.ui.theme.itemColor
 import com.movtery.zalithlauncher.ui.theme.onItemColor
@@ -109,7 +114,8 @@ fun WardrobeContent(
                         contentPadding = contentPadding,
                         viewModel = viewModel.capes,
                         columnCount = columnCount,
-                        renderWidthPx = renderWidthPx
+                        renderWidthPx = renderWidthPx,
+                        onOpenProjectPage = onOpenProjectPage
                     )
                 }
             }
@@ -211,19 +217,72 @@ fun WardrobeSlotCardScaffold(
 @Composable
 fun WardrobeSlotBanner(
     text: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    subText: String? = null
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
         color = cardTitleColor()
     ) {
-        MarqueeText(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 4.dp),
-            text = text,
-            style = MaterialTheme.typography.labelSmall,
-            textAlign = TextAlign.Center
-        )
+                .padding(all = 4.dp)
+        ) {
+            MarqueeText(
+                modifier = Modifier.fillMaxWidth(),
+                text = text,
+                style = MaterialTheme.typography.labelSmall,
+                textAlign = TextAlign.Center
+            )
+            if (subText != null) {
+                MarqueeText(
+                    modifier = Modifier.fillMaxWidth(),
+                    text = subText,
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.sp),
+                    textAlign = TextAlign.Center
+                )
+            }
+        }
     }
+}
+
+@Composable
+fun HDWarningDialog(
+    dismissHdWarning: () -> Unit,
+    confirmHdWarning: () -> Unit,
+    onOpenProjectPage: (projectId: String, platform: Platform) -> Unit,
+) {
+    val openProject = { projectId: String, platform: Platform ->
+        // 点击平台链接视为放弃本次应用，跳转到模组下载页
+        dismissHdWarning()
+        onOpenProjectPage(projectId, platform)
+    }
+
+    SimpleAlertDialog(
+        title = stringResource(R.string.wardrobe_hd_warning_title),
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(text = stringResource(R.string.wardrobe_hd_warning_message))
+                Text(text = stringResource(R.string.wardrobe_hd_warning_get_mod))
+                InfoLayoutTextItem(
+                    modifier = Modifier.fillMaxWidth(),
+                    title = Platform.MODRINTH.displayName,
+                    onClick = { openProject(CSL_MODRINTH_PROJECT_ID, Platform.MODRINTH) }
+                )
+                InfoLayoutTextItem(
+                    modifier = Modifier.fillMaxWidth(),
+                    title = Platform.CURSEFORGE.displayName,
+                    onClick = { openProject(CSL_CURSEFORGE_PROJECT_ID, Platform.CURSEFORGE) }
+                )
+            }
+        },
+        confirmText = stringResource(R.string.generic_anyway),
+        onConfirm = confirmHdWarning,
+        onCancel = dismissHdWarning,
+        onDismissRequest = dismissHdWarning
+    )
 }

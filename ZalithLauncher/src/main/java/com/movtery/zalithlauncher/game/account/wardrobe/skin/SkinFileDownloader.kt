@@ -27,30 +27,43 @@ data class YggdrasilSkin(
     val modelType: SkinModelType
 )
 
+data class YggdrasilProfile(
+    val skin: YggdrasilSkin?,
+    val capeUrl: String?
+)
+
 class SkinFileDownloader: WardrobeDownloader() {
-    /** 读取外置认证账号当前使用的皮肤；远端无皮肤时返回 null */
-    suspend fun fetchOrNull(url: String, uuid: String): YggdrasilSkin? {
+    /** 读取外置认证账号当前使用的皮肤与披风；远端两者皆无时返回 null */
+    suspend fun fetchOrNull(url: String, uuid: String): YggdrasilProfile? {
         val valueObject = yggdrasil(url, uuid)
-        val skinObject = valueObject
+        val textures = valueObject
             .get("textures")
             ?.takeIf { it.isJsonObject }?.asJsonObject
+        val skinObject = textures
             ?.get("SKIN")
             ?.takeIf { it.isJsonObject }?.asJsonObject
-            ?: return null
-        val skinUrl = skinObject.get("url").asString
+        val capeUrl = textures
+            ?.get("CAPE")
+            ?.takeIf { it.isJsonObject }?.asJsonObject
+            ?.get("url")?.asString
+        if (skinObject == null && capeUrl == null) return null
 
-        val skinModelType = runCatching {
-            skinObject.takeIf {
-                it.has("metadata")
-            }?.get("metadata")?.let {
-                //仅在玩家模型为细臂时，才会存在metadata字段，否则为粗臂
-                //Wiki：https://zh.minecraft.wiki/w/Mojang_API#%E8%8E%B7%E5%8F%96%E7%8E%A9%E5%AE%B6%E7%9A%84%E7%9A%AE%E8%82%A4%E5%92%8C%E6%8A%AB%E9%A3%8E
-                SkinModelType.ALEX
-            } ?: SkinModelType.STEVE
-        }.getOrElse {
-            Logger.warning(TAG, "Can not get skin model type.")
-            SkinModelType.NONE
+        val skin = skinObject?.let {
+            val skinUrl = it.get("url").asString
+            val skinModelType = runCatching {
+                it.takeIf { skin ->
+                    skin.has("metadata")
+                }?.get("metadata")?.let {
+                    //仅在玩家模型为细臂时，才会存在metadata字段，否则为粗臂
+                    //Wiki：https://zh.minecraft.wiki/w/Mojang_API#%E8%8E%B7%E5%8F%96%E7%8E%A9%E5%AE%B6%E7%9A%84%E7%9A%AE%E8%82%A4%E5%92%8C%E6%8A%AB%E9%A3%8E
+                    SkinModelType.ALEX
+                } ?: SkinModelType.STEVE
+            }.getOrElse {
+                Logger.warning(TAG, "Can not get skin model type.")
+                SkinModelType.NONE
+            }
+            YggdrasilSkin(skinUrl, skinModelType)
         }
-        return YggdrasilSkin(skinUrl, skinModelType)
+        return YggdrasilProfile(skin = skin, capeUrl = capeUrl)
     }
 }

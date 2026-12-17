@@ -33,6 +33,7 @@ import com.movtery.zalithlauncher.ui.screens.content.account.WARDROBE_EMPTY_CAPE
 import com.movtery.zalithlauncher.ui.screens.content.account.WardrobeCapeSlot
 import com.movtery.zalithlauncher.ui.screens.content.account.WardrobeCapeUiState
 import com.movtery.zalithlauncher.ui.screens.content.account.canApplyWardrobeCape
+import com.movtery.zalithlauncher.ui.screens.content.account.sortWardrobeAuthCapeSlots
 import com.movtery.zalithlauncher.ui.screens.content.account.sortWardrobeCapeSlots
 import com.movtery.zalithlauncher.utils.logging.Logger
 import com.movtery.zalithlauncher.utils.network.toLocal
@@ -109,7 +110,8 @@ class WardrobeCapeViewModel(
                                 textureFile = owned.textureFile,
                                 ownedByCurrent = account != null &&
                                         owned.owners.any { it.uniqueUUID == account.uniqueUUID },
-                                inUse = (capeUsage as? AccountCapeUsage.Cape)?.id == owned.id
+                                inUse = (capeUsage as? AccountCapeUsage.Cape)?.id == owned.id,
+                                hd = owned.hd
                             )
                         )
                     }
@@ -120,15 +122,42 @@ class WardrobeCapeViewModel(
         }
         // 可选槽位优先，同层按官方编年序
         val sortedCapeSlots = sortWardrobeCapeSlots(capeSlots, account)
+        // 认证披风单独分组：alias 承载属主用户名，服务器名取认证账号的 accountType
+        val authCapes = withContext(Dispatchers.IO) {
+            runCatching {
+                AccountCapeStore.listAuthCapes(accounts)
+            }.onFailure {
+                Logger.error(TAG, "Failed to list auth capes", it)
+            }.getOrDefault(emptyList())
+        }
+        val authSlots = sortWardrobeAuthCapeSlots(
+            authCapes.map { owned ->
+                WardrobeCapeSlot(
+                    id = owned.id,
+                    // 认证披风没有官方别名，展示名由属主与服务器名承担
+                    alias = "",
+                    hash = owned.hash,
+                    textureFile = owned.textureFile,
+                    ownedByCurrent = account != null &&
+                            owned.owner.uniqueUUID == account.uniqueUUID,
+                    inUse = (capeUsage as? AccountCapeUsage.Cape)?.id == owned.id,
+                    hd = owned.hd,
+                    ownerName = owned.owner.username,
+                    serverName = owned.owner.accountType
+                )
+            }
+        )
         // 无披风可选时隐藏 Tab 并强制回皮肤柜
-        val hasCapes = sortedCapeSlots.any { it.id != WARDROBE_EMPTY_CAPE_SLOT_ID }
-        val selected = sortedCapeSlots.firstOrNull { it.id == selectedCapeSlotId }
+        val hasCapes = sortedCapeSlots.any { it.id != WARDROBE_EMPTY_CAPE_SLOT_ID } || authSlots.isNotEmpty()
+        val allSlots = sortedCapeSlots + authSlots
+        val selected = allSlots.firstOrNull { it.id == selectedCapeSlotId }
         if (selectedCapeSlotId != null && selected == null) selectedCapeSlotId = null
 
         _uiState.update { state ->
             state.copy(
                 account = account,
                 capes = sortedCapeSlots,
+                authCapes = authSlots,
                 hasCapes = hasCapes,
                 selectedCapeSlot = selected,
                 selectedCapeAllowed = account?.let { current ->
@@ -152,6 +181,31 @@ class WardrobeCapeViewModel(
         val account = _uiState.value.account ?: return
         val slot = _uiState.value.selectedCapeSlot ?: return
         if (!canApplyWardrobeCape(account, slot)) return
+        if (slot.hd) {
+            // 应用高清披风前先警告
+            _uiState.update { it.copy(hdWarning = true) }
+            return
+        }
+        launchApply(account, slot)
+    }
+
+    /** 确认高清披风警告，继续应用当前选中的槽位 */
+    fun confirmHdWarning() {
+        if (!_uiState.value.hdWarning) return
+        _uiState.update { it.copy(hdWarning = false) }
+        val account = _uiState.value.account ?: return
+        val slot = _uiState.value.selectedCapeSlot ?: return
+        if (!canApplyWardrobeCape(account, slot)) return
+        launchApply(account, slot)
+    }
+
+    /** 取消高清披风警告，不执行任何操作 */
+    fun dismissHdWarning() {
+        _uiState.update { it.copy(hdWarning = false) }
+    }
+
+    private fun launchApply(account: Account, slot: WardrobeCapeSlot) {
+        if (applyJob?.isActive == true) return
         applyJob = scope.launch {
             _uiState.update { it.copy(applying = true) }
             try {
@@ -186,6 +240,7 @@ class WardrobeCapeViewModel(
         _uiState.update { state ->
             state.copy(
                 capes = state.capes.map { it.copy(inUse = it.id == slotId) },
+                authCapes = state.authCapes.map { it.copy(inUse = it.id == slotId) },
                 selectedCapeSlot = state.selectedCapeSlot?.copy(inUse = true),
                 selectedCapeAllowed = false
             )
@@ -194,7 +249,7 @@ class WardrobeCapeViewModel(
 
     private fun updateSelection() {
         _uiState.update { state ->
-            val selected = state.capes.firstOrNull { it.id == selectedCapeSlotId }
+            val selected = (state.capes + state.authCapes).firstOrNull { it.id == selectedCapeSlotId }
             state.copy(
                 selectedCapeSlot = selected,
                 selectedCapeAllowed = state.account?.let { account ->

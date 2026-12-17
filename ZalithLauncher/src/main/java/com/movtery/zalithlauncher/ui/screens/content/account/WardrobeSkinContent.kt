@@ -38,7 +38,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -68,8 +67,8 @@ import com.movtery.zalithlauncher.ui.theme.onItemColor
 import com.movtery.zalithlauncher.viewmodel.WardrobeSkinViewModel
 
 /** CustomSkinLoader 在 Modrinth 与 CurseForge 上的项目 ID。 */
-private const val CSL_MODRINTH_PROJECT_ID = "idMHQ4n2"
-private const val CSL_CURSEFORGE_PROJECT_ID = "286924"
+internal const val CSL_MODRINTH_PROJECT_ID = "idMHQ4n2"
+internal const val CSL_CURSEFORGE_PROJECT_ID = "286924"
 
 @Composable
 fun WardrobeSkinContent(
@@ -293,34 +292,10 @@ fun WardrobeSkinContent(
     }
 
     if (state.hdWarning) {
-        val openProject = { projectId: String, platform: Platform ->
-            // 点击平台链接视为放弃本次应用，跳转到模组下载页
-            viewModel.dismissHdWarning()
-            onOpenProjectPage(projectId, platform)
-        }
-        SimpleAlertDialog(
-            title = stringResource(R.string.wardrobe_hd_warning_title),
-            text = {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(text = stringResource(R.string.wardrobe_hd_warning_message))
-                    Text(text = stringResource(R.string.wardrobe_hd_warning_get_mod))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextButton(onClick = { openProject(CSL_MODRINTH_PROJECT_ID, Platform.MODRINTH) }) {
-                            Text(text = "Modrinth")
-                        }
-                        TextButton(onClick = { openProject(CSL_CURSEFORGE_PROJECT_ID, Platform.CURSEFORGE) }) {
-                            Text(text = "CurseForge")
-                        }
-                    }
-                }
-            },
-            confirmText = stringResource(R.string.generic_anyway),
-            onConfirm = viewModel::confirmHdWarning,
-            onCancel = viewModel::dismissHdWarning,
-            onDismissRequest = viewModel::dismissHdWarning
+        HDWarningDialog(
+            dismissHdWarning = viewModel::dismissHdWarning,
+            confirmHdWarning = viewModel::confirmHdWarning,
+            onOpenProjectPage = onOpenProjectPage
         )
     }
 }

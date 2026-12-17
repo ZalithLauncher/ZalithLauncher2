@@ -100,7 +100,10 @@ data class OnlineCapeEntry(
     val hash: String,
     /** 是否为远端账号当前启用的披风 */
     @SerialName("active")
-    val active: Boolean
+    val active: Boolean,
+    /** 是否为宽度超过 64 像素的高清披风 */
+    @SerialName("hd")
+    val hd: Boolean = false
 )
 
 /** 某微软账号的披风清单快照 */
@@ -124,8 +127,24 @@ data class OwnedOnlineCape(
     val hash: String,
     /** 内容寻址的纹理文件 */
     val textureFile: File,
+    /** 是否为高清披风 */
+    val hd: Boolean,
     /** 持有该披风的账号，按用户名与 UUID 稳定排序 */
     val owners: List<Account>
+)
+
+/** 认证服务器账号的当前披风及其属主 */
+data class OwnedAuthCape(
+    /** auth: 前缀 + 内容哈希 */
+    val id: String,
+    /** 纹理内容哈希 */
+    val hash: String,
+    /** 内容寻址的纹理文件 */
+    val textureFile: File,
+    /** 是否为高清披风 */
+    val hd: Boolean,
+    /** 披风属主 */
+    val owner: Account
 )
 
 /** 单次披风同步的结果 */

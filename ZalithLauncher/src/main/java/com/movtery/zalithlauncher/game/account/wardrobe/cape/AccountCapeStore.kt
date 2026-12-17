@@ -20,6 +20,7 @@ package com.movtery.zalithlauncher.game.account.wardrobe.cape
 
 import com.movtery.zalithlauncher.game.account.Account
 import com.movtery.zalithlauncher.game.account.AccountsManager
+import com.movtery.zalithlauncher.game.account.isAuthServerAccount
 import com.movtery.zalithlauncher.game.account.isLocalAccount
 import com.movtery.zalithlauncher.game.account.isMicrosoftAccount
 import com.movtery.zalithlauncher.game.account.microsoft.MINECRAFT_SERVICES_URL
@@ -55,6 +56,8 @@ object AccountCapeStore {
 
     // 在线快照的内存索引：属主 → 快照。写入 online/ 快照后必须经 invalidateIndexLocked 置空
     private var snapshotIndex: Map<String, OnlineCapeSnapshot>? = null
+    // 认证服务器快照的内存索引：属主 → 快照，失效规则同上
+    private var authSnapshotIndex: Map<String, OnlineCapeSnapshot>? = null
     // 披风 id → 条目的跨属主去重索引，随快照索引一并失效
     private var entriesById: Map<String, OnlineCapeEntry>? = null
 
@@ -75,6 +78,11 @@ object AccountCapeStore {
                 val active = snapshotIndexLocked()[account.uniqueUUID]
                     ?.capes?.firstOrNull { it.active }
                 active?.let { resolveEntryLocked(it) }
+            }
+            // 认证服务器账号读取自己的当前披风
+            account.isAuthServerAccount() -> {
+                val entry = authSnapshotIndexLocked()[account.uniqueUUID]?.capes?.firstOrNull()
+                entry?.let { resolveEntryLocked(it) }
             }
             else -> null
         }
@@ -98,6 +106,10 @@ object AccountCapeStore {
                     ?.capes?.firstOrNull { it.active }
                 if (active != null) AccountCapeUsage.Cape(active.id) else AccountCapeUsage.Empty
             }
+            account.isAuthServerAccount() -> {
+                val entry = authSnapshotIndexLocked()[account.uniqueUUID]?.capes?.firstOrNull()
+                if (entry != null) AccountCapeUsage.Cape(entry.id) else AccountCapeUsage.Empty
+            }
             else -> AccountCapeUsage.Empty
         }
     }
@@ -120,11 +132,31 @@ object AccountCapeStore {
                             alias = entry.alias,
                             hash = entry.hash,
                             textureFile = textureFile,
+                            hd = entry.hd,
                             owners = listOf(owner)
                         )
                 }
             }
         sortOnlineCapes(merged.values.toList())
+    }
+
+    /** 合并全部认证服务器账号的当前披风，内容寻址去重后按服务器名与用户名排序。 */
+    fun listAuthCapes(accounts: List<Account>): List<OwnedAuthCape> = synchronized(storageLock) {
+        val snapshots = authSnapshotIndexLocked()
+        accounts.filter { it.isAuthServerAccount() }
+            .sortedWith(compareBy<Account> { it.username }.thenBy { it.uniqueUUID })
+            .mapNotNull { owner ->
+                val entry = snapshots[owner.uniqueUUID]?.capes?.firstOrNull() ?: return@mapNotNull null
+                val textureFile = storage.textureFile(entry.hash)
+                if (!textureFile.isFile) return@mapNotNull null
+                OwnedAuthCape(
+                    id = entry.id,
+                    hash = entry.hash,
+                    textureFile = textureFile,
+                    hd = entry.hd,
+                    owner = owner
+                )
+            }
     }
 
     /** 将披风绑定到离线账号 */
@@ -193,6 +225,57 @@ object AccountCapeStore {
         syncCapesLocked(account, capes)
     }
 
+    /** 同步协调器下发的认证服务器当前披风。*/
+    suspend fun syncAuthCape(account: Account, capeUrl: String?): AccountCapeSyncResult =
+        withContext(Dispatchers.IO) {
+            require(account.isAuthServerAccount()) {
+                "Only auth-server accounts provide a single active cape"
+            }
+            accountMutex(account).withLock {
+                val entry = capeUrl?.let { url -> buildAuthEntryLocked(account, url) }
+                synchronized(storageLock) {
+                    storage.writeAuthSnapshot(
+                        account.uniqueUUID,
+                        OnlineCapeSnapshot(
+                            capes = listOfNotNull(entry),
+                            lastSyncedAt = System.currentTimeMillis(),
+                            urlHashes = entry?.let { mapOf(it.url to it.hash) } ?: emptyMap()
+                        )
+                    )
+                    invalidateIndexLocked()
+                    storage.recycleOrphanTextures()
+                    refreshStateLocked()
+                }
+                AccountCapeSyncResult(entryCount = entry?.let { 1 } ?: 0)
+            }
+        }
+
+    /** 下载或复用认证披风纹理，生成以内容哈希为 id 的条目。 */
+    private suspend fun buildAuthEntryLocked(account: Account, url: String): OnlineCapeEntry {
+        val knownHash = synchronized(storageLock) {
+            authSnapshotIndexLocked()[account.uniqueUUID]?.urlHashes?.get(url)
+                ?: snapshotIndexLocked().values.firstNotNullOfOrNull { it.urlHashes[url] }
+        }
+        val bytes = knownHash?.let { hash ->
+            synchronized(storageLock) {
+                if (storage.hasTexture(hash)) storage.readTexture(hash) else null
+            }
+        } ?: downloadRemoteCape(url)
+        val validated = validateCapePng(bytes)
+        val hash = synchronized(storageLock) { storage.writeTextureIfMissing(bytes) }
+        if (knownHash != null && hash != knownHash) {
+            throw IOException("Cached cape texture hash mismatch")
+        }
+        return OnlineCapeEntry(
+            id = "auth:$hash",
+            alias = "", // 通常没有
+            url = url,
+            hash = hash,
+            active = true,
+            hd = validated.width > 64
+        )
+    }
+
     /** 清除账号披风绑定与快照 */
     suspend fun removeAccount(account: Account) = withContext(Dispatchers.IO) {
         accountMutex(account).withLock {
@@ -252,7 +335,7 @@ object AccountCapeStore {
                     if (storage.hasTexture(hash)) storage.readTexture(hash) else null
                 }
             } ?: downloadRemoteCape(cape.url)
-            validateCapePng(bytes)
+            val validated = validateCapePng(bytes)
             val hash = synchronized(storageLock) { storage.writeTextureIfMissing(bytes) }
             if (knownHash != null && hash != knownHash) {
                 throw IOException("Cached cape texture hash mismatch")
@@ -263,7 +346,8 @@ object AccountCapeStore {
                 alias = cape.alias,
                 url = cape.url,
                 hash = hash,
-                active = cape.isUsing()
+                active = cape.isUsing(),
+                hd = validated.width > 64
             )
         }
         synchronized(storageLock) {
@@ -294,9 +378,9 @@ object AccountCapeStore {
         }
     }
 
-    /** @return 无任何在线快照持有、但仍被离线绑定引用的披风 id */
+    /** @return 无任何在线/认证快照持有、但仍被离线绑定引用的披风 id */
     private fun orphanCapeIdsLocked(): Set<String> {
-        val owned = snapshotIndexLocked().values
+        val owned = (snapshotIndexLocked().values + authSnapshotIndexLocked().values)
             .flatMap { snapshot -> snapshot.capes.map { it.id } }
             .toSet()
         return storage.readAllBindings().values
@@ -320,9 +404,20 @@ object AccountCapeStore {
         return owners
     }
 
+    /** 须持有 storageLock。认证快照索引。 */
+    private fun authSnapshotIndexLocked(): Map<String, OnlineCapeSnapshot> {
+        authSnapshotIndex?.let { return it }
+        val owners = storage.authOwnerIds().associateWith { owner ->
+            storage.readAuthSnapshot(owner) ?: OnlineCapeSnapshot()
+        }
+        authSnapshotIndex = owners
+        return owners
+    }
+
     /** 须持有 storageLock。 */
     private fun invalidateIndexLocked() {
         snapshotIndex = null
+        authSnapshotIndex = null
         entriesById = null
     }
 
@@ -356,7 +451,7 @@ object AccountCapeStore {
     private fun entriesByIdLocked(): Map<String, OnlineCapeEntry> {
         entriesById?.let { return it }
         val entries = LinkedHashMap<String, OnlineCapeEntry>()
-        snapshotIndexLocked().values.forEach { snapshot ->
+        (snapshotIndexLocked().values + authSnapshotIndexLocked().values).forEach { snapshot ->
             snapshot.capes.forEach { entry -> entries.putIfAbsent(entry.id, entry) }
         }
         entriesById = entries

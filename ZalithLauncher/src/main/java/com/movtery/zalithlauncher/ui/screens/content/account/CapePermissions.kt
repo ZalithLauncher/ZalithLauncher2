@@ -54,6 +54,18 @@ internal fun sortWardrobeCapeSlots(slots: List<WardrobeCapeSlot>, account: Accou
     )
 }
 
+/** 认证披风槽排序 */
+internal fun sortWardrobeAuthCapeSlots(slots: List<WardrobeCapeSlot>): List<WardrobeCapeSlot> {
+    return slots.sortedWith(
+        compareBy(
+            // 服务器名在前
+            { it.serverName ?: "" },
+            // 按属主用户名
+            { it.ownerName ?: "" }
+        )
+    )
+}
+
 private fun capeSlotApplicable(slot: WardrobeCapeSlot, account: Account?): Boolean {
     if (slot.id == WARDROBE_EMPTY_CAPE_SLOT_ID) return true
     if (account == null) return false

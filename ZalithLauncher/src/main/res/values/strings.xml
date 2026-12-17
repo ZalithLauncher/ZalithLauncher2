@@ -1033,10 +1033,10 @@
     <string name="wardrobe_online_library">Online Skins</string>
     <!-- Tooltip shown below the selected HD skin slot for Microsoft accounts -->
     <string name="wardrobe_hd_requires_offline">Microsoft accounts cannot use HD skins, this is an official requirement.</string>
-    <!-- Title of the warning dialog shown before applying an HD skin to an offline account -->
-    <string name="wardrobe_hd_warning_title">HD Skin Warning</string>
-    <!-- Message explaining that vanilla Minecraft cannot render HD skins without a supporting mod -->
-    <string name="wardrobe_hd_warning_message">Vanilla Minecraft cannot display HD skins properly, so the skin may look broken in game. To use it in game, install an HD skin support mod for the target game version, such as CustomSkinLoader (OptiFine also works for some versions).</string>
+    <!-- Title of the warning dialog shown before applying an HD skin or cape to an offline account -->
+    <string name="wardrobe_hd_warning_title">HD Warning</string>
+    <!-- Message explaining that vanilla Minecraft cannot render HD skins or capes without a supporting mod -->
+    <string name="wardrobe_hd_warning_message">Vanilla Minecraft cannot display HD skins or capes properly, so they may look broken in game. To use them in game, install an HD support mod for the target game version, such as CustomSkinLoader (OptiFine also works for some versions).</string>
     <!-- Label above the Modrinth and CurseForge links that open the CustomSkinLoader project pages -->
     <string name="wardrobe_hd_warning_get_mod">Get CustomSkinLoader:</string>
     <!-- Label of the skin cabinet tab in the account wardrobe -->
@@ -1045,6 +1045,8 @@
     <string name="wardrobe_cabinet_capes">Capes</string>
     <!-- Title of the Microsoft capes group in the account wardrobe -->
     <string name="wardrobe_cape_library">Microsoft Capes</string>
+    <!-- Title of the auth-server capes group in the account wardrobe -->
+    <string name="wardrobe_auth_cape_library">Auth Server Capes</string>
     <!-- Tooltip shown below the selected cape slot that the current Microsoft account does not own -->
     <string name="wardrobe_cape_not_owned">The current Microsoft account does not own this cape.</string>
     <!-- Toast shown after switching the active cape of a Microsoft account -->

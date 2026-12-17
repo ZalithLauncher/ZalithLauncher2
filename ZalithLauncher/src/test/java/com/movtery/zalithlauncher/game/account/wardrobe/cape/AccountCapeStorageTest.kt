@@ -119,6 +119,53 @@ class AccountCapeStorageTest {
         assertEquals(mapOf(OFFLINE_ID to OfflineCapeBinding.Empty), resets)
     }
 
+    @Test
+    fun authSnapshotRoundtrip() {
+        val storage = storage()
+        val bytes = "auth-cape".toByteArray()
+        val hash = storage.writeTextureIfMissing(bytes)
+        val entry = OnlineCapeEntry(
+            id = "auth:$hash",
+            alias = "",
+            url = "https://auth.example.test/cape.png",
+            hash = hash,
+            active = true
+        )
+        storage.writeAuthSnapshot(
+            OWNER_ID,
+            OnlineCapeSnapshot(
+                capes = listOf(entry),
+                lastSyncedAt = 200L,
+                urlHashes = mapOf(entry.url to hash)
+            )
+        )
+
+        val snapshot = checkNotNull(storage.readAuthSnapshot(OWNER_ID))
+        assertEquals(listOf(entry), snapshot.capes)
+        assertEquals(listOf(OWNER_ID), storage.authOwnerIds())
+        assertNull(storage.readOnlineSnapshot(OWNER_ID))
+    }
+
+    @Test
+    fun orphanRecycleCountsAuthReferencesAndDeleteRemovesAuthSnapshot() {
+        val storage = storage()
+        val authOnly = storage.writeTextureIfMissing("auth".toByteArray())
+        val orphan = storage.writeTextureIfMissing("orphan".toByteArray())
+        storage.writeAuthSnapshot(
+            OWNER_ID,
+            OnlineCapeSnapshot(listOf(OnlineCapeEntry("auth:$authOnly", "", "u", authOnly, true)))
+        )
+
+        storage.recycleOrphanTextures()
+        assertTrue(storage.hasTexture(authOnly))
+        assertFalse(storage.hasTexture(orphan))
+
+        storage.deleteAccountFiles(OWNER_ID)
+        assertNull(storage.readAuthSnapshot(OWNER_ID))
+        storage.recycleOrphanTextures()
+        assertFalse(storage.hasTexture(authOnly))
+    }
+
     private fun storage(): AccountCapeStorage {
         val root = temporaryFolder.newFolder()
         return AccountCapeStorage(rootProvider = { root })

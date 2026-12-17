@@ -75,16 +75,32 @@ class WardrobeCapeSortTest {
         )
     }
 
+    @Test
+    fun `auth capes sort by server name then owner username`() {
+        val slots = sortWardrobeAuthCapeSlots(
+            listOf(
+                slot("auth:b", ownerName = "bob", serverName = "Server B"),
+                slot("auth:a2", ownerName = "alice", serverName = "Server A"),
+                slot("auth:a1", ownerName = "zed", serverName = "Server A")
+            )
+        )
+        assertEquals(listOf("auth:a2", "auth:a1", "auth:b"), slots.map { it.id })
+    }
+
     private fun slot(
         id: String,
-        alias: String,
-        ownedByCurrent: Boolean = false
+        alias: String = "",
+        ownedByCurrent: Boolean = false,
+        ownerName: String? = null,
+        serverName: String? = null
     ) = WardrobeCapeSlot(
         id = id,
         alias = alias,
         hash = "hash",
         textureFile = null,
         ownedByCurrent = ownedByCurrent,
-        inUse = false
+        inUse = false,
+        ownerName = ownerName,
+        serverName = serverName
     )
 }

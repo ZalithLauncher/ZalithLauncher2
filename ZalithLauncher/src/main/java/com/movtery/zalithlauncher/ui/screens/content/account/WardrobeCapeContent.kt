@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import com.movtery.zalithlauncher.R
 import com.movtery.zalithlauncher.game.account.isMicrosoftAccount
 import com.movtery.zalithlauncher.game.account.wardrobe.cape.capeLocalResByAlias
+import com.movtery.zalithlauncher.game.download.addon.platform.Platform
 import com.movtery.zalithlauncher.ui.components.ExpandableCard
 import com.movtery.zalithlauncher.ui.components.LittleTextLabel
 import com.movtery.zalithlauncher.viewmodel.WardrobeCapeViewModel
@@ -61,6 +62,7 @@ fun WardrobeCapeContent(
     columnCount: Int,
     renderWidthPx: Int,
     contentPadding: PaddingValues,
+    onOpenProjectPage: (projectId: String, platform: Platform) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val listState = rememberLazyListState()
@@ -70,6 +72,8 @@ fun WardrobeCapeContent(
     var capesExpanded by remember { mutableStateOf(true) }
 
     val capeRows = remember(state.capes, columnCount) { state.capes.chunked(columnCount) }
+    val authRows = remember(state.authCapes, columnCount) { state.authCapes.chunked(columnCount) }
+    var authExpanded by remember { mutableStateOf(true) }
 
     LazyColumn(
         modifier = modifier,
@@ -100,10 +104,11 @@ fun WardrobeCapeContent(
                         columnCount = columnCount
                     ) { slot ->
                         val selected = state.selectedCapeSlot?.id == slot.id
-                        // 选中的不可应用槽位在卡片下方说明原因
+                        // 选中的不可应用槽位在卡片下方说明原因（仅微软披风适用“未拥有”说明）
                         val tooltipText = if (
                             selected && !slot.inUse && !slot.ownedByCurrent &&
                             slot.id != WARDROBE_EMPTY_CAPE_SLOT_ID &&
+                            slot.serverName == null &&
                             state.account?.isMicrosoftAccount() == true
                         ) {
                             stringResource(R.string.wardrobe_cape_not_owned)
@@ -128,6 +133,58 @@ fun WardrobeCapeContent(
                 }
             }
         }
+
+        if (authRows.isNotEmpty()) {
+            item(key = "auth_capes") {
+                ExpandableCard(
+                    title = {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(text = stringResource(R.string.wardrobe_auth_cape_library))
+
+                            LittleTextLabel(
+                                text = state.authCapes.size.toString(),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                            )
+                        }
+                    },
+                    expanded = authExpanded,
+                    onExpandedChange = { authExpanded = it },
+                    modifier = Modifier.padding(top = 12.dp)
+                ) {
+                    WardrobeSlotGridRows(
+                        rows = authRows,
+                        columnCount = columnCount
+                    ) { slot ->
+                        val selected = state.selectedCapeSlot?.id == slot.id
+                        WardrobeCapeSlotCard(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .aspectRatio(0.68f),
+                            slot = slot,
+                            selected = selected,
+                            // 认证披风仅离线账号可绑定，微软账号查看时同样做半透明区分
+                            dimmed = !slot.inUse && !slot.ownedByCurrent &&
+                                    state.account?.isMicrosoftAccount() == true,
+                            renderer = capeRenderer,
+                            renderWidthPx = renderWidthPx,
+                            tooltipText = null,
+                            onClick = { viewModel.selectCapeSlot(slot.id) }
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    if (state.hdWarning) {
+        HDWarningDialog(
+            dismissHdWarning = viewModel::dismissHdWarning,
+            confirmHdWarning = viewModel::confirmHdWarning,
+            onOpenProjectPage = onOpenProjectPage
+        )
     }
 }
 
@@ -164,6 +221,16 @@ private fun WardrobeCapeSlotCard(
                     contentDescription = capeSlotDisplayName(slot)
                 )
 
+                if (slot.hd) {
+                    LittleTextLabel(
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .padding(8.dp),
+                        text = "HD",
+                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)
+                    )
+                }
+
                 if (slot.inUse) {
                     Surface(
                         modifier = Modifier
@@ -188,7 +255,8 @@ private fun WardrobeCapeSlotCard(
 
         WardrobeSlotBanner(
             modifier = Modifier.align(Alignment.BottomCenter),
-            text = capeSlotDisplayName(slot),
+            text = slot.ownerName ?: capeSlotDisplayName(slot),
+            subText = slot.serverName,
         )
     }
 }
@@ -196,5 +264,10 @@ private fun WardrobeCapeSlotCard(
 @Composable
 private fun capeSlotDisplayName(slot: WardrobeCapeSlot): String {
     if (slot.id == WARDROBE_EMPTY_CAPE_SLOT_ID) return stringResource(R.string.cape_name_none)
-    return capeLocalResByAlias(slot.alias)?.let { stringResource(it) } ?: slot.alias
+    // 认证披风没有官方别名，展示名由属主与服务器名组成
+    slot.ownerName?.let { owner ->
+        return slot.serverName?.let { server -> "$owner · $server" } ?: owner
+    }
+    val name = capeLocalResByAlias(slot.alias)?.let { stringResource(it) } ?: slot.alias
+    return name
 }

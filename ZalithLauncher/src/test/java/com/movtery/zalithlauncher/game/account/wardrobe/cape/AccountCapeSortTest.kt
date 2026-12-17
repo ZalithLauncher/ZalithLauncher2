@@ -56,6 +56,7 @@ class AccountCapeSortTest {
         alias = alias,
         hash = "0".repeat(64),
         textureFile = File("$id.png"),
+        hd = false,
         owners = listOf(Account(uniqueUUID = id, accountType = AccountType.MICROSOFT.tag))
     )
 }

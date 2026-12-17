@@ -66,12 +66,14 @@ data class WardrobeSyncResult(
 
 /**
  * 远端负载
- * 微软经 profile API 提供皮肤与披风
- * 外置认证仅提供 ACTIVE 皮肤
+ * 微软经 profile API 提供皮肤与披风清单
+ * 外置认证提供 ACTIVE 皮肤与当前披风
  */
 internal data class RemoteProfileFetch(
     val skins: List<RemoteSkinSnapshot>,
-    val capes: List<PlayerProfile.Cape> = emptyList()
+    val capes: List<PlayerProfile.Cape> = emptyList(),
+    /** 认证服务器当前披风的纹理地址；远端无披风时为 null */
+    val authCapeUrl: String? = null
 )
 
 /**
@@ -106,13 +108,14 @@ object WardrobeSyncCoordinator {
             val skinsOutcome = runSyncDomain {
                 AccountSkinStore.syncFromProfile(account, profile.skins)
             }
-            val capesOutcome = if (account.isMicrosoftAccount()) {
-                runSyncDomain {
+            val capesOutcome = when {
+                account.isMicrosoftAccount() -> runSyncDomain {
                     AccountCapeStore.syncFromProfile(account, profile.capes)
                 }
-            } else {
-                // 外置认证无披风负载，视为无需同步
-                SyncDomainOutcome(WardrobeSyncDomainStatus.SYNCHRONIZED, null, null)
+                account.isAuthServerAccount() -> runSyncDomain {
+                    AccountCapeStore.syncAuthCape(account, profile.authCapeUrl)
+                }
+                else -> SyncDomainOutcome(WardrobeSyncDomainStatus.SYNCHRONIZED, null, null)
             }
             WardrobeSyncResult(
                 skins = skinsOutcome.status,
@@ -179,14 +182,15 @@ object WardrobeSyncCoordinator {
         }
         // 认证服务器账号使用通用的 Yggdrasil 拉取
         val baseUrl = requireNotNull(account.otherBaseUrl).removeSuffix("/") + "/sessionserver/"
-        val skin = SkinFileDownloader().fetchOrNull(baseUrl, account.profileId)
+        val profile = SkinFileDownloader().fetchOrNull(baseUrl, account.profileId)
         return RemoteProfileFetch(
-            skins = listOfNotNull(skin?.let {
+            skins = listOfNotNull(profile?.skin?.let { skin ->
                 RemoteSkinSnapshot(
-                    url = it.url,
-                    model = it.modelType
+                    url = skin.url,
+                    model = skin.modelType
                 )
-            })
+            }),
+            authCapeUrl = profile?.capeUrl
         )
     }
 }

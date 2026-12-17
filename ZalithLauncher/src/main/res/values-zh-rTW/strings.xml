@@ -494,12 +494,13 @@
     <string name="wardrobe_default_library">預設皮膚庫</string>
     <string name="wardrobe_online_library">線上皮膚庫</string>
     <string name="wardrobe_hd_requires_offline">微軟帳號並不支援使用高畫質皮膚，這是官方的硬性要求。</string>
-    <string name="wardrobe_hd_warning_title">高畫質皮膚警告</string>
-    <string name="wardrobe_hd_warning_message">原版 Minecraft 無法正常顯示高畫質皮膚，進入遊戲後可能出現顯示錯誤。若要在遊戲中正常使用，請為對應遊戲版本安裝高畫質皮膚支援模組，如 CustomSkinLoader（萬用皮膚補丁，部分版本也可使用 OptiFine）。</string>
+    <string name="wardrobe_hd_warning_title">高畫質材質警告</string>
+    <string name="wardrobe_hd_warning_message">原版 Minecraft 無法正常顯示高畫質皮膚與披風，進入遊戲後可能出現顯示錯誤。若要在遊戲中正常使用，請為對應遊戲版本安裝高畫質材質支援模組，如 CustomSkinLoader（萬用皮膚補丁，部分版本也可使用 OptiFine）。</string>
     <string name="wardrobe_hd_warning_get_mod">取得 CustomSkinLoader：</string>
     <string name="wardrobe_cabinet_skins">皮膚</string>
     <string name="wardrobe_cabinet_capes">披風</string>
     <string name="wardrobe_cape_library">微軟帳號披風</string>
+    <string name="wardrobe_auth_cape_library">認證伺服器披風</string>
     <string name="wardrobe_cape_not_owned">目前微軟帳號未擁有此披風。</string>
     <string name="wardrobe_cape_update_toast">披風已更新，若無變化，請過段時間重新整理帳號</string>
     <string name="account_cape_sync_account">正在同步 %1$s 的皮膚與披風（%2$d/%3$d）</string>

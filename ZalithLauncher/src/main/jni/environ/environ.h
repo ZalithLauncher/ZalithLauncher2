@@ -14,8 +14,8 @@
 
 typedef struct {
     int type;
-    int i1;
-    int i2;
+    union { int i1; float scrollX; };
+    union { int i2; float scrollY; };
     int i3;
     int i4;
 } GLFWInputEvent;

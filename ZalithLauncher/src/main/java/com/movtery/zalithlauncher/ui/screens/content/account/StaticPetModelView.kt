@@ -11,6 +11,7 @@
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  * See the GNU General Public License for more details.
+ *
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/gpl-3.0.txt>.
  */
@@ -30,15 +31,15 @@ import kotlinx.coroutines.CancellationException
 
 @Composable
 fun StaticPetModelView(
-    slot: WardrobeSlot,
+    spec: WardrobeThumbnailSpec,
     renderer: WardrobeThumbnailRenderer,
     renderWidthPx: Int,
     modifier: Modifier = Modifier,
     contentDescription: String? = null
 ) {
-    val thumbnail by produceState<File?>(null, slot.id, slot.sha256, slot.model, renderer, renderWidthPx) {
+    val thumbnail by produceState<File?>(null, spec.stateKey, renderer, renderWidthPx) {
         value = try {
-            renderer.render(slot, renderWidthPx)
+            renderer.render(spec, renderWidthPx)
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -55,6 +56,7 @@ fun StaticPetModelView(
                 scaleY = 1.45f
             },
             model = model,
+            crossfade = false,
             contentDescription = contentDescription
         )
     }

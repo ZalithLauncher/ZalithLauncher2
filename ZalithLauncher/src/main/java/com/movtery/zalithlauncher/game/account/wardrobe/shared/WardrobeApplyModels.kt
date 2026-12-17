@@ -16,24 +16,19 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/gpl-3.0.txt>.
  */
 
-package com.movtery.zalithlauncher.game.account.wardrobe
+package com.movtery.zalithlauncher.game.account.wardrobe.shared
 
-import java.io.File
-
-class CapeFileDownloader: WardrobeDownloader() {
-    /**
-     * 尝试下载yggdrasil皮肤
-     */
-    @Throws(Exception::class)
-    suspend fun download(
-        url: String,
-        capeFile: File,
-        uuid: String,
-    ) {
-        val valueObject = yggdrasil(url, uuid)
-        val capeObject = valueObject.get("textures").asJsonObject.get("CAPE").asJsonObject
-        val skinUrl = capeObject.get("url").asString
-
-        download(skinUrl, capeFile)
-    }
+/** 应用及本地镜像同步的状态。 */
+enum class WardrobeApplyStatus {
+    /** 已应用，相关本地状态已更新。 */
+    APPLIED,
+    /** 远端已应用，但本地在线快照尚未同步确认。 */
+    REMOTE_APPLIED_LOCAL_SYNC_PENDING
 }
+
+/** 应用结果，远端成功与本地同步失败可同时存在。 */
+data class WardrobeApplyResult(
+    val status: WardrobeApplyStatus,
+    /** 非致命或本地同步阶段的错误；无附加错误时为 null。 */
+    val error: Throwable? = null
+)

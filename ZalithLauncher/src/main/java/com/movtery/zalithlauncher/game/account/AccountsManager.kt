@@ -25,13 +25,16 @@ import com.movtery.zalithlauncher.coroutine.TaskSystem
 import com.movtery.zalithlauncher.database.AppDatabase
 import com.movtery.zalithlauncher.game.account.auth_server.data.AuthServer
 import com.movtery.zalithlauncher.game.account.auth_server.data.AuthServerDao
-import com.movtery.zalithlauncher.game.account.wardrobe.AccountSkinStore
+import com.movtery.zalithlauncher.game.account.wardrobe.cape.AccountCapeStore
+import com.movtery.zalithlauncher.game.account.wardrobe.skin.AccountSkinStore
+import com.movtery.zalithlauncher.game.account.wardrobe.sync.WardrobeSyncCoordinator
 import com.movtery.zalithlauncher.setting.MiscSettings
 import com.movtery.zalithlauncher.ui.androidText
 import com.movtery.zalithlauncher.utils.logging.Logger
 import com.movtery.zalithlauncher.utils.network.isNetworkAvailable
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -64,6 +67,8 @@ object AccountsManager {
 
     //本次启动器会话内已通过服务端校验的账号
     private val sessionValidatedAccounts: MutableSet<String> = ConcurrentHashMap.newKeySet()
+    // 冷启动在线同步每进程只启动一次
+    private val coldStartSyncStarted = AtomicBoolean(false)
 
     private lateinit var database: AppDatabase
     private lateinit var accountDao: AccountDao
@@ -119,7 +124,34 @@ object AccountsManager {
             if (e is CancellationException) throw e
             Logger.error(TAG, "Failed to migrate legacy skins", e)
         }
-        AccountSkinStore.syncOnlineOnColdStart(loadedAccounts)
+
+        // 冷启动统一同步全部在线账号的皮肤与披风
+        val onlineAccounts = loadedAccounts.filter { it.isMicrosoftAccount() || it.isAuthServerAccount() }
+        if (onlineAccounts.isNotEmpty() && coldStartSyncStarted.compareAndSet(false, true)) {
+            val task = Task.runTask(
+                dispatcher = Dispatchers.IO,
+                task = { task ->
+                    onlineAccounts.forEachIndexed { index, account ->
+                        task.updateMessage(
+                            androidText(
+                                R.string.account_cape_sync_account,
+                                account.username,
+                                index + 1,
+                                onlineAccounts.size
+                            )
+                        )
+                        task.updateProgress((index + 1).toFloat() / onlineAccounts.size)
+                        runCatching {
+                            WardrobeSyncCoordinator.syncAccount(account)
+                        }.onFailure { e ->
+                            if (e is CancellationException) throw e
+                            Logger.error(TAG, "Failed to synchronize account wardrobe: ${account.username}", e)
+                        }
+                    }
+                }
+            )
+            TaskSystem.submitTask(task)
+        }
 
         Logger.info(TAG, "Loaded ${_accounts.size} accounts")
     }
@@ -188,7 +220,7 @@ object AccountsManager {
                 account = account,
                 onSuccess = { account, task ->
                     task.updateMessage(androidText(R.string.account_logging_in_saving))
-                    account.downloadYggdrasil()
+                    WardrobeSyncCoordinator.syncAccount(account, force = true)
                     markSessionValidated(account)
                     suspendSaveAccount(account)
                 },
@@ -299,12 +331,21 @@ object AccountsManager {
     fun deleteAccount(account: Account) {
         scope.launch {
             accountDao.deleteAccount(account)
+
+            // 删除账号时，一并删除衣橱中相关内容
             runCatching {
                 AccountSkinStore.removeAccount(account)
             }.onFailure { e ->
                 if (e is CancellationException) throw e
                 Logger.error(TAG, "Failed to remove the account skins: ${account.username}", e)
             }
+            runCatching {
+                AccountCapeStore.removeAccount(account)
+            }.onFailure { e ->
+                if (e is CancellationException) throw e
+                Logger.error(TAG, "Failed to remove the account capes: ${account.username}", e)
+            }
+
             suspendReloadAccounts()
         }
     }

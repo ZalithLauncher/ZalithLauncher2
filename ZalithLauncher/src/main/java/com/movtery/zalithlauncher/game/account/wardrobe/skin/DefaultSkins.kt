@@ -16,7 +16,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/gpl-3.0.txt>.
  */
 
-package com.movtery.zalithlauncher.game.account.wardrobe
+package com.movtery.zalithlauncher.game.account.wardrobe.skin
 
 /** 一个官方默认皮肤代表槽位 */
 data class DefaultSkin(

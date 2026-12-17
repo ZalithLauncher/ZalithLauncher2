@@ -1,4 +1,4 @@
-package com.movtery.zalithlauncher.game.account.wardrobe
+package com.movtery.zalithlauncher.game.account.wardrobe.skin
 
 import com.movtery.petlib.ArmModel
 

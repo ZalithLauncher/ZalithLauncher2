@@ -20,8 +20,9 @@ package com.movtery.zalithlauncher.game.account.offline
 
 import com.movtery.zalithlauncher.BuildKeys
 import com.movtery.zalithlauncher.game.account.Account
-import com.movtery.zalithlauncher.game.account.wardrobe.AccountSkinStore
-import com.movtery.zalithlauncher.game.account.wardrobe.SkinModelType
+import com.movtery.zalithlauncher.game.account.wardrobe.cape.AccountCapeStore
+import com.movtery.zalithlauncher.game.account.wardrobe.skin.AccountSkinStore
+import com.movtery.zalithlauncher.game.account.wardrobe.skin.SkinModelType
 import com.movtery.zalithlauncher.utils.logging.Logger
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
@@ -174,15 +175,24 @@ class OfflineYggdrasilServer(
         }.onFailure { e ->
             Logger.error(TAG, "Failed to resolve the account skin: ${account.username}", e)
         }.getOrNull()
+        val cape = runCatching {
+            AccountCapeStore.currentCape(account)
+        }.onFailure { e ->
+            Logger.error(TAG, "Failed to resolve the account cape: ${account.username}", e)
+        }.getOrNull()
 
         val character = Character(
             uuid = account.profileId.replace("-", ""),
             name = account.username,
-            skin = skin?.let { resolvedSkin ->
+            skin = if (skin == null && cape == null) {
+                null
+            } else {
                 LoadedSkin(
-                    skinHash = resolvedSkin.hash,
-                    skinBytes = resolvedSkin.bytes,
-                    model = resolvedSkin.model
+                    skinHash = skin?.hash,
+                    skinBytes = skin?.bytes,
+                    model = skin?.model ?: SkinModelType.NONE,
+                    capeHash = cape?.hash,
+                    capeBytes = cape?.bytes
                 )
             }
         )
@@ -190,7 +200,11 @@ class OfflineYggdrasilServer(
         charactersByUuid[character.uuid.lowercase()] = character
         charactersByName[character.name.lowercase()] = character
 
-        Logger.info(TAG, "Added character ${character.name} (${character.uuid}), skin hash = ${character.skin?.skinHash}")
+        Logger.info(
+            TAG,
+            "Added character ${character.name} (${character.uuid}), " +
+                "skin hash = ${character.skin?.skinHash}, cape hash = ${character.skin?.capeHash}"
+        )
     }
 
 

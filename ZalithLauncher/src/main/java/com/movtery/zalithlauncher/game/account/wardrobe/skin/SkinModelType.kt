@@ -16,7 +16,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/gpl-3.0.txt>.
  */
 
-package com.movtery.zalithlauncher.game.account.wardrobe
+package com.movtery.zalithlauncher.game.account.wardrobe.skin
 
 import android.os.Parcelable
 import androidx.annotation.Keep

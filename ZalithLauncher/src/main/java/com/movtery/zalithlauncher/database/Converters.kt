@@ -19,7 +19,7 @@
 package com.movtery.zalithlauncher.database
 
 import androidx.room.TypeConverter
-import com.movtery.zalithlauncher.game.account.wardrobe.SkinModelType
+import com.movtery.zalithlauncher.game.account.wardrobe.skin.SkinModelType
 
 class Converters {
     @TypeConverter

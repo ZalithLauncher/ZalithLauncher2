@@ -18,7 +18,7 @@
 
 package com.movtery.zalithlauncher.game.account.offline
 
-import com.movtery.zalithlauncher.game.account.wardrobe.SkinModelType
+import com.movtery.zalithlauncher.game.account.wardrobe.skin.SkinModelType
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 

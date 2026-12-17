@@ -83,9 +83,10 @@ import com.movtery.petlib.PetTapReaction
 import com.movtery.zalithlauncher.R
 import com.movtery.zalithlauncher.game.account.AccountsManager
 import com.movtery.zalithlauncher.game.account.getAccountTypeName
-import com.movtery.zalithlauncher.game.account.wardrobe.AccountSkinStore
-import com.movtery.zalithlauncher.game.account.wardrobe.ResolvedAccountSkin
-import com.movtery.zalithlauncher.game.account.wardrobe.toArmModel
+import com.movtery.zalithlauncher.game.account.wardrobe.cape.AccountCapeStore
+import com.movtery.zalithlauncher.game.account.wardrobe.skin.AccountSkinStore
+import com.movtery.zalithlauncher.game.account.wardrobe.skin.ResolvedAccountSkin
+import com.movtery.zalithlauncher.game.account.wardrobe.skin.toArmModel
 import com.movtery.zalithlauncher.game.version.installed.Version
 import com.movtery.zalithlauncher.game.version.installed.VersionsManager
 import com.movtery.zalithlauncher.setting.LauncherSettings
@@ -536,11 +537,13 @@ private fun PetModelContent(
         }
     }
     val armModel = skin?.model?.toArmModel()
-    val capeStamp = account?.getCapeFile()?.lastModified()
-    val capeBytes by produceState<ByteArray?>(null, account, refreshWardrobe, capeStamp) {
+    val capeBytes by produceState<ByteArray?>(null, account, refreshWardrobe) {
         value = withContext(Dispatchers.IO) {
-            account?.getCapeFile()?.takeIf { it.exists() }
-                ?.inputStream()?.use { it.readBytes() }
+            account?.let {
+                runCatching { AccountCapeStore.currentCape(it)?.bytes }
+                    .onFailure { Logger.error(TAG, "Failed to resolve the account cape", it) }
+                    .getOrNull()
+            }
         }
     }
 

@@ -59,13 +59,39 @@ object PetStillRenderer {
     /**
      * 串行生成透明背景 Bitmap，回调在出图线程执行；失败返回 null，取消则不回调。
      */
-    fun render(
+    fun renderSkin(
         skin: ByteArray,
         arm: ArmModel?,
         width: Int = 256,
         height: Int = 512,
         pose: StillPose = StillPose(),
         cameraDistance: Float = 1f,
+        onResult: (Bitmap?) -> Unit
+    ): PetStillRequest = enqueue(skin, arm, null, width, height, pose, cameraDistance, onResult)
+
+    /**
+     * 串行生成披风展示静态图：模型穿戴指定披风纹理，cape 为 null 时不绘制披风；
+     * 回调在出图线程执行，失败返回 null，取消则不回调。
+     */
+    fun renderCape(
+        skin: ByteArray,
+        arm: ArmModel?,
+        cape: ByteArray?,
+        width: Int = 256,
+        height: Int = 512,
+        pose: StillPose = StillPose(clip = "wardrobe_cape"),
+        cameraDistance: Float = 1f,
+        onResult: (Bitmap?) -> Unit
+    ): PetStillRequest = enqueue(skin, arm, cape, width, height, pose, cameraDistance, onResult)
+
+    private fun enqueue(
+        skin: ByteArray,
+        arm: ArmModel?,
+        cape: ByteArray?,
+        width: Int,
+        height: Int,
+        pose: StillPose,
+        cameraDistance: Float,
         onResult: (Bitmap?) -> Unit
     ): PetStillRequest {
         require(width > 0 && height > 0) { "Still dimensions must be positive." }
@@ -80,6 +106,7 @@ object PetStillRenderer {
         }
         val request = PetStillRequest(AtomicBoolean(false))
         val skinCopy = skin.clone()
+        val capeCopy = cape?.clone()
         handler.post {
             if (request.isCancelled) return@post
             var ptr = 0L
@@ -87,23 +114,12 @@ object PetStillRenderer {
             try {
                 if (PetLibNative.isAvailable()) {
                     ptr = PetLibNative.nativeCreate(skinCopy, ArmModel.codeOf(arm))
-                    PetLibNative.nativeSetCameraDistance(ptr, cameraDistance)
-                    PetLibNative.nativeStopAnimation(ptr)
-                    PetLibNative.nativeSetTau(ptr, 0.001f, 0.001f, 0.001f, 0.001f)
-                    PetLibNative.nativeSetYaw(ptr, pose.yaw)
-                    val error = PetLibNative.nativeStopClip(ptr, pose.clip)
-                        ?: PetLibNative.nativeSetClipLoop(ptr, pose.clip, true)
-                        ?: PetLibNative.nativeSetClipSpeed(ptr, pose.clip, 1f)
-                        ?: PetLibNative.nativeSetClipWeight(ptr, pose.clip, 1f)
-                        ?: PetLibNative.nativePlayClip(ptr, pose.clip, 1f)
-                    if (error == null) {
+                    if (prepare(ptr, capeCopy, pose, cameraDistance)) {
                         val output = createBitmap(width, height)
                         bitmap = output
                         PetLibNative.nativeRenderStill(
                             ptr, width, height, pose.warmupFrames, pose.frameDt, false, output
                         )
-                    } else {
-                        Log.w(STILL_TAG, "Still clip rejected: $error")
                     }
                 }
             } catch (error: Exception) {
@@ -126,5 +142,32 @@ object PetStillRenderer {
             }
         }
         return request
+    }
+
+    private fun prepare(
+        ptr: Long,
+        cape: ByteArray?,
+        pose: StillPose,
+        cameraDistance: Float
+    ): Boolean {
+        // 披风纹理被拒绝时按出图失败处理
+        cape?.let { bytes ->
+            PetLibNative.nativeSetCape(ptr, bytes)?.let { error ->
+                Log.w(STILL_TAG, "Cape rejected: $error")
+                return false
+            }
+        }
+        PetLibNative.nativeSetCameraDistance(ptr, cameraDistance)
+        PetLibNative.nativeStopAnimation(ptr)
+        PetLibNative.nativeSetTau(ptr, 0.001f, 0.001f, 0.001f, 0.001f)
+        PetLibNative.nativeSetYaw(ptr, pose.yaw)
+        PetLibNative.nativeStopClip(ptr, pose.clip)
+        PetLibNative.nativeSetClipSpeed(ptr, pose.clip, 1f)
+        PetLibNative.nativeSetClipWeight(ptr, pose.clip, 1f)
+        val error = PetLibNative.nativePlayClip(ptr, pose.clip, 1f)
+        if (error != null) {
+            Log.w(STILL_TAG, "Still clip rejected: $error")
+        }
+        return error == null
     }
 }

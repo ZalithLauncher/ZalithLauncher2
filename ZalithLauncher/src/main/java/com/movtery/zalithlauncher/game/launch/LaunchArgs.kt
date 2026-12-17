@@ -27,7 +27,8 @@ import com.movtery.zalithlauncher.game.account.getPassportServerId
 import com.movtery.zalithlauncher.game.account.isAuthServerAccount
 import com.movtery.zalithlauncher.game.account.isLocalAccount
 import com.movtery.zalithlauncher.game.account.offline.OfflineYggdrasilServer
-import com.movtery.zalithlauncher.game.account.wardrobe.AccountSkinStore
+import com.movtery.zalithlauncher.game.account.wardrobe.cape.AccountCapeStore
+import com.movtery.zalithlauncher.game.account.wardrobe.skin.AccountSkinStore
 import com.movtery.zalithlauncher.game.multirt.Runtime
 import com.movtery.zalithlauncher.game.path.getAssetsHome
 import com.movtery.zalithlauncher.game.path.getLibrariesHome
@@ -193,8 +194,14 @@ class LaunchArgs(
                 Logger.warning(TAG, "Failed to resolve the account skin, skip the offline skin server!", e)
                 false
             }
-            if (hasUsableSkin) {
-                //该离线账号拥有可用皮肤，启用离线yggdrasil服务器
+            val hasUsableCape = runCatching {
+                AccountCapeStore.currentCape(account) != null
+            }.getOrElse { e ->
+                Logger.warning(TAG, "Failed to resolve the account cape, skip the offline skin server!", e)
+                false
+            }
+            if (hasUsableSkin || hasUsableCape) {
+                //该离线账号拥有可用皮肤或披风，启用离线 Yggdrasil 服务器
                 offlineServer.start()
                 offlineServer.addCharacter(account)
                 offlineServer.getPort()?.let { port ->

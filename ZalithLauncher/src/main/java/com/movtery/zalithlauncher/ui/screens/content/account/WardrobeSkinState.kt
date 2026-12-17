@@ -17,7 +17,7 @@
 
 package com.movtery.zalithlauncher.ui.screens.content.account
 
-import com.movtery.zalithlauncher.game.account.wardrobe.SkinModelType
+import com.movtery.zalithlauncher.game.account.wardrobe.skin.SkinModelType
 import java.io.File
 
 sealed interface ChangeSkin {

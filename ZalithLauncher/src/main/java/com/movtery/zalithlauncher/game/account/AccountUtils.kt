@@ -34,6 +34,7 @@ import com.movtery.zalithlauncher.game.account.microsoft.AuthType
 import com.movtery.zalithlauncher.game.account.microsoft.fetchDeviceCodeResponse
 import com.movtery.zalithlauncher.game.account.microsoft.getTokenResponse
 import com.movtery.zalithlauncher.game.account.microsoft.microsoftAuthAsync
+import com.movtery.zalithlauncher.game.account.wardrobe.sync.WardrobeSyncCoordinator
 import com.movtery.zalithlauncher.path.DOWNLOAD_OKHTTP_CLIENT
 import com.movtery.zalithlauncher.path.URL_USER_AGENT
 import com.movtery.zalithlauncher.ui.AndroidStringText
@@ -154,7 +155,7 @@ fun microsoftLogin(
                 updateMessage = task::updateMessage,
             )
             task.updateMessage(androidText(R.string.account_logging_in_saving))
-            account.downloadYggdrasil()
+            WardrobeSyncCoordinator.syncAccount(account, force = true)
             AccountsManager.saveAccount(account)
             AccountsManager.markSessionValidated(account)
             Logger.info(TAG, "Microsoft account login successful: ${account.username}")

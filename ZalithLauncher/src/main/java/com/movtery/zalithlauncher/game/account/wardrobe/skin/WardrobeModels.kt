@@ -16,7 +16,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/gpl-3.0.txt>.
  */
 
-package com.movtery.zalithlauncher.game.account.wardrobe
+package com.movtery.zalithlauncher.game.account.wardrobe.skin
 
 import com.movtery.zalithlauncher.game.account.Account
 import java.io.File
@@ -92,22 +92,6 @@ data class WardrobeImportResult(
     /** 新导入或匹配到的已有条目。 */
     val entry: WardrobeEntry,
     val type: WardrobeImportType
-)
-
-/** 皮肤应用及本地镜像同步的状态。 */
-enum class WardrobeApplyStatus {
-    /** 皮肤已应用，相关本地状态已更新。 */
-    APPLIED,
-
-    /** 远端已应用，但本地在线快照尚未同步确认。 */
-    REMOTE_APPLIED_LOCAL_SYNC_PENDING
-}
-
-/** 皮肤应用结果，远端成功与本地同步失败可同时存在。 */
-data class WardrobeApplyResult(
-    val status: WardrobeApplyStatus,
-    /** 非致命或本地同步阶段的错误；无附加错误时为 null。 */
-    val error: Throwable? = null
 )
 
 /** 删除衣橱条目前的影响范围。 */

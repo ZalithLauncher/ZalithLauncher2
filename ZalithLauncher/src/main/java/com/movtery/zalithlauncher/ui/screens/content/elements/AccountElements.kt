@@ -115,7 +115,7 @@ import com.movtery.zalithlauncher.game.account.auth_server.models.AuthResult
 import com.movtery.zalithlauncher.game.account.getAccountTypeName
 import com.movtery.zalithlauncher.game.account.getUUIDFromUserName
 import com.movtery.zalithlauncher.game.account.isSkinChangeAllowed
-import com.movtery.zalithlauncher.game.account.wardrobe.AccountSkinStore
+import com.movtery.zalithlauncher.game.account.wardrobe.skin.AccountSkinStore
 import com.movtery.zalithlauncher.path.URL_MINECRAFT_PURCHASE
 import com.movtery.zalithlauncher.ui.AndroidStringText
 import com.movtery.zalithlauncher.ui.components.AppDialog

@@ -11,6 +11,7 @@
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  * See the GNU General Public License for more details.
+ *
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/gpl-3.0.txt>.
  */
@@ -19,7 +20,7 @@ package com.movtery.zalithlauncher.ui.screens.content.account
 
 import android.content.Context
 import android.graphics.Bitmap
-import com.movtery.petlib.ArmModel
+import com.movtery.zalithlauncher.ui.screens.content.account.WardrobeThumbnailCache.Companion.cacheMutex
 import java.io.File
 import java.io.FileOutputStream
 import kotlinx.coroutines.Dispatchers
@@ -28,16 +29,16 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.jackhuang.hmcl.util.DigestUtils
 
-/** UI 层衣橱缩略图缓存，所有文件均可随时重新生成。 */
+/** UI 层衣橱缩略图缓存 */
 class WardrobeThumbnailCache(context: Context) {
     private val directory = File(context.applicationContext.cacheDir, "wardrobe_thumbnails")
 
-    fun keyFor(skin: ByteArray, arm: ArmModel?, cameraDistance: Float, width: Int, height: Int): String {
-        val skinHash = DigestUtils.digestToString("SHA-256", skin)
-        val model = arm?.name ?: "auto"
+    /** 统一缓存键 */
+    fun keyFor(spec: WardrobeThumbnailSpec, width: Int, height: Int, cameraDistance: Float): String {
+        val model = spec.arm?.name ?: "auto"
         return DigestUtils.digestToString(
             "SHA-256",
-            "$RENDER_VERSION|$POSE_VERSION|${width}x$height|$skinHash|$model|$cameraDistance".toByteArray()
+            "$RENDER_VERSION|${spec.keyTag}|${spec.clip}|${width}x$height|${spec.contentHash}|$model|$cameraDistance".toByteArray()
         )
     }
 
@@ -45,7 +46,8 @@ class WardrobeThumbnailCache(context: Context) {
         cacheMutex.withLock {
             val file = File(directory, "$key.png")
             if (!file.isFile) return@withLock null
-            file.setLastModified(System.currentTimeMillis())
+            // 访问时间只记在内存里：改写文件时间会让图片内存缓存键失效，导致重复解码
+            lastAccess[key] = System.currentTimeMillis()
             file
         }
     }
@@ -73,17 +75,23 @@ class WardrobeThumbnailCache(context: Context) {
         var totalBytes = files.sumOf { it.length() }
         if (totalBytes <= MAX_CACHE_BYTES) return
 
-        files.sortedBy { it.lastModified() }.forEach { file ->
+        // 优先按内存中的最近访问时间淘汰；上次进程写入后未访问过的文件回退到写入时间
+        files.sortedBy { lastAccess[it.nameWithoutExtension] ?: it.lastModified() }.forEach { file ->
             if (totalBytes <= MAX_CACHE_BYTES) return@forEach
             val length = file.length()
-            if (file.delete()) totalBytes -= length
+            if (file.delete()) {
+                totalBytes -= length
+                lastAccess.remove(file.nameWithoutExtension)
+            }
         }
     }
 
     companion object {
         private const val RENDER_VERSION = 1
-        private const val POSE_VERSION = "wardrobe_idle_initial"
         private const val MAX_CACHE_BYTES = 64L * 1024L * 1024L
         private val cacheMutex = Mutex()
+
+        /** 各缓存键的最近访问时间，由 [cacheMutex] 保护 */
+        private val lastAccess = HashMap<String, Long>()
     }
 }

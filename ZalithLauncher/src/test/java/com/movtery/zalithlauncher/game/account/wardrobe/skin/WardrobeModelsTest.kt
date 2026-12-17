@@ -16,12 +16,13 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/gpl-3.0.txt>.
  */
 
-package com.movtery.zalithlauncher.game.account.wardrobe
+package com.movtery.zalithlauncher.game.account.wardrobe.skin
 
+import com.movtery.zalithlauncher.game.account.wardrobe.shared.rawPngSha256
+import java.io.File
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Test
-import java.io.File
 
 class WardrobeModelsTest {
     @Test

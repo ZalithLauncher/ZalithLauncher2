@@ -22,23 +22,10 @@ import android.os.Parcelable
 import androidx.annotation.Keep
 import androidx.room.Entity
 import androidx.room.PrimaryKey
-import com.movtery.zalithlauncher.game.account.wardrobe.AccountSkinStore
-import com.movtery.zalithlauncher.game.account.wardrobe.CapeFileDownloader
-import com.movtery.zalithlauncher.game.account.wardrobe.SkinModelType
-import com.movtery.zalithlauncher.game.account.wardrobe.getLocalUUIDWithSkinModel
-import com.movtery.zalithlauncher.path.PathManager
-import com.movtery.zalithlauncher.utils.logging.Logger
-import java.io.File
+import com.movtery.zalithlauncher.game.account.wardrobe.skin.SkinModelType
+import com.movtery.zalithlauncher.game.account.wardrobe.skin.getLocalUUIDWithSkinModel
 import java.util.UUID
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.joinAll
-import kotlinx.coroutines.withContext
 import kotlinx.parcelize.Parcelize
-import org.apache.commons.io.FileUtils
-
-private const val TAG = "Account"
 
 @Keep
 @Parcelize
@@ -60,51 +47,4 @@ data class Account(
     var otherAccount: String? = null,
     var otherPassword: String? = null,
     var accountType: String? = null,
-) : Parcelable {
-    fun getCapeFile() = File(PathManager.DIR_ACCOUNT_CAPE, "$uniqueUUID.png")
-
-    private fun getTempCapeFile() = File(PathManager.DIR_CACHE, "account_cape_${uniqueUUID}.tmp.png")
-
-    /**
-     * 下载并更新账号的在线皮肤快照与披风文件
-     */
-    suspend fun downloadYggdrasil(refresh: Boolean = true) = withContext(Dispatchers.IO) {
-        val baseUrl = when {
-            isMicrosoftAccount() -> "https://sessionserver.mojang.com"
-            isAuthServerAccount() -> otherBaseUrl!!.removeSuffix("/") + "/sessionserver/"
-            else -> null
-        }
-        baseUrl?.let { url ->
-            val skinJob = async { updateSkin(refresh) }
-            val capeJob = async { updateCape(url) }
-            joinAll(skinJob, capeJob)
-            if (refresh) AccountsManager.refreshWardrobe()
-        }
-    }
-
-    private suspend fun updateSkin(force: Boolean) {
-        runCatching {
-            AccountSkinStore.syncOnline(this, force = force)
-        }.onFailure { e ->
-            if (e is CancellationException) throw e
-            Logger.error(TAG, "Could not update skin", e)
-        }
-    }
-
-    private suspend fun updateCape(url: String) {
-        val targetFile = getCapeFile()
-        val tempFile = getTempCapeFile()
-
-        runCatching {
-            FileUtils.deleteQuietly(tempFile)
-            CapeFileDownloader().download(url, tempFile, profileId)
-            if (targetFile.exists()) FileUtils.deleteQuietly(targetFile)
-            FileUtils.moveFile(tempFile, targetFile)
-            Logger.info(TAG, "Update cape success")
-        }.onFailure { e ->
-            FileUtils.deleteQuietly(tempFile)
-            if (e is CancellationException) throw e
-            Logger.error(TAG, "Could not update cape", e)
-        }
-    }
-}
+) : Parcelable

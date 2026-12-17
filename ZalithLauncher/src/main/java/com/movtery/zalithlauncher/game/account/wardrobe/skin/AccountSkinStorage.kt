@@ -16,23 +16,26 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/gpl-3.0.txt>.
  */
 
-package com.movtery.zalithlauncher.game.account.wardrobe
+package com.movtery.zalithlauncher.game.account.wardrobe.skin
 
+import com.movtery.zalithlauncher.game.account.wardrobe.shared.atomicReplaceFile
+import com.movtery.zalithlauncher.game.account.wardrobe.shared.ensureWardrobeDirectory
+import com.movtery.zalithlauncher.game.account.wardrobe.shared.moveWardrobeFile
+import com.movtery.zalithlauncher.game.account.wardrobe.shared.normalizedSha256
+import com.movtery.zalithlauncher.game.account.wardrobe.shared.rawPngSha256
+import com.movtery.zalithlauncher.game.account.wardrobe.shared.restoreWardrobeFile
+import com.movtery.zalithlauncher.game.account.wardrobe.shared.safeStorageComponent
+import com.movtery.zalithlauncher.game.account.wardrobe.shared.wardrobeJson
+import com.movtery.zalithlauncher.game.account.wardrobe.shared.writeNewWardrobeFile
 import com.movtery.zalithlauncher.path.PathManager
 import com.movtery.zalithlauncher.utils.logging.Logger
 import java.io.File
-import java.io.FileOutputStream
 import java.io.IOException
-import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
-import java.nio.file.StandardCopyOption
-import java.security.MessageDigest
-import java.util.Locale
 import java.util.UUID
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationStrategy
-import kotlinx.serialization.json.Json
 
 private const val SKIN_FILE_NAME = "skin.png"
 private const val CONFIG_FILE_NAME = "config.json"
@@ -42,8 +45,6 @@ private const val CURRENT_POINTER_NAME = "current.json"
 private const val GENERATION_METADATA_NAME = "generation.json"
 private const val ACTIVE_ENTRY_DIRECTORY = "active"
 private const val TAG = "AccountSkinStorage"
-private val SHA256_PATTERN = Regex("[0-9a-f]{64}")
-private val SAFE_COMPONENT_PATTERN = Regex("[0-9A-Za-z][0-9A-Za-z._-]{0,127}")
 
 /** schema.json 中记录的旧数据迁移版本。 */
 @Serializable
@@ -83,11 +84,7 @@ internal class AccountSkinStorage(
     private val rootProvider: () -> File = { PathManager.DIR_ACCOUNT_WARDROBE },
     private val legacyRootProvider: () -> File = { PathManager.DIR_ACCOUNT_SKIN }
 ) {
-    private val json = Json {
-        ignoreUnknownKeys = true
-        encodeDefaults = true
-        classDiscriminator = "type"
-    }
+    private val json = wardrobeJson
 
     val root: File
         get() = rootProvider()
@@ -103,7 +100,7 @@ internal class AccountSkinStorage(
 
     /** @return 旧版账号皮肤目录中的 PNG 文件 */
     fun legacySkinFile(accountUniqueUUID: String): File =
-        File(legacyRootProvider(), "${safeComponent(accountUniqueUUID)}.png")
+        File(legacyRootProvider(), "${safeStorageComponent(accountUniqueUUID)}.png")
 
     /** 检查旧数据迁移是否完成，并拒绝高于当前版本的 schema。 */
     fun isSchemaCurrent(): Boolean {
@@ -116,7 +113,7 @@ internal class AccountSkinStorage(
 
     /** 使用临时文件写入当前 schema 标记。 */
     fun markSchemaCurrent() {
-        ensureDirectory(root)
+        ensureWardrobeDirectory(root)
         atomicReplaceFile(
             File(root, SCHEMA_FILE_NAME),
             encode(SchemaMarker.serializer(), SchemaMarker(CURRENT_SCHEMA_VERSION))
@@ -156,10 +153,9 @@ internal class AccountSkinStorage(
 
     /** 读取并校验一个按内容哈希寻址的库条目。 */
     fun readLibraryEntry(sha256: String): WardrobeEntry? {
-        val normalized = sha256.lowercase(Locale.ROOT)
+        val normalized = normalizedSha256(sha256)
         val directory = File(libraryRoot, normalized)
         if (!directory.isDirectory) return null
-        require(SHA256_PATTERN.matches(normalized)) { "Invalid library skin hash" }
 
         val skinFile = File(directory, SKIN_FILE_NAME)
         val configFile = File(directory, CONFIG_FILE_NAME)
@@ -183,13 +179,13 @@ internal class AccountSkinStorage(
     fun createLibraryEntry(png: ByteArray, config: WardrobeSkinConfig): WardrobeEntry {
         val hash = rawPngSha256(png)
         readLibraryEntry(hash)?.let { return it }
-        ensureDirectory(libraryRoot)
+        ensureWardrobeDirectory(libraryRoot)
         val staging = Files.createTempDirectory(libraryRoot.toPath(), ".import-").toFile()
         try {
-            writeNewFile(File(staging, SKIN_FILE_NAME), png)
-            writeNewFile(File(staging, CONFIG_FILE_NAME), encode(WardrobeSkinConfig.serializer(), config))
+            writeNewWardrobeFile(File(staging, SKIN_FILE_NAME), png)
+            writeNewWardrobeFile(File(staging, CONFIG_FILE_NAME), encode(WardrobeSkinConfig.serializer(), config))
             // 同文件系统内直接发布整个目录，读取方不会看到缺少配置的条目。
-            move(staging, File(libraryRoot, hash), replaceExisting = false)
+            moveWardrobeFile(staging, File(libraryRoot, hash), replaceExisting = false)
             return checkNotNull(readLibraryEntry(hash))
         } finally {
             if (staging.exists()) staging.deleteRecursively()
@@ -204,7 +200,7 @@ internal class AccountSkinStorage(
 
     /** 删除指定哈希的库条目及其全部文件。 */
     fun deleteLibraryEntry(sha256: String) {
-        val directory = File(libraryRoot, normalizedHash(sha256))
+        val directory = File(libraryRoot, normalizedSha256(sha256))
         if (directory.exists() && !directory.deleteRecursively()) {
             throw IOException("Unable to delete library skin")
         }
@@ -222,8 +218,8 @@ internal class AccountSkinStorage(
             when (binding) {
                 is OfflineSkinBinding.Empty -> Unit
                 // 验证离线皮肤索引
-                is OfflineSkinBinding.Library -> normalizedHash(binding.hash)
-                is OfflineSkinBinding.Online -> safeComponent(binding.ownerAccountUniqueUUID)
+                is OfflineSkinBinding.Library -> normalizedSha256(binding.hash)
+                is OfflineSkinBinding.Online -> safeStorageComponent(binding.ownerAccountUniqueUUID)
             }
         }
     }
@@ -250,11 +246,7 @@ internal class AccountSkinStorage(
             }
         } catch (e: Exception) {
             written.forEach { accountId ->
-                try {
-                    restoreFile(bindingFile(accountId), previous.getValue(accountId))
-                } catch (rollbackError: Exception) {
-                    e.addSuppressed(rollbackError)
-                }
+                restoreWardrobeFile(bindingFile(accountId), previous.getValue(accountId), e)
             }
             throw e
         }
@@ -262,7 +254,7 @@ internal class AccountSkinStorage(
 
     /** 找出引用指定库哈希的全部账号绑定。 */
     fun libraryBindings(sha256: String): Map<String, OfflineSkinBinding.Library> {
-        val hash = normalizedHash(sha256)
+        val hash = normalizedSha256(sha256)
         return readAllBindings().mapNotNull { (accountId, binding) ->
             if (binding is OfflineSkinBinding.Library && binding.hash.equals(hash, ignoreCase = true)) {
                 accountId to OfflineSkinBinding.Library(hash)
@@ -300,10 +292,10 @@ internal class AccountSkinStorage(
         lastSyncedAt: Long,
         urlHashes: Map<String, String>
     ): PreparedOnlineGeneration {
-        val owner = safeComponent(ownerAccountUniqueUUID)
+        val owner = safeStorageComponent(ownerAccountUniqueUUID)
         // .incoming 与已发布 generation 隔离，扫描和 current 指针不会读到暂存内容。
         val incomingRoot = File(onlineRoot, ".incoming")
-        ensureDirectory(incomingRoot)
+        ensureWardrobeDirectory(incomingRoot)
         val generation = "${System.currentTimeMillis()}-${UUID.randomUUID()}"
         val directory = Files.createTempDirectory(incomingRoot.toPath(), "$owner-").toFile()
         return PreparedOnlineGeneration(owner, generation, directory, lastSyncedAt, urlHashes.toMutableMap())
@@ -321,8 +313,8 @@ internal class AccountSkinStorage(
         val directory = File(prepared.directory, ACTIVE_ENTRY_DIRECTORY)
         check(!directory.exists()) { "An active online skin has already been written" }
         check(directory.mkdirs()) { "Unable to create online skin directory" }
-        writeNewFile(File(directory, SKIN_FILE_NAME), png)
-        writeNewFile(File(directory, CONFIG_FILE_NAME), encode(OnlineSkinConfig.serializer(), config))
+        writeNewWardrobeFile(File(directory, SKIN_FILE_NAME), png)
+        writeNewWardrobeFile(File(directory, CONFIG_FILE_NAME), encode(OnlineSkinConfig.serializer(), config))
         return OnlineSkinEntry(config, File(directory, SKIN_FILE_NAME))
     }
 
@@ -335,7 +327,7 @@ internal class AccountSkinStorage(
         bindingsToClear: Map<String, OfflineSkinBinding>
     ) {
         // 元数据与全部条目先写入暂存目录，再整体移动到 generations。
-        writeNewFile(
+        writeNewWardrobeFile(
             File(prepared.directory, GENERATION_METADATA_NAME),
             encode(
                 OnlineGenerationMetadata.serializer(),
@@ -343,9 +335,9 @@ internal class AccountSkinStorage(
             )
         )
         val generationsRoot = generationsRoot(prepared.ownerAccountUniqueUUID)
-        ensureDirectory(generationsRoot)
+        ensureWardrobeDirectory(generationsRoot)
         val target = File(generationsRoot, prepared.generation)
-        move(prepared.directory, target, replaceExisting = false)
+        moveWardrobeFile(prepared.directory, target, replaceExisting = false)
 
         val pointerFile = currentPointerFile(prepared.ownerAccountUniqueUUID)
         val previousPointer = if (pointerFile.isFile) pointerFile.readBytes() else null
@@ -357,11 +349,7 @@ internal class AccountSkinStorage(
             )
             writeBindingsAtomically(bindingsToClear)
         } catch (e: Exception) {
-            try {
-                restoreFile(pointerFile, previousPointer)
-            } catch (rollbackError: Exception) {
-                e.addSuppressed(rollbackError)
-            }
+            restoreWardrobeFile(pointerFile, previousPointer, e)
             if (target.exists()) target.deleteRecursively()
             throw e
         }
@@ -417,7 +405,7 @@ internal class AccountSkinStorage(
 
     /** 跨属主当前快照查找可复用的皮肤字节，优先指定属主。 */
     fun findOnlineBytesByHash(sha256: String, preferredOwner: String? = null): ByteArray? {
-        val hash = normalizedHash(sha256)
+        val hash = normalizedSha256(sha256)
         val owners = onlineOwnerIds().sortedByDescending { it == preferredOwner }
         owners.forEach { owner ->
             val entry = readActiveOnlineEntry(owner) ?: return@forEach
@@ -437,7 +425,7 @@ internal class AccountSkinStorage(
 
         val config = json.decodeFromString(OnlineSkinConfig.serializer(), configFile.readText())
         require(config.active) { "Stored online skin is not active" }
-        normalizedHash(config.hash)
+        normalizedSha256(config.hash)
         if (rawPngSha256(skinFile.readBytes()) != config.hash) {
             throw IOException("Online skin content hash mismatch")
         }
@@ -450,7 +438,7 @@ internal class AccountSkinStorage(
         if (!pointerFile.isFile) return null
         // 在线内容读取都经此指针解析，暂存代和已回收代不会成为离线索引的目标
         val pointer = json.decodeFromString(OnlineCurrentPointer.serializer(), pointerFile.readText())
-        val generation = File(generationsRoot(accountUniqueUUID), safeComponent(pointer.generation))
+        val generation = File(generationsRoot(accountUniqueUUID), safeStorageComponent(pointer.generation))
         if (!generation.isDirectory) throw IOException("Missing current online skin generation")
         return generation
     }
@@ -467,10 +455,10 @@ internal class AccountSkinStorage(
         .associate { file -> file.name.removeSuffix(".json") to readBinding(file.name.removeSuffix(".json")) }
 
     private fun bindingFile(accountUniqueUUID: String): File =
-        File(bindingsRoot, "${safeComponent(accountUniqueUUID)}.json")
+        File(bindingsRoot, "${safeStorageComponent(accountUniqueUUID)}.json")
 
     private fun onlineAccountRoot(accountUniqueUUID: String): File =
-        File(onlineRoot, safeComponent(accountUniqueUUID))
+        File(onlineRoot, safeStorageComponent(accountUniqueUUID))
 
     private fun generationsRoot(accountUniqueUUID: String): File =
         File(onlineAccountRoot(accountUniqueUUID), "generations")
@@ -478,72 +466,6 @@ internal class AccountSkinStorage(
     private fun currentPointerFile(accountUniqueUUID: String): File =
         File(onlineAccountRoot(accountUniqueUUID), CURRENT_POINTER_NAME)
 
-    private fun normalizedHash(sha256: String): String = sha256.lowercase(Locale.ROOT).also {
-        require(SHA256_PATTERN.matches(it)) { "Invalid SHA-256 hash" }
-    }
-
-    private fun safeComponent(value: String): String {
-        require(SAFE_COMPONENT_PATTERN.matches(value) && value != "." && value != "..") {
-            "Unsafe storage component"
-        }
-        return value
-    }
-
     private fun <T> encode(serializer: SerializationStrategy<T>, value: T): ByteArray =
         json.encodeToString(serializer, value).toByteArray(Charsets.UTF_8)
-}
-
-internal fun rawPngSha256(bytes: ByteArray): String =
-    MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(Locale.ROOT, it) }
-
-/** 通过同目录临时文件替换目标，优先使用原子移动。 */
-internal fun atomicReplaceFile(target: File, bytes: ByteArray) {
-    val parent = target.parentFile ?: throw IOException("Target has no parent directory")
-    ensureDirectory(parent)
-    val temp = File.createTempFile(".${target.name}.", ".tmp", parent)
-    try {
-        writeNewFile(temp, bytes)
-        move(temp, target, replaceExisting = true)
-    } finally {
-        if (temp.exists()) temp.delete()
-    }
-}
-
-private fun restoreFile(target: File, previousBytes: ByteArray?) {
-    if (previousBytes == null) {
-        if (target.exists() && !target.delete()) throw IOException("Unable to roll back file")
-    } else {
-        atomicReplaceFile(target, previousBytes)
-    }
-}
-
-private fun writeNewFile(file: File, bytes: ByteArray) {
-    FileOutputStream(file, false).use { output ->
-        output.write(bytes)
-        output.flush()
-        output.fd.sync()
-    }
-}
-
-/** 优先原子移动；文件系统不支持时退回普通移动。 */
-private fun move(source: File, target: File, replaceExisting: Boolean) {
-    val options = buildList {
-        add(StandardCopyOption.ATOMIC_MOVE)
-        if (replaceExisting) add(StandardCopyOption.REPLACE_EXISTING)
-    }.toTypedArray()
-    try {
-        Files.move(source.toPath(), target.toPath(), *options)
-    } catch (_: AtomicMoveNotSupportedException) {
-        if (replaceExisting) {
-            Files.move(source.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
-        } else {
-            Files.move(source.toPath(), target.toPath())
-        }
-    }
-}
-
-private fun ensureDirectory(directory: File) {
-    if (!directory.isDirectory && !directory.mkdirs() && !directory.isDirectory) {
-        throw IOException("Unable to create directory: ${directory.absolutePath}")
-    }
 }

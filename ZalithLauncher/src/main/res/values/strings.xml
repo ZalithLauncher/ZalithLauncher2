@@ -1039,6 +1039,18 @@
     <string name="wardrobe_hd_warning_message">Vanilla Minecraft cannot display HD skins properly, so the skin may look broken in game. To use it in game, install an HD skin support mod for the target game version, such as CustomSkinLoader (OptiFine also works for some versions).</string>
     <!-- Label above the Modrinth and CurseForge links that open the CustomSkinLoader project pages -->
     <string name="wardrobe_hd_warning_get_mod">Get CustomSkinLoader:</string>
+    <!-- Label of the skin cabinet tab in the account wardrobe -->
+    <string name="wardrobe_cabinet_skins">Skins</string>
+    <!-- Label of the cape cabinet tab in the account wardrobe -->
+    <string name="wardrobe_cabinet_capes">Capes</string>
+    <!-- Title of the Microsoft capes group in the account wardrobe -->
+    <string name="wardrobe_cape_library">Microsoft Capes</string>
+    <!-- Tooltip shown below the selected cape slot that the current Microsoft account does not own -->
+    <string name="wardrobe_cape_not_owned">The current Microsoft account does not own this cape.</string>
+    <!-- Toast shown after switching the active cape of a Microsoft account -->
+    <string name="wardrobe_cape_update_toast">Cape updated. If there are no changes, please refresh your account after some time</string>
+    <!-- Task message shown while synchronizing capes for a Microsoft account: username, index, total -->
+    <string name="account_cape_sync_account">Synchronizing skins and capes for %1$s (%2$d/%3$d)</string>
     <!-- Label of the card in the skin library that opens the skin file picker -->
     <string name="wardrobe_add_skin">Add Skin</string>
     <!-- Title of the wardrobe skin deletion confirmation dialog -->

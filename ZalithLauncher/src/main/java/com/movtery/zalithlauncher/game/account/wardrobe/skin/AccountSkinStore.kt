@@ -16,7 +16,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/gpl-3.0.txt>.
  */
 
-package com.movtery.zalithlauncher.game.account.wardrobe
+package com.movtery.zalithlauncher.game.account.wardrobe.skin
 
 import com.movtery.zalithlauncher.game.account.Account
 import com.movtery.zalithlauncher.game.account.AccountsManager
@@ -24,41 +24,29 @@ import com.movtery.zalithlauncher.game.account.isAuthServerAccount
 import com.movtery.zalithlauncher.game.account.isLocalAccount
 import com.movtery.zalithlauncher.game.account.isMicrosoftAccount
 import com.movtery.zalithlauncher.game.account.microsoft.MINECRAFT_SERVICES_URL
-import com.movtery.zalithlauncher.game.account.refreshMicrosoft
-import com.movtery.zalithlauncher.game.account.yggdrasil.executeWithAuthorization
-import com.movtery.zalithlauncher.game.account.yggdrasil.findUsing
-import com.movtery.zalithlauncher.game.account.yggdrasil.getPlayerProfile
-import com.movtery.zalithlauncher.game.account.yggdrasil.getSkinModel
+import com.movtery.zalithlauncher.game.account.wardrobe.shared.WardrobeApplyResult
+import com.movtery.zalithlauncher.game.account.wardrobe.shared.WardrobeApplyStatus
+import com.movtery.zalithlauncher.game.account.wardrobe.shared.rawPngSha256
+import com.movtery.zalithlauncher.game.account.wardrobe.sync.RemoteSkinSnapshot
+import com.movtery.zalithlauncher.game.account.wardrobe.sync.WardrobeSyncCoordinator
+import com.movtery.zalithlauncher.game.account.wardrobe.sync.WardrobeSyncDomainStatus
 import com.movtery.zalithlauncher.game.account.yggdrasil.resetSkin
 import com.movtery.zalithlauncher.game.account.yggdrasil.uploadSkin
 import com.movtery.zalithlauncher.path.PathManager
-import com.movtery.zalithlauncher.utils.logging.Logger
 import com.movtery.zalithlauncher.utils.network.downloadFile
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 
 private const val TAG = "AccountSkinStore"
-private val SYNC_INTERVAL_MS = TimeUnit.DAYS.toMillis(1)
-private const val COLD_START_SYNC_CONCURRENCY = 3
-
 /**
  * 管理共享皮肤库、离线账号绑定和在线皮肤快照，协调导入、应用、同步与旧数据迁移。
  */
@@ -67,10 +55,8 @@ object AccountSkinStore {
     // 串行化已发布数据的读写与状态刷新
     private val storageLock = Any()
     private val migrationMutex = Mutex()
-    // 同一账号的应用与同步串行执行，防止并发操作交叉提交 generation
+    // 同一账号的应用串行执行，防止并发操作交叉写入绑定与库
     private val accountMutexes = ConcurrentHashMap<String, Mutex>()
-    private val backgroundScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val coldStartSyncStarted = AtomicBoolean(false)
 
     private val _revision = MutableStateFlow(0L)
     /** 衣橱状态修订号，在需要刷新皮肤展示时递增 */
@@ -299,7 +285,10 @@ object AccountSkinStore {
             if (account.isLocalAccount()) {
                 WardrobeApplyResult(WardrobeApplyStatus.APPLIED)
             } else {
-                applyMicrosoftPngLocked(account, requireNotNull(entry.skinFile), slot.model)
+                accountMutex(account).withLock {
+                    uploadSkinLocked(account, requireNotNull(entry.skinFile), slot.model)
+                }
+                pullAfterRemoteChange(account) { it.activeSkinSynchronized && it.entryCount == 1 }
             }
         }
     }
@@ -337,11 +326,12 @@ object AccountSkinStore {
             val uploadFile = File.createTempFile("wardrobe-upload-", ".png", PathManager.DIR_CACHE)
             try {
                 uploadFile.writeBytes(png)
-                applyMicrosoftPngLocked(account, uploadFile, model)
+                uploadSkinLocked(account, uploadFile, model)
             } finally {
                 uploadFile.delete()
             }
         }
+        pullAfterRemoteChange(account) { it.activeSkinSynchronized && it.entryCount == 1 }
     }
 
     /** 清空离线绑定，或重置 Microsoft 远端皮肤并同步本地快照。 */
@@ -349,73 +339,28 @@ object AccountSkinStore {
         require(account.isLocalAccount() || account.isMicrosoftAccount()) {
             "This account type cannot apply skins"
         }
-        accountMutex(account).withLock {
-            if (account.isLocalAccount()) {
+        if (account.isLocalAccount()) {
+            accountMutex(account).withLock {
                 synchronized(storageLock) {
                     storage.writeBinding(account.uniqueUUID, OfflineSkinBinding.Empty)
                     refreshStateLocked()
                 }
-                WardrobeApplyResult(WardrobeApplyStatus.APPLIED)
-            } else {
-                withMicrosoftAuthorization(account) {
+            }
+            WardrobeApplyResult(WardrobeApplyStatus.APPLIED)
+        } else {
+            accountMutex(account).withLock {
+                WardrobeSyncCoordinator.withMicrosoftAuthorization(account) {
                     resetSkin(MINECRAFT_SERVICES_URL, account.accessToken)
                 }
-                try {
-                    // 远端已重置；本地同步失败时保留旧快照并报告待同步状态。
-                    val result = syncOnlineLocked(account)
-                    if (result.activeSkinSynchronized) {
-                        WardrobeApplyResult(WardrobeApplyStatus.APPLIED)
-                    } else {
-                        WardrobeApplyResult(
-                            WardrobeApplyStatus.REMOTE_APPLIED_LOCAL_SYNC_PENDING,
-                            IOException("Remote profile has no active skin after reset")
-                        )
-                    }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    WardrobeApplyResult(WardrobeApplyStatus.REMOTE_APPLIED_LOCAL_SYNC_PENDING, e)
-                }
             }
+            // 远端已重置；本地同步失败时保留旧快照并报告待同步状态。
+            pullAfterRemoteChange(account) { it.activeSkinSynchronized }
         }
     }
 
-    /** 同步在线账号的完整皮肤快照；非强制同步按当前快照的 lastSyncedAt 节流。 */
-    suspend fun syncOnline(account: Account, force: Boolean = false): AccountSkinSyncResult {
-        require(account.isMicrosoftAccount() || account.isAuthServerAccount()) {
-            "Online account required"
-        }
-        // 锁外检查避免无效排队，账号锁内复查防止等待期间重复同步。
-        if (!force && isThrottled(account)) return AccountSkinSyncResult()
-        return accountMutex(account).withLock {
-            if (!force && isThrottled(account)) {
-                return@withLock AccountSkinSyncResult()
-            }
-            syncOnlineLocked(account)
-        }
-    }
-
-    /** 冷启动时以受限并发同步在线账号，重复调用不会再次启动。 */
-    fun syncOnlineOnColdStart(accounts: List<Account>) {
-        if (!coldStartSyncStarted.compareAndSet(false, true)) return
-        val onlineAccounts = accounts.filter { it.isMicrosoftAccount() || it.isAuthServerAccount() }
-        if (onlineAccounts.isEmpty()) return
-        backgroundScope.launch {
-            val semaphore = Semaphore(COLD_START_SYNC_CONCURRENCY)
-            onlineAccounts.map { account ->
-                async {
-                    semaphore.withPermit {
-                        try {
-                            syncOnline(account)
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
-                            Logger.error(TAG, "Failed to synchronize online skin: ${account.username}", e)
-                        }
-                    }
-                }
-            }.awaitAll()
-        }
+    /** 读取当前快照的同步时间，作为同步节流检查点。 */
+    fun onlineLastSyncedAt(accountUniqueUUID: String): Long = synchronized(storageLock) {
+        storage.onlineLastSyncedAt(accountUniqueUUID)
     }
 
     /** 将旧版按账号保存的 PNG 迁移为共享库绑定或在线快照。 */
@@ -575,24 +520,33 @@ object AccountSkinStore {
         )
     }
 
-    private suspend fun applyMicrosoftPngLocked(
+    private suspend fun uploadSkinLocked(
         account: Account,
         uploadFile: File,
         configuredModel: SkinModelType
-    ): WardrobeApplyResult {
+    ) {
         val model = configuredModel.takeIf { it != SkinModelType.NONE } ?: SkinModelType.STEVE
-        withMicrosoftAuthorization(account) {
+        WardrobeSyncCoordinator.withMicrosoftAuthorization(account) {
             uploadSkin(MINECRAFT_SERVICES_URL, account.accessToken, uploadFile, model)
         }
-        // 上传已改变远端；同步失败不能回滚上传，保留旧快照并返回待同步状态。
+    }
+
+    /** 远端变更已提交后，经协调器回拉快照；回拉结果与期望不一致时报待同步状态。 */
+    private suspend fun pullAfterRemoteChange(
+        account: Account,
+        expectation: (AccountSkinSyncResult) -> Boolean
+    ): WardrobeApplyResult {
         return try {
-            val result = syncOnlineLocked(account)
-            if (result.activeSkinSynchronized && result.entryCount == 1) {
+            val result = WardrobeSyncCoordinator.syncAccount(account, force = true)
+            if (result.skins == WardrobeSyncDomainStatus.SYNCHRONIZED &&
+                result.skinsResult?.let(expectation) == true
+            ) {
                 WardrobeApplyResult(WardrobeApplyStatus.APPLIED)
             } else {
                 WardrobeApplyResult(
                     WardrobeApplyStatus.REMOTE_APPLIED_LOCAL_SYNC_PENDING,
-                    IOException("Uploaded skin is not active in the remote profile")
+                    result.skinsError
+                        ?: IOException("Remote skin state does not match the snapshot after pull")
                 )
             }
         } catch (e: CancellationException) {
@@ -602,8 +556,18 @@ object AccountSkinStore {
         }
     }
 
-    private suspend fun syncOnlineLocked(account: Account): AccountSkinSyncResult {
-        val remoteSkins = fetchRemoteSkins(account)
+    /** 同步协调器下发的皮肤负载；任何失败都保留上次成功快照。 */
+    suspend fun syncFromProfile(
+        account: Account,
+        remoteSkins: List<RemoteSkinSnapshot>
+    ): AccountSkinSyncResult = withContext(Dispatchers.IO) {
+        syncFromProfileLocked(account, remoteSkins)
+    }
+
+    private suspend fun syncFromProfileLocked(
+        account: Account,
+        remoteSkins: List<RemoteSkinSnapshot>
+    ): AccountSkinSyncResult {
         val hasActiveSkin = remoteSkins.isNotEmpty()
         check(remoteSkins.size <= 1) { "Only one active online skin is allowed" }
 
@@ -673,31 +637,11 @@ object AccountSkinStore {
         }
     }
 
-    private suspend fun fetchRemoteSkins(account: Account): List<RemoteSkinSnapshot> {
-        if (account.isMicrosoftAccount()) {
-            val profile = withMicrosoftAuthorization(account) {
-                getPlayerProfile(MINECRAFT_SERVICES_URL, account.accessToken)
-            }
-            return listOfNotNull(profile.skins.findUsing()?.let { skin ->
-                RemoteSkinSnapshot(
-                    url = skin.url,
-                    model = skin.getSkinModel()
-                )
-            })
-        }
-
-        val baseUrl = requireNotNull(account.otherBaseUrl).removeSuffix("/") + "/sessionserver/"
-        val skin = SkinFileDownloader().fetchOrNull(baseUrl, account.profileId)
-        return listOfNotNull(skin?.let {
-            RemoteSkinSnapshot(
-                url = it.url,
-                model = it.modelType
-            )
-        })
-    }
 
     private suspend fun downloadRemoteSkin(url: String): ByteArray {
-        val temp = File.createTempFile("account-online-skin-", ".png", PathManager.DIR_CACHE)
+        val temp = withContext(Dispatchers.IO) {
+            File.createTempFile("account-online-skin-", ".png", PathManager.DIR_CACHE)
+        }
         try {
             downloadFile(url = url, outputFile = temp)
             return temp.readBytes().also { validateSkinPng(it) }
@@ -705,17 +649,6 @@ object AccountSkinStore {
             if (temp.exists()) temp.delete()
         }
     }
-
-    private suspend fun <T> withMicrosoftAuthorization(
-        account: Account,
-        block: suspend () -> T
-    ): T = executeWithAuthorization(
-        block = block,
-        onRefreshRequest = {
-            account.refreshMicrosoft()
-            AccountsManager.suspendSaveAccountWithoutSwitching(account)
-        }
-    )
 
     private fun deletionPlanLocked(sha256: String, accounts: List<Account>): WardrobeDeletionPlan {
         val entry = storage.readLibraryEntry(sha256)
@@ -742,13 +675,6 @@ object AccountSkinStore {
         SkinType.Invalid -> throw InvalidSkinException("Invalid skin")
     }
 
-    private fun isThrottled(account: Account): Boolean {
-        // lastSyncedAt 随完整 generation 一起提交，失败同步不会延长节流窗口。
-        val checkpoint = synchronized(storageLock) { storage.onlineLastSyncedAt(account.uniqueUUID) }
-        if (checkpoint == 0L) return false
-        return System.currentTimeMillis() - checkpoint < SYNC_INTERVAL_MS
-    }
-
     /** 通过修订号通知皮肤相关界面刷新 */
     private fun refreshStateLocked() {
         _revision.value++
@@ -761,8 +687,3 @@ object AccountSkinStore {
     private fun WardrobeEntry.isDefaultSkin(): Boolean =
         config.group == WardrobeGroup.DEFAULT || DefaultSkins.findByHash(sha256) != null
 }
-
-private data class RemoteSkinSnapshot(
-    val url: String,
-    val model: SkinModelType
-)

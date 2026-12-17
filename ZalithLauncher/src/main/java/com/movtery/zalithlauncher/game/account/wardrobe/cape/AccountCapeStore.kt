@@ -53,6 +53,11 @@ object AccountCapeStore {
     // 同一账号的应用串行执行，防止并发操作交叉写入绑定
     private val accountMutexes = ConcurrentHashMap<String, Mutex>()
 
+    // 在线快照的内存索引：属主 → 快照。写入 online/ 快照后必须经 invalidateIndexLocked 置空
+    private var snapshotIndex: Map<String, OnlineCapeSnapshot>? = null
+    // 披风 id → 条目的跨属主去重索引，随快照索引一并失效
+    private var entriesById: Map<String, OnlineCapeEntry>? = null
+
     private val _revision = MutableStateFlow(0L)
     /** 披风状态修订号，在需要刷新披风展示时递增 */
     val revision: StateFlow<Long> = _revision.asStateFlow()
@@ -67,16 +72,9 @@ object AccountCapeStore {
             }
             // 微软账号读取自己的 ACTIVE 条目
             account.isMicrosoftAccount() -> {
-                val active = storage.readOnlineSnapshot(account.uniqueUUID)
+                val active = snapshotIndexLocked()[account.uniqueUUID]
                     ?.capes?.firstOrNull { it.active }
-                active?.let { entry ->
-                    ResolvedAccountCape(
-                        id = entry.id,
-                        alias = entry.alias,
-                        bytes = storage.readTexture(entry.hash),
-                        hash = entry.hash
-                    )
-                }
+                active?.let { resolveEntryLocked(it) }
             }
             else -> null
         }
@@ -96,7 +94,7 @@ object AccountCapeStore {
                 }
             }
             account.isMicrosoftAccount() -> {
-                val active = storage.readOnlineSnapshot(account.uniqueUUID)
+                val active = snapshotIndexLocked()[account.uniqueUUID]
                     ?.capes?.firstOrNull { it.active }
                 if (active != null) AccountCapeUsage.Cape(active.id) else AccountCapeUsage.Empty
             }
@@ -106,11 +104,12 @@ object AccountCapeStore {
 
     /** 合并全部微软账号的披风清单，按 id 去重并关联属主后按官方编年序排列。 */
     fun listOnlineCapes(accounts: List<Account>): List<OwnedOnlineCape> = synchronized(storageLock) {
+        val snapshots = snapshotIndexLocked()
         val merged = LinkedHashMap<String, OwnedOnlineCape>()
         accounts.filter { it.isMicrosoftAccount() }
             .sortedWith(compareBy<Account> { it.username }.thenBy { it.uniqueUUID })
             .forEach { owner ->
-                val snapshot = storage.readOnlineSnapshot(owner.uniqueUUID) ?: return@forEach
+                val snapshot = snapshots[owner.uniqueUUID] ?: return@forEach
                 snapshot.capes.forEach { entry ->
                     val textureFile = storage.textureFile(entry.hash)
                     if (!textureFile.isFile) return@forEach
@@ -199,6 +198,7 @@ object AccountCapeStore {
         accountMutex(account).withLock {
             synchronized(storageLock) {
                 storage.deleteAccountFiles(account.uniqueUUID)
+                invalidateIndexLocked()
                 // 属主消失后无任何快照持有的披风，相关离线绑定原子切为 Empty
                 orphanCapeIdsLocked().forEach { id ->
                     storage.writeBindingsAtomically(storage.capeBindingsForId(id))
@@ -239,14 +239,13 @@ object AccountCapeStore {
     ): AccountCapeSyncResult {
         val now = System.currentTimeMillis()
         val previousHashes = synchronized(storageLock) {
-            storage.readOnlineSnapshot(account.uniqueUUID)?.urlHashes.orEmpty()
+            snapshotIndexLocked()[account.uniqueUUID]?.urlHashes.orEmpty()
         }
         val urlHashes = previousHashes.toMutableMap()
         val entries = remoteCapes.map { cape ->
             val knownHash = urlHashes[cape.url] ?: synchronized(storageLock) {
-                storage.onlineOwnerIds().firstNotNullOfOrNull { owner ->
-                    storage.readOnlineSnapshot(owner)?.urlHashes?.get(cape.url)
-                }
+                // 全部属主的 URL 反查，内存索引上执行
+                snapshotIndexLocked().values.firstNotNullOfOrNull { it.urlHashes[cape.url] }
             }
             val bytes = knownHash?.let { hash ->
                 synchronized(storageLock) {
@@ -276,6 +275,7 @@ object AccountCapeStore {
                     urlHashes = urlHashes
                 )
             )
+            invalidateIndexLocked()
             storage.recycleOrphanTextures()
             refreshStateLocked()
         }
@@ -296,8 +296,8 @@ object AccountCapeStore {
 
     /** @return 无任何在线快照持有、但仍被离线绑定引用的披风 id */
     private fun orphanCapeIdsLocked(): Set<String> {
-        val owned = storage.onlineOwnerIds()
-            .flatMap { owner -> storage.readOnlineSnapshot(owner)?.capes?.map { it.id }.orEmpty() }
+        val owned = snapshotIndexLocked().values
+            .flatMap { snapshot -> snapshot.capes.map { it.id } }
             .toSet()
         return storage.readAllBindings().values
             .filterIsInstance<OfflineCapeBinding.Cape>()
@@ -306,19 +306,61 @@ object AccountCapeStore {
             .toSet()
     }
 
-    private fun resolveCapeLocked(id: String): ResolvedAccountCape? {
-        storage.onlineOwnerIds().forEach { owner ->
-            val snapshot = storage.readOnlineSnapshot(owner) ?: return@forEach
-            snapshot.capes.firstOrNull { it.id == id }?.let { entry ->
-                return ResolvedAccountCape(
-                    id = entry.id,
-                    alias = entry.alias,
-                    bytes = storage.readTexture(entry.hash),
-                    hash = entry.hash
-                )
-            }
+    /**
+     * 须持有 storageLock。
+     *
+     * 属主 → 快照索引，首次访问时构建。
+     */
+    private fun snapshotIndexLocked(): Map<String, OnlineCapeSnapshot> {
+        snapshotIndex?.let { return it }
+        val owners = storage.onlineOwnerIds().associateWith { owner ->
+            storage.readOnlineSnapshot(owner) ?: OnlineCapeSnapshot()
         }
-        return null
+        snapshotIndex = owners
+        return owners
+    }
+
+    /** 须持有 storageLock。 */
+    private fun invalidateIndexLocked() {
+        snapshotIndex = null
+        entriesById = null
+    }
+
+    /**
+     * 须持有 storageLock。
+     *
+     * 按 id 解析披风；纹理文件缺失时视为不存在。
+     */
+    private fun resolveCapeLocked(id: String): ResolvedAccountCape? {
+        val entry = entriesByIdLocked()[id] ?: return null
+        return resolveEntryLocked(entry)
+    }
+
+    /** 须持有 storageLock。 */
+    private fun resolveEntryLocked(entry: OnlineCapeEntry): ResolvedAccountCape? {
+        val file = storage.textureFile(entry.hash)
+        if (!file.isFile) return null
+        return ResolvedAccountCape(
+            id = entry.id,
+            alias = entry.alias,
+            bytes = file.readBytes(),
+            hash = entry.hash
+        )
+    }
+
+    /**
+     * 须持有 storageLock。
+     *
+     * 披风 id → 条目索引，随快照索引一并构建。
+     */
+    private fun entriesByIdLocked(): Map<String, OnlineCapeEntry> {
+        entriesById?.let { return it }
+        val entries = LinkedHashMap<String, OnlineCapeEntry>()
+        snapshotIndexLocked().values.forEach { snapshot ->
+            snapshot.capes.forEach { entry -> entries.putIfAbsent(entry.id, entry) }
+        }
+        entriesById = entries
+        return entries
     }
 
     private fun refreshStateLocked() {

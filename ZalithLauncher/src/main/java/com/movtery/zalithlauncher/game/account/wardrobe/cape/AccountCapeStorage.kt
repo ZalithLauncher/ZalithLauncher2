@@ -66,14 +66,12 @@ internal class AccountCapeStorage(
         return hash
     }
 
-    /** 读取纹理并复核内容哈希。 */
+    /** 读取纹理字节 */
     fun readTexture(sha256: String): ByteArray {
         val hash = normalizedSha256(sha256)
         val file = textureFile(hash)
         if (!file.isFile) throw IOException("Missing cape texture: $hash")
-        val bytes = file.readBytes()
-        if (rawPngSha256(bytes) != hash) throw IOException("Cape texture hash mismatch")
-        return bytes
+        return file.readBytes()
     }
 
     /** 尝试读取账号披风快照 */

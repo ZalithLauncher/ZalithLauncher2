@@ -28,19 +28,18 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -54,87 +53,78 @@ import com.movtery.zalithlauncher.game.account.wardrobe.cape.capeLocalResByAlias
 import com.movtery.zalithlauncher.ui.components.ExpandableCard
 import com.movtery.zalithlauncher.ui.components.LittleTextLabel
 import com.movtery.zalithlauncher.viewmodel.WardrobeCapeViewModel
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.flow.first
 
 @Composable
 fun WardrobeCapeContent(
-    isVisible: Boolean,
-    listState: LazyListState,
     state: WardrobeCapeUiState,
     viewModel: WardrobeCapeViewModel,
     columnCount: Int,
     renderWidthPx: Int,
+    contentPadding: PaddingValues,
     modifier: Modifier = Modifier
 ) {
+    val listState = rememberLazyListState()
+
     val context = LocalContext.current
     val capeRenderer = remember(context) { WardrobeThumbnailRenderer(context) }
     var capesExpanded by remember { mutableStateOf(true) }
 
-    LaunchedEffect(isVisible, capeRenderer, state.capes, renderWidthPx) {
-        if (!isVisible || state.capes.isEmpty()) return@LaunchedEffect
-        snapshotFlow { listState.layoutInfo.visibleItemsInfo.isNotEmpty() }.first { it }
-        state.capes.forEach { slot ->
-            try {
-                capeRenderer.render(WardrobeThumbnailSpec.Cape(slot), renderWidthPx)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                // 可见槽位仍会按需重试，预热失败不阻断后续条目
-            }
-        }
-    }
-
     val capeRows = remember(state.capes, columnCount) { state.capes.chunked(columnCount) }
 
-    Column(modifier = modifier) {
+    LazyColumn(
+        modifier = modifier,
+        state = listState,
+        contentPadding = contentPadding,
+    ) {
         if (capeRows.isNotEmpty()) {
-            ExpandableCard(
-                title = {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(text = stringResource(R.string.wardrobe_cape_library))
+            item(key = "microsoft_capes") {
+                ExpandableCard(
+                    title = {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(text = stringResource(R.string.wardrobe_cape_library))
 
-                        LittleTextLabel(
-                            text = (state.capes.size - 1).toString(),
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                            LittleTextLabel(
+                                text = (state.capes.size - 1).toString(),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                            )
+                        }
+                    },
+                    expanded = capesExpanded,
+                    onExpandedChange = { capesExpanded = it }
+                ) {
+                    WardrobeSlotGridRows(
+                        rows = capeRows,
+                        columnCount = columnCount
+                    ) { slot ->
+                        val selected = state.selectedCapeSlot?.id == slot.id
+                        // 选中的不可应用槽位在卡片下方说明原因
+                        val tooltipText = if (
+                            selected && !slot.inUse && !slot.ownedByCurrent &&
+                            slot.id != WARDROBE_EMPTY_CAPE_SLOT_ID &&
+                            state.account?.isMicrosoftAccount() == true
+                        ) {
+                            stringResource(R.string.wardrobe_cape_not_owned)
+                        } else {
+                            null
+                        }
+                        WardrobeCapeSlotCard(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .aspectRatio(0.68f),
+                            slot = slot,
+                            selected = selected,
+                            dimmed = !slot.inUse && !slot.ownedByCurrent &&
+                                    slot.id != WARDROBE_EMPTY_CAPE_SLOT_ID &&
+                                    state.account?.isMicrosoftAccount() == true,
+                            renderer = capeRenderer,
+                            renderWidthPx = renderWidthPx,
+                            tooltipText = tooltipText,
+                            onClick = { viewModel.selectCapeSlot(slot.id) }
                         )
                     }
-                },
-                expanded = capesExpanded,
-                onExpandedChange = { capesExpanded = it }
-            ) {
-                WardrobeSlotGridRows(
-                    rows = capeRows,
-                    columnCount = columnCount
-                ) { slot ->
-                    val selected = state.selectedCapeSlot?.id == slot.id
-                    // 选中的不可应用槽位在卡片下方说明原因
-                    val tooltipText = if (
-                        selected && !slot.inUse && !slot.ownedByCurrent &&
-                        slot.id != WARDROBE_EMPTY_CAPE_SLOT_ID &&
-                        state.account?.isMicrosoftAccount() == true
-                    ) {
-                        stringResource(R.string.wardrobe_cape_not_owned)
-                    } else {
-                        null
-                    }
-                    WardrobeCapeSlotCard(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .aspectRatio(0.68f),
-                        slot = slot,
-                        selected = selected,
-                        dimmed = !slot.inUse && !slot.ownedByCurrent &&
-                                slot.id != WARDROBE_EMPTY_CAPE_SLOT_ID &&
-                                state.account?.isMicrosoftAccount() == true,
-                        renderer = capeRenderer,
-                        renderWidthPx = renderWidthPx,
-                        tooltipText = tooltipText,
-                        onClick = { viewModel.selectCapeSlot(slot.id) }
-                    )
                 }
             }
         }

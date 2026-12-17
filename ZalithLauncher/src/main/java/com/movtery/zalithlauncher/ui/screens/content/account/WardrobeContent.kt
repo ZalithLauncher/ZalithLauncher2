@@ -17,6 +17,7 @@
 
 package com.movtery.zalithlauncher.ui.screens.content.account
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -30,13 +31,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PlainTooltip
-import androidx.compose.material3.SecondaryTabRow
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.material3.TooltipBox
@@ -48,18 +45,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.movtery.zalithlauncher.R
 import com.movtery.zalithlauncher.game.download.addon.platform.Platform
-import com.movtery.zalithlauncher.setting.LauncherSettings
 import com.movtery.zalithlauncher.ui.components.MarqueeText
 import com.movtery.zalithlauncher.ui.components.animated
-import com.movtery.zalithlauncher.ui.components.influencedByBackgroundColor
 import com.movtery.zalithlauncher.ui.components.rememberAnimatedContext
 import com.movtery.zalithlauncher.ui.theme.cardTitleColor
 import com.movtery.zalithlauncher.ui.theme.itemColor
@@ -77,7 +70,6 @@ fun WardrobeContent(
     val shellState by viewModel.shellUiState.collectAsStateWithLifecycle()
     val skinState by viewModel.skins.uiState.collectAsStateWithLifecycle()
     val capeState by viewModel.capes.uiState.collectAsStateWithLifecycle()
-    val listState = rememberLazyListState()
 
     BoxWithConstraints(
         modifier = modifier.animated(ctx)
@@ -91,79 +83,45 @@ fun WardrobeContent(
             density = density.density
         )
 
-        LazyColumn(
+        val contentPadding = PaddingValues(
+            bottom = if (shellState.hasCapes) 76.dp else 0.dp,
+            end = 12.dp,
+        )
+
+        AnimatedContent(
             modifier = Modifier.fillMaxSize(),
-            state = listState,
-            contentPadding = PaddingValues(end = 12.dp, bottom = 12.dp)
-        ) {
-            if (shellState.hasCapes) {
-                item(key = "cabinet_tabs") {
-                    WardrobeCabinetTabs(
-                        cabinet = shellState.cabinet,
-                        onSelect = viewModel::selectCabinet
+            targetState = shellState.cabinet
+        ) { cabinet ->
+            when (cabinet) {
+                WardrobeCabinet.SKIN -> {
+                    WardrobeSkinContent(
+                        state = skinState,
+                        contentPadding = contentPadding,
+                        viewModel = viewModel.skins,
+                        columnCount = columnCount,
+                        renderWidthPx = renderWidthPx,
+                        onOpenProjectPage = onOpenProjectPage
+                    )
+                }
+                WardrobeCabinet.CAPE -> {
+                    WardrobeCapeContent(
+                        state = capeState,
+                        contentPadding = contentPadding,
+                        viewModel = viewModel.capes,
+                        columnCount = columnCount,
+                        renderWidthPx = renderWidthPx
                     )
                 }
             }
-
-            when (shellState.cabinet) {
-                WardrobeCabinet.CAPE -> {
-                    item(key = "capes_content") {
-                        WardrobeCapeContent(
-                            isVisible = isVisible,
-                            listState = listState,
-                            state = capeState,
-                            viewModel = viewModel.capes,
-                            columnCount = columnCount,
-                            renderWidthPx = renderWidthPx
-                        )
-                    }
-                }
-
-                WardrobeCabinet.SKIN -> {
-                    item(key = "skins_content") {
-                        WardrobeSkinContent(
-                            isVisible = isVisible,
-                            listState = listState,
-                            state = skinState,
-                            viewModel = viewModel.skins,
-                            columnCount = columnCount,
-                            renderWidthPx = renderWidthPx,
-                            onOpenProjectPage = onOpenProjectPage
-                        )
-                    }
-                }
-            }
         }
-    }
-}
 
-@Composable
-private fun WardrobeCabinetTabs(
-    cabinet: WardrobeCabinet,
-    onSelect: (WardrobeCabinet) -> Unit
-) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(bottom = 12.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        SecondaryTabRow(
-            containerColor = influencedByBackgroundColor(
-                color = cardTitleColor(),
-                influencedAlpha = 0.5f * (LauncherSettings.launcherBackgroundOpacity.state.toFloat() / 100f)
-            ),
-            selectedTabIndex = if (cabinet == WardrobeCabinet.SKIN) 0 else 1
-        ) {
-            Tab(
-                selected = cabinet == WardrobeCabinet.SKIN,
-                onClick = { onSelect(WardrobeCabinet.SKIN) },
-                text = { MarqueeText(text = stringResource(R.string.wardrobe_cabinet_skins)) }
-            )
-            Tab(
-                selected = cabinet == WardrobeCabinet.CAPE,
-                onClick = { onSelect(WardrobeCabinet.CAPE) },
-                text = { MarqueeText(text = stringResource(R.string.wardrobe_cabinet_capes)) }
+        if (shellState.hasCapes) {
+            WardrobeCabinetBar(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(all = 12.dp),
+                cabinet = shellState.cabinet,
+                onSelect = viewModel::selectCabinet,
             )
         }
     }

@@ -30,7 +30,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -39,12 +40,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -67,8 +66,6 @@ import com.movtery.zalithlauncher.ui.screens.content.elements.PlayerFace
 import com.movtery.zalithlauncher.ui.theme.itemColor
 import com.movtery.zalithlauncher.ui.theme.onItemColor
 import com.movtery.zalithlauncher.viewmodel.WardrobeSkinViewModel
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.flow.first
 
 /** CustomSkinLoader 在 Modrinth 与 CurseForge 上的项目 ID。 */
 private const val CSL_MODRINTH_PROJECT_ID = "idMHQ4n2"
@@ -76,15 +73,16 @@ private const val CSL_CURSEFORGE_PROJECT_ID = "286924"
 
 @Composable
 fun WardrobeSkinContent(
-    isVisible: Boolean,
-    listState: LazyListState,
     state: WardrobeSkinUiState,
     viewModel: WardrobeSkinViewModel,
     columnCount: Int,
     renderWidthPx: Int,
+    contentPadding: PaddingValues,
     onOpenProjectPage: (projectId: String, platform: Platform) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val listState = rememberLazyListState()
+
     val context = LocalContext.current
     val thumbnailRenderer = remember(context) { WardrobeThumbnailRenderer(context) }
     var libraryExpanded by remember { mutableStateOf(true) }
@@ -92,28 +90,6 @@ fun WardrobeSkinContent(
     var onlineExpanded by remember { mutableStateOf(true) }
     val skinPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let(viewModel::onAddSkinPicked)
-    }
-
-    val thumbnailSlots = remember(state.emptySlot, state.library, state.defaults, state.online) {
-        buildList {
-            state.emptySlot?.let(::add)
-            addAll(state.library)
-            addAll(state.defaults)
-            addAll(state.online)
-        }
-    }
-    LaunchedEffect(isVisible, thumbnailRenderer, thumbnailSlots, renderWidthPx) {
-        if (!isVisible || thumbnailSlots.isEmpty()) return@LaunchedEffect
-        snapshotFlow { listState.layoutInfo.visibleItemsInfo.isNotEmpty() }.first { it }
-        thumbnailSlots.forEach { slot ->
-            try {
-                thumbnailRenderer.render(WardrobeThumbnailSpec.Skin(slot), renderWidthPx)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                // 可见槽位仍会按需重试，预热失败不阻断后续条目
-            }
-        }
     }
 
     val libraryItems = remember(state.emptySlot, state.library) {
@@ -127,47 +103,96 @@ fun WardrobeSkinContent(
     val defaultRows = state.defaults.chunked(columnCount)
     val onlineRows = state.online.chunked(columnCount)
 
-    Column(modifier = modifier) {
+    LazyColumn(
+        modifier = modifier,
+        state = listState,
+        contentPadding = contentPadding,
+    ) {
         if (libraryRows.isNotEmpty()) {
-            ExpandableCard(
-                title = {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(text = stringResource(R.string.wardrobe_skin_library))
-
-                        LittleTextLabel(
-                            text = state.library.size.toString(),
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
-                        )
-                    }
-                },
-                expanded = libraryExpanded,
-                onExpandedChange = { libraryExpanded = it }
-            ) {
-                WardrobeSlotGridRows(
-                    rows = libraryRows,
-                    columnCount = columnCount
-                ) { slot ->
-                    if (slot == null) {
-                        AddSkinCard(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .aspectRatio(0.68f),
-                            onClick = { skinPicker.launch(arrayOf("image/png")) }
-                        )
-                    } else {
-                        val selected = state.selectedSlot?.id == slot.id
-                        // 选中的不可应用槽位在卡片下方说明原因
-                        val tooltipText = if (
-                            selected && slot.hd && !slot.inUse &&
-                            state.account?.isMicrosoftAccount() == true
+            item(key = "skin_library") {
+                ExpandableCard(
+                    title = {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            stringResource(R.string.wardrobe_hd_requires_offline)
-                        } else {
-                            null
+                            Text(text = stringResource(R.string.wardrobe_skin_library))
+
+                            LittleTextLabel(
+                                text = state.library.size.toString(),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                            )
                         }
+                    },
+                    expanded = libraryExpanded,
+                    onExpandedChange = { libraryExpanded = it }
+                ) {
+                    WardrobeSlotGridRows(
+                        rows = libraryRows,
+                        columnCount = columnCount
+                    ) { slot ->
+                        if (slot == null) {
+                            AddSkinCard(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .aspectRatio(0.68f),
+                                onClick = { skinPicker.launch(arrayOf("image/png")) }
+                            )
+                        } else {
+                            val selected = state.selectedSlot?.id == slot.id
+                            // 选中的不可应用槽位在卡片下方说明原因
+                            val tooltipText = if (
+                                selected && slot.hd && !slot.inUse &&
+                                state.account?.isMicrosoftAccount() == true
+                            ) {
+                                stringResource(R.string.wardrobe_hd_requires_offline)
+                            } else {
+                                null
+                            }
+                            WardrobeSlotCard(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .aspectRatio(0.68f),
+                                slot = slot,
+                                selected = selected,
+                                renderer = thumbnailRenderer,
+                                renderWidthPx = renderWidthPx,
+                                tooltipText = tooltipText,
+                                onClick = { viewModel.selectSlot(slot.id) },
+                                onEdit = { viewModel.editSlot(slot.id) },
+                                onDelete = { viewModel.requestDelete(slot.id) }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        if (onlineRows.isNotEmpty()) {
+            item(key = "online_library") {
+                ExpandableCard(
+                    title = {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(text = stringResource(R.string.wardrobe_online_library))
+
+                            LittleTextLabel(
+                                text = state.online.size.toString(),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                            )
+                        }
+                    },
+                    expanded = onlineExpanded,
+                    onExpandedChange = { onlineExpanded = it },
+                    modifier = Modifier.padding(top = 12.dp)
+                ) {
+                    WardrobeSlotGridRows(
+                        rows = onlineRows,
+                        columnCount = columnCount
+                    ) { slot ->
+                        val selected = state.selectedSlot?.id == slot.id
                         WardrobeSlotCard(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -176,94 +201,55 @@ fun WardrobeSkinContent(
                             selected = selected,
                             renderer = thumbnailRenderer,
                             renderWidthPx = renderWidthPx,
-                            tooltipText = tooltipText,
+                            tooltipText = null,
                             onClick = { viewModel.selectSlot(slot.id) },
-                            onEdit = { viewModel.editSlot(slot.id) },
-                            onDelete = { viewModel.requestDelete(slot.id) }
+                            onEdit = {},
+                            onDelete = {}
                         )
                     }
-                }
-            }
-        }
-
-        if (onlineRows.isNotEmpty()) {
-            ExpandableCard(
-                title = {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(text = stringResource(R.string.wardrobe_online_library))
-
-                        LittleTextLabel(
-                            text = state.online.size.toString(),
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
-                        )
-                    }
-                },
-                expanded = onlineExpanded,
-                onExpandedChange = { onlineExpanded = it },
-                modifier = Modifier.padding(top = 12.dp)
-            ) {
-                WardrobeSlotGridRows(
-                    rows = onlineRows,
-                    columnCount = columnCount
-                ) { slot ->
-                    val selected = state.selectedSlot?.id == slot.id
-                    WardrobeSlotCard(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .aspectRatio(0.68f),
-                        slot = slot,
-                        selected = selected,
-                        renderer = thumbnailRenderer,
-                        renderWidthPx = renderWidthPx,
-                        tooltipText = null,
-                        onClick = { viewModel.selectSlot(slot.id) },
-                        onEdit = {},
-                        onDelete = {}
-                    )
                 }
             }
         }
 
         if (defaultRows.isNotEmpty()) {
-            ExpandableCard(
-                title = {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(text = stringResource(R.string.wardrobe_default_library))
+            item(key = "defaults_library") {
+                ExpandableCard(
+                    title = {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(text = stringResource(R.string.wardrobe_default_library))
 
-                        LittleTextLabel(
-                            text = state.defaults.size.toString(),
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                            LittleTextLabel(
+                                text = state.defaults.size.toString(),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                            )
+                        }
+                    },
+                    expanded = defaultsExpanded,
+                    onExpandedChange = { defaultsExpanded = it },
+                    modifier = Modifier.padding(top = 12.dp)
+                ) {
+                    WardrobeSlotGridRows(
+                        rows = defaultRows,
+                        columnCount = columnCount
+                    ) { slot ->
+                        val selected = state.selectedSlot?.id == slot.id
+                        WardrobeSlotCard(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .aspectRatio(0.68f),
+                            slot = slot,
+                            selected = selected,
+                            renderer = thumbnailRenderer,
+                            renderWidthPx = renderWidthPx,
+                            tooltipText = null,
+                            onClick = { viewModel.selectSlot(slot.id) },
+                            onEdit = {},
+                            onDelete = {}
                         )
                     }
-                },
-                expanded = defaultsExpanded,
-                onExpandedChange = { defaultsExpanded = it },
-                modifier = Modifier.padding(top = 12.dp)
-            ) {
-                WardrobeSlotGridRows(
-                    rows = defaultRows,
-                    columnCount = columnCount
-                ) { slot ->
-                    val selected = state.selectedSlot?.id == slot.id
-                    WardrobeSlotCard(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .aspectRatio(0.68f),
-                        slot = slot,
-                        selected = selected,
-                        renderer = thumbnailRenderer,
-                        renderWidthPx = renderWidthPx,
-                        tooltipText = null,
-                        onClick = { viewModel.selectSlot(slot.id) },
-                        onEdit = {},
-                        onDelete = {}
-                    )
                 }
             }
         }

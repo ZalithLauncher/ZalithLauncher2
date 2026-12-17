@@ -30,8 +30,8 @@ import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.Display
-import android.view.InputDevice
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.Surface
 import android.view.TextureView
 import android.view.TextureView.SurfaceTextureListener
@@ -137,6 +137,7 @@ import com.movtery.zalithlauncher.ui.control.input.InputMagnifierState
 import com.movtery.zalithlauncher.ui.control.input.TextInputMode
 import com.movtery.zalithlauncher.ui.control.mouse.LocalMouseCapture
 import com.movtery.zalithlauncher.ui.control.mouse.MouseCaptureController
+import com.movtery.zalithlauncher.ui.control.mouse.isMouseSource
 import com.movtery.zalithlauncher.ui.control.mouse.rememberTextInputActive
 import com.movtery.zalithlauncher.ui.screens.EmptyLoadingScreen
 import com.movtery.zalithlauncher.ui.screens.game.elements.OpenFolderLayer
@@ -950,6 +951,11 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener {
         mouseCapture?.onCaptureChanged(hasCapture)
     }
 
+    override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
+        if (mouseCapture?.activeGameInput?.onGenericMotion(event) == true) return true
+        return super.dispatchGenericMotionEvent(event)
+    }
+
     @SuppressLint("RestrictedApi")
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val layout = vmViewModel.currentLayout ?: return super.dispatchKeyEvent(event)
@@ -957,8 +963,9 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener {
             return super.dispatchKeyEvent(event)
         }
 
-        val isPressed = event.action == KeyEvent.ACTION_DOWN
+        if (mouseCapture?.activeGameInput?.onKey(event) == true) return true
 
+        val isPressed = event.action == KeyEvent.ACTION_DOWN
         val code = ControlSettings.physicalKeyImeCode.flow.value
         if (isPressed && code != null && event.keyCode == code) {
             //用户按下了绑定呼出输入法的按键
@@ -990,20 +997,14 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener {
             //否则输入法的一些功能键会失效
             return super.dispatchKeyEvent(event)
         }
-        event.device?.let {
-            val source = event.source
-            if (source and InputDevice.SOURCE_MOUSE_RELATIVE == InputDevice.SOURCE_MOUSE_RELATIVE ||
-                source and InputDevice.SOURCE_MOUSE == InputDevice.SOURCE_MOUSE) {
-
-                if (event.keyCode == KeyEvent.KEYCODE_BACK) {
-                    //一些系统会将鼠标右键当成KEYCODE_BACK来处理，需要在这里进行拦截
-                    //然后发送真实的鼠标右键
-                    layout.session.handler.sendMouseRight(isPressed)
-                    return false
-                }
-            }
+        val handler = layout.session.handler
+        if (handler is JVMHandler && event.source.isMouseSource() &&
+            event.keyCode == KeyEvent.KEYCODE_BACK && event.device != null
+        ) {
+            handler.sendMouseRight(isPressed)
+            return false
         }
-        if (layout.session.handler.shouldIgnoreKeyEvent(event)) {
+        if (handler.shouldIgnoreKeyEvent(event)) {
             return super.dispatchKeyEvent(event)
         }
         return true

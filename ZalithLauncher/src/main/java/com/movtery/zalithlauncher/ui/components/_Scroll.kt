@@ -259,6 +259,8 @@ fun Modifier.verticalScrollWithBar(
     orientation = Orientation.Vertical
 ).verticalScroll(
     state = state,
+    //Avoid the extra stretch/overscroll rendering layer while dragging through launcher settings and panels.
+    overscrollEffect = null,
     enabled = enabled,
     flingBehavior = flingBehavior,
     reverseScrolling = reverseScrolling,

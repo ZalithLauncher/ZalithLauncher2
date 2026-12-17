@@ -44,6 +44,7 @@ import com.movtery.zalithlauncher.path.GLOBAL_JSON
 import com.movtery.zalithlauncher.setting.AllSettings
 import com.movtery.zalithlauncher.setting.launcherMMKV
 import com.movtery.zalithlauncher.tokito.PlagFluid
+import com.movtery.zalithlauncher.ui.components.PlagIntro
 import com.movtery.zalithlauncher.ui.base.BaseAppCompatActivity
 import com.movtery.zalithlauncher.ui.screens.navigateOnce
 import com.movtery.zalithlauncher.ui.screens.splash.SplashOperation
@@ -133,6 +134,8 @@ class SplashActivity : BaseAppCompatActivity() {
         super.onCreate(savedInstanceState)
         //Plag Launcher: the loading screen and the opening video also run at the highest refresh rate
         PlagFluid.applyMaxHz(this)
+        //Prepare the bundled intro video while startup checks run, so playback does not wait for decoder preparation.
+        PlagIntro.preload(this)
 
         initUnpackItems()
 
@@ -184,6 +187,12 @@ class SplashActivity : BaseAppCompatActivity() {
                 checkTasksToMain()
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        //The system may change display modes while the launcher is in the background.
+        PlagFluid.applyMaxHz(this)
     }
 
     override fun onNewIntent(intent: Intent) {

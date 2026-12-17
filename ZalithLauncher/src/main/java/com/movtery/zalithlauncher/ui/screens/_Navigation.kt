@@ -21,7 +21,6 @@ package com.movtery.zalithlauncher.ui.screens
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.core.FiniteAnimationSpec
-import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -30,7 +29,6 @@ import androidx.compose.runtime.remember
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.scene.Scene
 import com.movtery.zalithlauncher.setting.AllSettings
-import com.movtery.zalithlauncher.utils.animation.SwapClock
 import com.movtery.zalithlauncher.utils.animation.SwapTimeline
 import kotlin.reflect.KClass
 
@@ -124,11 +122,12 @@ fun rememberSwapTween(): FiniteAnimationSpec<Float> {
 fun <T : Any> rememberTransitionSpec(): AnimatedContentTransitionScope<Scene<T>>.() -> ContentTransform {
     val level = AllSettings.launcherAnimateSpeedLevel.state
     return remember(level) {
+        // Plag OverFix: start both page fades immediately. The old serialized exit/enter
+        // clock left a visible blank pause between screens on slower devices.
         val transform: AnimatedContentTransitionScope<Scene<T>>.() -> ContentTransform = {
-            val window = SwapClock.record(initialState, targetState)
             ContentTransform(
-                fadeIn(animationSpec = snap(delayMillis = window.enterDelayMillis)),
-                fadeOut(animationSpec = snap(delayMillis = window.exitDelayMillis)),
+                fadeIn(animationSpec = tween(durationMillis = 90)),
+                fadeOut(animationSpec = tween(durationMillis = 70)),
             )
         }
         transform

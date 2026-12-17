@@ -19,6 +19,8 @@
 
 package com.movtery.zalithlauncher.ui.components
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -49,7 +51,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.movtery.zalithlauncher.setting.AllSettings
 import com.movtery.zalithlauncher.ui.screens.content.elements.CategoryItem
-import com.movtery.zalithlauncher.ui.theme.plagOutline
 import com.movtery.zalithlauncher.ui.theme.tokitoPanel
 
 /**
@@ -113,19 +114,24 @@ private fun BottomTab(
     onClick: () -> Unit
 ) {
     val accent = MaterialTheme.colorScheme.primary
-    val content = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+    val onSurface = MaterialTheme.colorScheme.onSurface
+    val containerColor by animateColorAsState(
+        targetValue = if (selected) accent else Color.Transparent,
+        animationSpec = tween(durationMillis = 160),
+        label = "download_tab_container"
+    )
+    val content = if (selected) MaterialTheme.colorScheme.onPrimary else onSurface
+    val outline = onSurface.copy(alpha = 0.72f)
     val shape = MaterialTheme.shapes.small
 
     Column(
         modifier = Modifier
             .widthIn(min = 64.dp, max = 104.dp)
             .clip(shape)
+            .background(containerColor, shape)
             .then(
-                if (selected) {
-                    Modifier.background(accent, shape)
-                } else {
-                    Modifier.plagOutline(shape)
-                }
+                if (selected) Modifier
+                else Modifier.border(1.dp, outline, shape)
             )
             .clickable(onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 4.dp),

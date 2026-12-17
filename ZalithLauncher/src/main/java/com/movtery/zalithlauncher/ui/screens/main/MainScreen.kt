@@ -89,11 +89,13 @@ import com.movtery.zalithlauncher.game.version.installed.Version
 import com.movtery.zalithlauncher.game.version.installed.VersionsManager
 import com.movtery.zalithlauncher.path.PathManager
 import com.movtery.zalithlauncher.setting.AllSettings
+import com.movtery.zalithlauncher.tokito.TokitoReleaseUpdates
 import com.movtery.zalithlauncher.ui.AndroidStringText
 import com.movtery.zalithlauncher.ui.androidText
 import com.movtery.zalithlauncher.ui.components.BackgroundCard
 import com.movtery.zalithlauncher.ui.components.CardTitleLayout
 import com.movtery.zalithlauncher.ui.components.TextRailItem
+import com.movtery.zalithlauncher.ui.components.TokitoReleaseUpdateDialog
 import com.movtery.zalithlauncher.ui.components.music.TokitoMusicIsland
 import com.movtery.zalithlauncher.ui.guide.sendStartGuideOnce
 import com.movtery.zalithlauncher.ui.screens.BackStackNavKey
@@ -146,6 +148,18 @@ fun MainScreen(
     modifyVersionViewModel: ModifyVersionViewModel,
     submitError: (ErrorViewModel.ThrowableMessage) -> Unit
 ) {
+    val releaseUpdate by TokitoReleaseUpdates.state.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) {
+        TokitoReleaseUpdates.refresh()
+    }
+    releaseUpdate.release?.let { release ->
+        TokitoReleaseUpdateDialog(
+            release = release,
+            onDismiss = { TokitoReleaseUpdates.dismiss(release.tagName) },
+            onOpenRelease = { TokitoReleaseUpdates.dismiss(release.tagName) }
+        )
+    }
+
     //监控当前是否有任务正在进行
     var taskRunning by remember { mutableStateOf(true) }
     LaunchedEffect(Unit) {

@@ -27,7 +27,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import com.movtery.zalithlauncher.setting.AllSettings
-import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -149,17 +148,9 @@ private fun LoadingScreen(
     ) { isVisible ->
         val ctx = rememberAnimatedContext(isVisible = isVisible)
 
-        //Plag Launcher: with the opening video on, the video is the loading screen. This screen then stays black and empty
-        //so the video is the first thing that shows (a progress bar appears only if the loading drags on).
+        //Plag Launcher: the intro video is the loading screen. Keep its black underlay empty:
+        //no tiny progress indicator may appear over the opening video while startup work continues.
         val blackStart = AllSettings.plagIntroVideo.state
-        var slow by remember { mutableStateOf(false) }
-        LaunchedEffect(blackStart) {
-            slow = false
-            if (blackStart) {
-                delay(1800)
-                slow = true
-            }
-        }
 
         Box(
             modifier = Modifier
@@ -168,18 +159,9 @@ private fun LoadingScreen(
                     if (blackStart) Modifier.background(Color.Black)
                     else Modifier.animated(ctx, from = AnimatedDirection.Bottom)
                 ),
-            contentAlignment = if (blackStart) Alignment.BottomCenter else Alignment.Center
+            contentAlignment = if (blackStart) Alignment.Center else Alignment.Center
         ) {
-            if (blackStart) {
-                if (slow) {
-                    LinearWavyProgressIndicator(
-                        modifier = Modifier
-                            .padding(bottom = 40.dp)
-                            .width(128.dp),
-                        wavelength = 32.dp
-                    )
-                }
-            } else Column(
+            if (!blackStart) Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {

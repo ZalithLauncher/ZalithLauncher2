@@ -27,8 +27,10 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -50,6 +52,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -232,12 +235,41 @@ fun TokitoEntryOverlay(
                         color = MaterialTheme.colorScheme.onBackground,
                         maxLines = 1
                     )
-                    Text(
-                        text = Brand.versionLabel,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = primary,
-                        maxLines = 1
-                    )
+                    Row(
+                        modifier = Modifier
+                            .padding(top = 4.dp)
+                            .clip(RoundedCornerShape(7.dp))
+                            .background(
+                                Brush.linearGradient(
+                                    listOf(Color(0xFF15543A), Color(0xFF0B3029))
+                                )
+                            )
+                            .border(
+                                width = 1.dp,
+                                color = Color(0xFFD9B75F),
+                                shape = RoundedCornerShape(7.dp)
+                            )
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Text(
+                            text = "❄",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color(0xFFEAF7FF)
+                        )
+                        Text(
+                            text = Brand.versionLabel,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = Color.White,
+                            maxLines = 1
+                        )
+                        Text(
+                            text = "✦",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color(0xFFE7C56D)
+                        )
+                    }
                 }
             }
 

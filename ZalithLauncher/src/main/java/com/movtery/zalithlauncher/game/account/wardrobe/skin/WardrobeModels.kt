@@ -79,12 +79,8 @@ data class WardrobeEntry(
 enum class WardrobeImportType {
     /** 新导入到共享衣橱。 */
     IMPORTED,
-
     /** 内容已存在于共享衣橱。 */
-    EXISTING_LIBRARY,
-
-    /** 内容按内置默认皮肤处理。 */
-    EXISTING_DEFAULT
+    EXISTING_LIBRARY
 }
 
 /** 皮肤导入结果及其条目来源。 */

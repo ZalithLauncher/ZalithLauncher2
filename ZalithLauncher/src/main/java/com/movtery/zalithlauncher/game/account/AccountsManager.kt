@@ -125,6 +125,14 @@ object AccountsManager {
             Logger.error(TAG, "Failed to migrate legacy skins", e)
         }
 
+        // 物化全部官方默认皮肤变体到共享库
+        runCatching {
+            AccountSkinStore.ensureDefaultSkinLibrary()
+        }.onFailure { e ->
+            if (e is CancellationException) throw e
+            Logger.error(TAG, "Failed to ensure the default skin library", e)
+        }
+
         // 冷启动统一同步全部在线账号的皮肤与披风
         val onlineAccounts = loadedAccounts.filter { it.isMicrosoftAccount() || it.isAuthServerAccount() }
         if (onlineAccounts.isNotEmpty() && coldStartSyncStarted.compareAndSet(false, true)) {

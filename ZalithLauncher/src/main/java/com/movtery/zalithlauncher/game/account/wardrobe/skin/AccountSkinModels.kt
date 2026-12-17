@@ -56,11 +56,15 @@ sealed interface AccountSkinUsage {
     /** 未使用皮肤，或原绑定已无法解析 */
     data object Empty : AccountSkinUsage
 
-    /** 使用共享衣橱条目或内置默认皮肤 */
+    /** 使用共享衣橱条目 */
     data class Library(
-        val hash: String,
-        /** 是否应归入内置默认槽，而非同哈希的普通衣橱槽 */
-        val isDefault: Boolean
+        val hash: String
+    ) : AccountSkinUsage
+
+    /** 使用官方默认皮肤槽位 */
+    data class Default(
+        /** 官方角色 ID */
+        val skinId: String
     ) : AccountSkinUsage
 
     /** 使用某个账号当前的在线皮肤 */
@@ -86,7 +90,17 @@ sealed interface OfflineSkinBinding {
     @SerialName("library")
     data class Library(
         /** 衣橱条目的 PNG SHA-256 */
+        @SerialName("hash")
         val hash: String
+    ) : OfflineSkinBinding
+
+    /** 引用官方默认皮肤槽位 */
+    @Serializable
+    @SerialName("default")
+    data class Default(
+        /** 官方角色 ID */
+        @SerialName("skinId")
+        val skinId: String
     ) : OfflineSkinBinding
 
     /** 通过所属账号引用其当前在线皮肤 */
@@ -94,6 +108,7 @@ sealed interface OfflineSkinBinding {
     @SerialName("online")
     data class Online(
         /** 在线皮肤所属账号的 UUID */
+        @SerialName("ownerAccountUniqueUUID")
         val ownerAccountUniqueUUID: String
     ) : OfflineSkinBinding
 }

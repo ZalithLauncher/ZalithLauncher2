@@ -21,6 +21,8 @@ package com.movtery.zalithlauncher.game.account.wardrobe.skin
 import java.io.File
 import java.security.MessageDigest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -40,11 +42,17 @@ class DefaultSkinsTest {
         val wide = setOf("steve", "ari", "zuri", "sunny", "kai")
         DefaultSkins.slots.forEach { skin ->
             val expected = if (skin.id in wide) SkinModelType.STEVE else SkinModelType.ALEX
-            assertEquals(skin.id, expected, skin.model)
-            assertTrue(skin.assetPath.startsWith(if (expected == SkinModelType.STEVE) "wardrobe/wide/" else "wardrobe/slim/"))
+            assertEquals(skin.id, expected, skin.defaultModel)
+            assertEquals(skin.id, expected, skin.defaultVariant.model)
+            assertTrue(
+                skin.id,
+                skin.defaultVariant.assetPath.startsWith(
+                    if (expected == SkinModelType.STEVE) "wardrobe/wide/" else "wardrobe/slim/"
+                )
+            )
         }
         assertEquals(DefaultSkins.STEVE, DefaultSkins.emptySlot)
-        assertEquals(SkinModelType.STEVE, DefaultSkins.emptySlot.model)
+        assertEquals(SkinModelType.STEVE, DefaultSkins.emptySlot.defaultModel)
     }
 
     @Test
@@ -63,8 +71,8 @@ class DefaultSkinsTest {
         assertEquals(expected.keys, DefaultSkins.slots.map(DefaultSkin::id).toSet())
         DefaultSkins.slots.forEach { skin ->
             val (hash, path) = expected.getValue(skin.id)
-            assertEquals(skin.id, hash, skin.sha256)
-            assertEquals(skin.id, path, skin.assetPath)
+            assertEquals(skin.id, hash, skin.defaultVariant.sha256)
+            assertEquals(skin.id, path, skin.defaultVariant.assetPath)
             val asset = File(assetsRoot, path)
             assertTrue(asset.absolutePath, asset.isFile)
             assertEquals(skin.id, hash, sha256(asset.readBytes()))
@@ -79,6 +87,31 @@ class DefaultSkinsTest {
                 assertTrue(File(assetsRoot, "wardrobe/$arm/$name.png").isFile)
             }
         }
+    }
+
+    @Test
+    fun variantsCoverBothArmModelsWithPackagedHashes() {
+        DefaultSkins.slots.forEach { skin ->
+            for (model in listOf(SkinModelType.STEVE, SkinModelType.ALEX)) {
+                val variant = skin.variantFor(model)
+                assertEquals(skin.id, model, variant.model)
+                assertEquals(skin.id, DefaultSkins.findByHash(variant.sha256)?.id)
+                assertEquals(skin.id, model, DefaultSkins.findVariantModelByHash(variant.sha256))
+                val asset = File(assetsRoot, variant.assetPath)
+                assertTrue(asset.absolutePath, asset.isFile)
+                assertEquals(skin.id, variant.sha256, sha256(asset.readBytes()))
+                assertTrue(
+                    variant.assetPath,
+                    variant.assetPath.startsWith(
+                        if (model == SkinModelType.STEVE) "wardrobe/wide/" else "wardrobe/slim/"
+                    )
+                )
+            }
+            // 两种臂型是不同的皮肤文件
+            assertNotEquals(skin.id, skin.wide.sha256, skin.slim.sha256)
+        }
+        assertNull(DefaultSkins.findByHash("deadbeef"))
+        assertNull(DefaultSkins.findVariantModelByHash("deadbeef"))
     }
 
     private fun sha256(bytes: ByteArray): String =

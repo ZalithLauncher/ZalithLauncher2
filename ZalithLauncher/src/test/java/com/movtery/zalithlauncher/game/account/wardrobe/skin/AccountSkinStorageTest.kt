@@ -23,6 +23,7 @@ import java.io.File
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -90,6 +91,35 @@ class AccountSkinStorageTest {
             storage.readBinding(OTHER_OFFLINE_ID)
         )
         assertEquals(200L, storage.onlineLastSyncedAt(OWNER_ID))
+    }
+
+    @Test
+    fun defaultSkinModelsRoundtripAndDegrade() {
+        val storage = storage()
+        assertTrue(storage.readDefaultSkinModels().isEmpty())
+
+        storage.writeDefaultSkinModels(
+            mapOf("alex" to WardrobeModel.SLIM, "steve" to WardrobeModel.CLASSIC)
+        )
+        assertEquals(
+            mapOf("alex" to WardrobeModel.SLIM, "steve" to WardrobeModel.CLASSIC),
+            storage.readDefaultSkinModels()
+        )
+
+        // NONE 值不落盘
+        storage.writeDefaultSkinModels(mapOf("alex" to WardrobeModel.NONE))
+        assertTrue(storage.readDefaultSkinModels().isEmpty())
+
+        // 损坏文件降级为空表
+        File(storage.root, "default_models.json").writeText("not json")
+        assertTrue(storage.readDefaultSkinModels().isEmpty())
+    }
+
+    @Test
+    fun defaultBindingRoundtrip() {
+        val storage = storage()
+        storage.writeBinding(OFFLINE_ID, OfflineSkinBinding.Default("alex"))
+        assertEquals(OfflineSkinBinding.Default("alex"), storage.readBinding(OFFLINE_ID))
     }
 
     private fun storage(): AccountSkinStorage {

@@ -131,10 +131,10 @@ class WardrobeSkinViewModel(
         val emptySlot = account?.let {
             WardrobeSlot(
                 id = WARDROBE_EMPTY_SLOT_ID,
-                sha256 = DefaultSkins.emptySlot.sha256,
-                model = DefaultSkins.emptySlot.model,
+                sha256 = DefaultSkins.emptySlot.defaultVariant.sha256,
+                model = DefaultSkins.emptySlot.defaultModel,
                 group = WardrobeGroup.LIBRARY,
-                assetPath = DefaultSkins.emptySlot.assetPath,
+                assetPath = DefaultSkins.emptySlot.defaultVariant.assetPath,
                 displayName = DefaultSkins.emptySlot.id,
                 inUse = usage is AccountSkinUsage.Empty
             )
@@ -179,6 +179,22 @@ class WardrobeSkinViewModel(
     fun selectSlot(slotId: String) {
         selectedSlotId = if (selectedSlotId == slotId) null else slotId
         updateWardrobeSelection()
+    }
+
+    /** 更新默认皮肤的臂型选择 */
+    fun setDefaultSkinModel(slotId: String, model: SkinModelType) {
+        scope.launch {
+            runCatching {
+                AccountSkinStore.setDefaultSkinModel(slotId.removePrefix("default:"), model)
+            }.onFailure { e ->
+                if (e is CancellationException) throw e
+                Logger.error(TAG, "Failed to update the default skin model: $slotId", e)
+                emitError(
+                    androidText(R.string.generic_error),
+                    androidText(e.getMessageOrToString())
+                )
+            }
+        }
     }
 
     /** 应用当前选中的槽位 */
@@ -243,9 +259,9 @@ class WardrobeSkinViewModel(
             slot.group == WardrobeGroup.DEFAULT -> {
                 val defaultSkin = DefaultSkins.slots.first { defaultSlotId(slot) == it.id }
                 val png = withContext(Dispatchers.IO) {
-                    context.assets.open(defaultSkin.assetPath).use { it.readBytes() }
+                    context.assets.open(requireNotNull(slot.assetPath)).use { it.readBytes() }
                 }
-                AccountSkinStore.applyDefault(account, defaultSkin, png)
+                AccountSkinStore.applyDefault(account, defaultSkin, slot.model, png)
             }
             account.isMicrosoftAccount() -> {
                 // 微软账号应用共享库或他人在线缓存：上传槽位内容与臂型为自己的 ACTIVE
@@ -577,9 +593,7 @@ class WardrobeSkinViewModel(
     }
 
     private fun WardrobeEntry.toSlot(usage: AccountSkinUsage): WardrobeSlot {
-        val usedByLibrary = (usage as? AccountSkinUsage.Library)?.let {
-            it.hash == sha256 && !it.isDefault
-        } == true
+        val usedByLibrary = (usage as? AccountSkinUsage.Library)?.hash == sha256
         return WardrobeSlot(
             id = defaultSkinId?.let { "default:$it" } ?: sha256,
             sha256 = sha256,
@@ -612,17 +626,20 @@ class WardrobeSkinViewModel(
     }
 
     private fun DefaultSkin.toSlot(usage: AccountSkinUsage): WardrobeSlot {
+        val model = AccountSkinStore.defaultSkinModel(this)
+        val variant = variantFor(model)
         val inUse = when (usage) {
-            is AccountSkinUsage.Library -> usage.isDefault && usage.hash == sha256
-            is AccountSkinUsage.Online -> usage.isDefault && usage.hash == sha256
-            AccountSkinUsage.Empty -> false
+            is AccountSkinUsage.Default -> usage.skinId == id
+            // 微软账号的在线皮肤指向默认皮肤变体时，也按槽位标记使用中
+            is AccountSkinUsage.Online -> usage.isDefault && DefaultSkins.findByHash(usage.hash)?.id == id
+            else -> false
         }
         return WardrobeSlot(
             id = "default:$id",
-            sha256 = sha256,
+            sha256 = variant.sha256,
             model = model,
             group = WardrobeGroup.DEFAULT,
-            assetPath = assetPath,
+            assetPath = variant.assetPath,
             displayName = id,
             inUse = inUse
         )

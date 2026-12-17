@@ -36,6 +36,8 @@ import java.util.UUID
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationStrategy
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.builtins.serializer
 
 private const val SKIN_FILE_NAME = "skin.png"
 private const val CONFIG_FILE_NAME = "config.json"
@@ -44,6 +46,7 @@ private const val CURRENT_SCHEMA_VERSION = 2
 private const val CURRENT_POINTER_NAME = "current.json"
 private const val GENERATION_METADATA_NAME = "generation.json"
 private const val ACTIVE_ENTRY_DIRECTORY = "active"
+private const val DEFAULT_MODELS_FILE_NAME = "default_models.json"
 private const val TAG = "AccountSkinStorage"
 
 /** schema.json 中记录的旧数据迁移版本。 */
@@ -198,6 +201,30 @@ internal class AccountSkinStorage(
         atomicReplaceFile(configFile, encode(WardrobeSkinConfig.serializer(), config))
     }
 
+    /** 读取默认皮肤的臂型覆盖表；文件缺失或损坏时返回空表 */
+    fun readDefaultSkinModels(): Map<String, WardrobeModel> {
+        val file = File(root, DEFAULT_MODELS_FILE_NAME)
+        if (!file.isFile) return emptyMap()
+        return try {
+            json.decodeFromString(
+                MapSerializer(String.serializer(), WardrobeModel.serializer()),
+                file.readText()
+            ).filterValues { it != WardrobeModel.NONE }
+        } catch (e: Exception) {
+            Logger.warning(TAG, "Skipped corrupted default skin models: ${file.name}", e)
+            emptyMap()
+        }
+    }
+
+    /** 原子写入默认皮肤的臂型覆盖表 */
+    fun writeDefaultSkinModels(models: Map<String, WardrobeModel>) {
+        val payload = models.filterValues { it != WardrobeModel.NONE }
+        atomicReplaceFile(
+            File(root, DEFAULT_MODELS_FILE_NAME),
+            encode(MapSerializer(String.serializer(), WardrobeModel.serializer()), payload)
+        )
+    }
+
     /** 删除指定哈希的库条目及其全部文件。 */
     fun deleteLibraryEntry(sha256: String) {
         val directory = File(libraryRoot, normalizedSha256(sha256))
@@ -219,6 +246,7 @@ internal class AccountSkinStorage(
                 is OfflineSkinBinding.Empty -> Unit
                 // 验证离线皮肤索引
                 is OfflineSkinBinding.Library -> normalizedSha256(binding.hash)
+                is OfflineSkinBinding.Default -> safeStorageComponent(binding.skinId)
                 is OfflineSkinBinding.Online -> safeStorageComponent(binding.ownerAccountUniqueUUID)
             }
         }

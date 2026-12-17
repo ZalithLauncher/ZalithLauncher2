@@ -18,6 +18,7 @@
 
 package com.movtery.zalithlauncher.game.account.wardrobe.skin
 
+import com.movtery.zalithlauncher.context.GlobalContext
 import com.movtery.zalithlauncher.game.account.Account
 import com.movtery.zalithlauncher.game.account.AccountsManager
 import com.movtery.zalithlauncher.game.account.isAuthServerAccount
@@ -33,6 +34,7 @@ import com.movtery.zalithlauncher.game.account.wardrobe.sync.WardrobeSyncDomainS
 import com.movtery.zalithlauncher.game.account.yggdrasil.resetSkin
 import com.movtery.zalithlauncher.game.account.yggdrasil.uploadSkin
 import com.movtery.zalithlauncher.path.PathManager
+import com.movtery.zalithlauncher.utils.logging.Logger
 import com.movtery.zalithlauncher.utils.network.downloadFile
 import java.io.File
 import java.io.IOException
@@ -57,6 +59,8 @@ object AccountSkinStore {
     private val migrationMutex = Mutex()
     // 同一账号的应用串行执行，防止并发操作交叉写入绑定与库
     private val accountMutexes = ConcurrentHashMap<String, Mutex>()
+    // 默认皮肤臂型覆盖缓存：仅本对象写入，读取须走 defaultModelsLocked
+    private var defaultModelsCache: Map<String, WardrobeModel>? = null
 
     private val _revision = MutableStateFlow(0L)
     /** 衣橱状态修订号，在需要刷新皮肤展示时递增 */
@@ -71,12 +75,13 @@ object AccountSkinStore {
         allowOwnOnlineFallback: Boolean = false
     ): ResolvedAccountSkin? = synchronized(storageLock) {
         if (account.isLocalAccount()) {
-            // 离线绑定只是索引，实际字节来自共享库或属主 current 指针指向的 generation。
+            // 离线绑定只是索引，实际字节来自共享库、默认皮肤槽位资产或属主 current 指针指向的 generation。
             when (val binding = storage.readBinding(account.uniqueUUID)) {
                 is OfflineSkinBinding.Empty -> {
                     if (allowOwnOnlineFallback) resolveOwnOnlineSkinLocked(account) else null
                 }
                 is OfflineSkinBinding.Library -> resolveLibrarySkinLocked(binding.hash)
+                is OfflineSkinBinding.Default -> resolveDefaultSkinLocked(binding.skinId)
                 is OfflineSkinBinding.Online -> resolveOnlineSkinLocked(binding.ownerAccountUniqueUUID)
             }
         } else {
@@ -92,8 +97,9 @@ object AccountSkinStore {
                 is OfflineSkinBinding.Library -> {
                     val entry = storage.readLibraryEntry(binding.hash)
                         ?: return@synchronized AccountSkinUsage.Empty
-                    AccountSkinUsage.Library(entry.sha256, entry.isDefaultSkin())
+                    AccountSkinUsage.Library(entry.sha256)
                 }
+                is OfflineSkinBinding.Default -> AccountSkinUsage.Default(binding.skinId)
                 is OfflineSkinBinding.Online -> {
                     val entry = storage.readActiveOnlineEntry(binding.ownerAccountUniqueUUID)
                         ?: return@synchronized AccountSkinUsage.Empty
@@ -118,6 +124,32 @@ object AccountSkinStore {
     /** 列出用户共享库条目，不包含默认皮肤。 */
     fun listLibrary(): List<WardrobeEntry> = synchronized(storageLock) {
         sortWardrobeLibrary(storage.scanLibrary().filter { it.config.group == WardrobeGroup.LIBRARY })
+    }
+
+    /** 默认皮肤的生效臂型：用户覆盖优先，否则为官方默认臂型。 */
+    fun defaultSkinModel(skin: DefaultSkin): SkinModelType = synchronized(storageLock) {
+        when (defaultModelsLocked()[skin.id]) {
+            WardrobeModel.CLASSIC -> SkinModelType.STEVE
+            WardrobeModel.SLIM -> SkinModelType.ALEX
+            else -> skin.defaultModel
+        }
+    }
+
+    /** 更新默认皮肤的臂型覆盖并刷新状态；与官方默认臂型一致时移除覆盖。 */
+    suspend fun setDefaultSkinModel(id: String, model: SkinModelType) = withContext(Dispatchers.IO) {
+        val skin = DefaultSkins.slots.firstOrNull { it.id == id }
+            ?: throw NoSuchElementException("Unknown default skin: $id")
+        synchronized(storageLock) {
+            val models = defaultModelsLocked().toMutableMap()
+            if (model == skin.defaultModel) {
+                models.remove(id)
+            } else {
+                models[id] = model.toWardrobeModel()
+            }
+            storage.writeDefaultSkinModels(models)
+            defaultModelsCache = models
+            refreshStateLocked()
+        }
     }
 
     /** 列出每个账号唯一的 ACTIVE 在线皮肤，并关联账号信息。 */
@@ -257,39 +289,67 @@ object AccountSkinStore {
             }
         }
 
-    /** 物化内置默认皮肤，并将其应用到离线或 Microsoft 账号。 */
+    /**
+     * 将全部官方默认皮肤变体物化到共享库
+     */
+    suspend fun ensureDefaultSkinLibrary() = withContext(Dispatchers.IO) {
+        synchronized(storageLock) {
+            var created = false
+            DefaultSkins.slots.forEach { skin ->
+                listOf(skin.wide, skin.slim).forEach { variant ->
+                    if (storage.readLibraryEntry(variant.sha256) != null) return@forEach
+                    runCatching {
+                        val png = GlobalContext.applicationContext.assets
+                            .open(variant.assetPath).use { it.readBytes() }
+                        val config = WardrobeSkinConfig(
+                            model = variant.model.toWardrobeModel(),
+                            group = WardrobeGroup.DEFAULT,
+                            hd = false
+                        )
+                        storage.createLibraryEntry(png, config)
+                        created = true
+                    }.onFailure { e ->
+                        Logger.error(TAG, "Failed to materialize default skin ${variant.assetPath}", e)
+                    }
+                }
+            }
+            if (created) refreshStateLocked()
+        }
+    }
+
+    /** 将官方默认皮肤变体应用到离线或 Microsoft 账号。 */
     suspend fun applyDefault(
         account: Account,
-        defaultSkin: DefaultSkin,
+        skin: DefaultSkin,
+        model: SkinModelType,
         png: ByteArray
     ): WardrobeApplyResult = withContext(Dispatchers.IO) {
         require(account.isLocalAccount() || account.isMicrosoftAccount()) {
             "This account type cannot apply skins"
         }
-        val slot = DefaultSkins.slots.firstOrNull { it == defaultSkin }
-        requireNotNull(slot) { "Unknown default skin slot" }
-        require(rawPngSha256(png) == slot.sha256) { "Default skin bytes do not match ${slot.id}" }
-        val validated = validateSkinPng(png)
-        accountMutex(account).withLock {
-            val entry = synchronized(storageLock) {
-                // 默认皮肤也物化到哈希库，使离线绑定与在线上传复用同一文件格式。
-                val result = importLibraryLocked(png, validated, slot.model)
-                val imported = result.entry
-                if (account.isLocalAccount()) {
-                    storage.writeBinding(account.uniqueUUID, OfflineSkinBinding.Library(imported.sha256))
+        val variant = skin.variantFor(model)
+        require(rawPngSha256(png) == variant.sha256) { "Default skin bytes do not match ${skin.id}" }
+        if (account.isLocalAccount()) {
+            // 离线账号只引用槽位，臂型切换时全部跟随
+            accountMutex(account).withLock {
+                synchronized(storageLock) {
+                    storage.writeBinding(account.uniqueUUID, OfflineSkinBinding.Default(skin.id))
+                    refreshStateLocked()
                 }
-                runCatching { touchLastUsedLocked(imported) }
-                refreshStateLocked()
-                imported
-            }
-            if (account.isLocalAccount()) {
                 WardrobeApplyResult(WardrobeApplyStatus.APPLIED)
-            } else {
-                accountMutex(account).withLock {
-                    uploadSkinLocked(account, requireNotNull(entry.skinFile), slot.model)
-                }
-                pullAfterRemoteChange(account) { it.activeSkinSynchronized && it.entryCount == 1 }
             }
+        } else {
+            require(account.isMicrosoftAccount()) { "Only Microsoft accounts can upload skins" }
+            accountMutex(account).withLock {
+                val uploadFile = File.createTempFile("wardrobe-upload-", ".png", PathManager.DIR_CACHE)
+                try {
+                    uploadFile.writeBytes(png)
+                    uploadSkinLocked(account, uploadFile, variant.model)
+                } finally {
+                    uploadFile.delete()
+                }
+            }
+            pullAfterRemoteChange(account) { it.activeSkinSynchronized && it.entryCount == 1 }
         }
     }
 
@@ -458,34 +518,15 @@ object AccountSkinStore {
     ): WardrobeImportResult {
         val hash = rawPngSha256(png)
         storage.readLibraryEntry(hash)?.let { entry ->
-            val type = if (entry.config.group == WardrobeGroup.DEFAULT) {
-                WardrobeImportType.EXISTING_DEFAULT
-            } else {
-                WardrobeImportType.EXISTING_LIBRARY
-            }
-            return WardrobeImportResult(entry, type)
+            return WardrobeImportResult(entry, WardrobeImportType.EXISTING_LIBRARY)
         }
-
-        val defaultSkin = DefaultSkins.findByHash(hash)
-        // 内置默认皮肤首次导入时也物化为磁盘条目，并固定到 DEFAULT 分组。
-        val config = if (defaultSkin != null) {
-            WardrobeSkinConfig(
-                model = defaultSkin.model.toWardrobeModel(),
-                group = WardrobeGroup.DEFAULT,
-                hd = validated.isHd
-            )
-        } else {
-            WardrobeSkinConfig(
-                model = detectSkinModel(validated, requestedModel).toWardrobeModel(),
-                group = WardrobeGroup.LIBRARY,
-                hd = validated.isHd
-            )
-        }
-        val entry = storage.createLibraryEntry(png, config)
-        return WardrobeImportResult(
-            entry,
-            if (defaultSkin == null) WardrobeImportType.IMPORTED else WardrobeImportType.EXISTING_DEFAULT
+        val config = WardrobeSkinConfig(
+            model = detectSkinModel(validated, requestedModel).toWardrobeModel(),
+            group = WardrobeGroup.LIBRARY,
+            hd = validated.isHd
         )
+        val entry = storage.createLibraryEntry(png, config)
+        return WardrobeImportResult(entry, WardrobeImportType.IMPORTED)
     }
 
     private fun resolveLibrarySkinLocked(sha256: String): ResolvedAccountSkin? {
@@ -665,6 +706,18 @@ object AccountSkinStore {
         storage.updateLibraryConfig(entry, entry.config.copy(lastUsedAt = System.currentTimeMillis()))
     }
 
+    /**
+     * 须持有 storageLock。
+     *
+     * 默认皮肤臂型覆盖缓存，首次访问时构建。
+     */
+    private fun defaultModelsLocked(): Map<String, WardrobeModel> {
+        defaultModelsCache?.let { return it }
+        val models = storage.readDefaultSkinModels()
+        defaultModelsCache = models
+        return models
+    }
+
     private fun detectSkinModel(
         validated: ValidatedSkinPng,
         requestedModel: SkinModelType?
@@ -684,6 +737,10 @@ object AccountSkinStore {
     private fun accountMutex(account: Account): Mutex =
         accountMutexes.getOrPut(account.uniqueUUID) { Mutex() }
 
-    private fun WardrobeEntry.isDefaultSkin(): Boolean =
-        config.group == WardrobeGroup.DEFAULT || DefaultSkins.findByHash(sha256) != null
+    /** 须持有 storageLock。按官方角色 ID 解析默认皮肤槽位的当前变体；变体条目由启动初始化保证。 */
+    private fun resolveDefaultSkinLocked(skinId: String): ResolvedAccountSkin? {
+        val skin = DefaultSkins.slots.firstOrNull { it.id == skinId } ?: return null
+        val variant = skin.variantFor(defaultSkinModel(skin))
+        return runCatching { resolveLibrarySkinLocked(variant.sha256) }.getOrNull()
+    }
 }

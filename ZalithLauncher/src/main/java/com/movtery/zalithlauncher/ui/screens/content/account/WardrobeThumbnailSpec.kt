@@ -70,10 +70,10 @@ sealed interface WardrobeThumbnailSpec {
         override val keyTag = "cape"
         override val stateKey = "${slot.id}|${slot.hash}"
         override val contentHash = slot.hash
-        override val arm get() = DefaultSkins.STEVE.model.toArmModel()
+        override val arm get() = DefaultSkins.STEVE.defaultModel.toArmModel()
 
         override suspend fun skinBytes(context: Context): ByteArray = withContext(Dispatchers.IO) {
-            context.assets.open(DefaultSkins.STEVE.assetPath).use { it.readBytes() }
+            context.assets.open(DefaultSkins.STEVE.defaultVariant.assetPath).use { it.readBytes() }
         }
 
         override suspend fun capeBytes(context: Context): ByteArray? = withContext(Dispatchers.IO) {

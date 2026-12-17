@@ -56,12 +56,14 @@ import com.movtery.zalithlauncher.R
 import com.movtery.zalithlauncher.game.account.Account
 import com.movtery.zalithlauncher.game.account.getAccountTypeName
 import com.movtery.zalithlauncher.game.account.isMicrosoftAccount
+import com.movtery.zalithlauncher.game.account.wardrobe.skin.SkinModelType
 import com.movtery.zalithlauncher.game.download.addon.platform.Platform
 import com.movtery.zalithlauncher.ui.components.ExpandableCard
 import com.movtery.zalithlauncher.ui.components.LittleTextLabel
 import com.movtery.zalithlauncher.ui.components.MarqueeText
 import com.movtery.zalithlauncher.ui.components.SimpleAlertDialog
 import com.movtery.zalithlauncher.ui.screens.content.elements.PlayerFace
+import com.movtery.zalithlauncher.ui.theme.cardTitleColor
 import com.movtery.zalithlauncher.ui.theme.itemColor
 import com.movtery.zalithlauncher.ui.theme.onItemColor
 import com.movtery.zalithlauncher.viewmodel.WardrobeSkinViewModel
@@ -246,7 +248,8 @@ fun WardrobeSkinContent(
                             tooltipText = null,
                             onClick = { viewModel.selectSlot(slot.id) },
                             onEdit = {},
-                            onDelete = {}
+                            onDelete = {},
+                            onArmModelChange = { viewModel.setDefaultSkinModel(slot.id, it) }
                         )
                     }
                 }
@@ -311,6 +314,7 @@ private fun WardrobeSlotCard(
     onEdit: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
+    onArmModelChange: ((SkinModelType) -> Unit)? = null
 ) {
     /** 是否可以进行编辑 */
     val actionable = slot.group == WardrobeGroup.LIBRARY && slot.id != WARDROBE_EMPTY_SLOT_ID
@@ -328,7 +332,9 @@ private fun WardrobeSlotCard(
             renderWidthPx = renderWidthPx,
             showActions = actionable && selected,
             onEdit = onEdit,
-            onDelete = onDelete
+            onDelete = onDelete,
+            armModel = if (selected && slot.group == WardrobeGroup.DEFAULT) slot.model else null,
+            onArmModelChange = onArmModelChange
         )
     }
 }
@@ -340,7 +346,9 @@ private fun SlotCardSurface(
     renderWidthPx: Int,
     showActions: Boolean,
     onEdit: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    armModel: SkinModelType? = null,
+    onArmModelChange: ((SkinModelType) -> Unit)? = null
 ) {
     Box(modifier = Modifier.fillMaxSize()) {
         StaticPetModelView(
@@ -397,6 +405,14 @@ private fun SlotCardSurface(
             )
         }
 
+        if (armModel != null && onArmModelChange != null) {
+            ArmModelToggle(
+                modifier = Modifier.align(Alignment.BottomCenter),
+                current = armModel,
+                onSelect = onArmModelChange
+            )
+        }
+
         if (showActions) {
             Row(
                 modifier = Modifier
@@ -431,12 +447,48 @@ private fun SlotCardSurface(
     }
 }
 
+/** 选中默认皮肤时的臂型切换按钮：显示当前臂型，点击在粗/细臂间切换 */
+@Composable
+private fun ArmModelToggle(
+    current: SkinModelType,
+    onSelect: (SkinModelType) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val (label, target) = if (current == SkinModelType.ALEX) {
+        stringResource(R.string.account_change_skin_arm_slim) to SkinModelType.STEVE
+    } else {
+        stringResource(R.string.account_change_skin_arm_wide) to SkinModelType.ALEX
+    }
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        color = cardTitleColor(),
+        contentColor = onItemColor(),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center
+        ) {
+            Surface(
+                onClick = { onSelect(target) },
+                shape = CircleShape,
+                color = itemColor(false),
+                contentColor = onItemColor()
+            ) {
+                MarqueeText(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                    text = label,
+                    style = MaterialTheme.typography.labelSmall
+                )
+            }
+        }
+    }
+}
+
 @Composable
 private fun AddSkinCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-) {
-    Surface(
+) {    Surface(
         modifier = modifier,
         onClick = onClick,
         color = itemColor(),

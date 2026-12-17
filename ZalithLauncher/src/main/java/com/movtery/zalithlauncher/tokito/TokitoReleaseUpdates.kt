@@ -131,7 +131,7 @@ object TokitoReleaseUpdates {
 
                 val tag = item.optString("tag_name").trim()
                 val version = parseVersion(tag) ?: continue
-                if (version <= installedVersion || tag == dismissedTag) continue
+                if (version <= installedVersion) continue
                 if (bestVersion == null || version > bestVersion) {
                     val url = item.optString("html_url").takeIf {
                         it.startsWith("https://github.com/tokitolaucher/PlagLauncher/releases/")
@@ -145,12 +145,12 @@ object TokitoReleaseUpdates {
                     )
                 }
             }
-            return bestRelease
+            return bestRelease?.takeUnless { it.tagName == dismissedTag }
         }
     }
 
     private fun parseVersion(value: String): ReleaseVersion? {
-        val match = Regex("""(?i)(?:r|v)?(\\d+)\\.(\\d+)\\.(\\d+)""").find(value)
+        val match = Regex("""(?i)(?:r|v)?(\d+)\.(\d+)\.(\d+)""").find(value)
             ?: return null
         return runCatching {
             ReleaseVersion(

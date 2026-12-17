@@ -62,7 +62,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -75,6 +78,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntOffset
@@ -131,6 +135,9 @@ import com.movtery.zalithlauncher.ui.control.input.HidableInputLayout
 import com.movtery.zalithlauncher.ui.control.input.InputMagnifier
 import com.movtery.zalithlauncher.ui.control.input.InputMagnifierState
 import com.movtery.zalithlauncher.ui.control.input.TextInputMode
+import com.movtery.zalithlauncher.ui.control.mouse.LocalMouseCapture
+import com.movtery.zalithlauncher.ui.control.mouse.MouseCaptureController
+import com.movtery.zalithlauncher.ui.control.mouse.rememberTextInputActive
 import com.movtery.zalithlauncher.ui.screens.EmptyLoadingScreen
 import com.movtery.zalithlauncher.ui.screens.game.elements.OpenFolderLayer
 import com.movtery.zalithlauncher.ui.screens.game.elements.OpenFolderOperation
@@ -139,7 +146,6 @@ import com.movtery.zalithlauncher.ui.theme.backgroundColor
 import com.movtery.zalithlauncher.ui.toAndroidString
 import com.movtery.zalithlauncher.utils.computeGameDisplayLayout
 import com.movtery.zalithlauncher.utils.computeGameRenderSize
-import com.movtery.zalithlauncher.utils.device.PhysicalMouseChecker
 import com.movtery.zalithlauncher.utils.getDisplayFriendlyRes
 import com.movtery.zalithlauncher.utils.getParcelableSafely
 import com.movtery.zalithlauncher.utils.rememberGameRenderSize
@@ -202,7 +208,7 @@ class VMViewModel : ViewModel() {
     /**
      * 是否允许VMActivity处理按键
      */
-    var keyHandle = true
+    var keyHandle by mutableStateOf(true)
 
     private val _screenSize = MutableStateFlow(IntSize.Zero)
     /** 屏幕大小 */
@@ -452,6 +458,7 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener {
 
     /** View used to locate the layout hosting SDL's text input bridge. */
     private var gameTextureView: TextureView? = null
+    private var mouseCapture: MouseCaptureController? = null
 
     // 当前可用的 SurfaceTexture 及其代次，用于取消尚未执行的旧启动尝试
     private var availableSurfaceTexture: SurfaceTexture? = null
@@ -492,9 +499,6 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         noteWeaverViewModel.attach(this)
-
-        //初始化物理鼠标连接检查器
-        PhysicalMouseChecker.initChecker(this)
 
         //启动前台服务，防止后台网络中断
         runCatching {
@@ -540,6 +544,7 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener {
                     }
                     is EventViewModel.Event.Game.KeyHandle -> {
                         vmViewModel.keyHandle = event.handle
+                        if (!event.handle) mouseCapture?.setGameEnabled(false)
                     }
                     is EventViewModel.Event.ShowToast -> {
                         Toast.makeText(
@@ -587,7 +592,22 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener {
 
                 val operation by vmViewModel.operation.collectAsStateWithLifecycle()
                 Screen(operation = operation) { layout ->
-                    layout.session.handler.ComposableLayout(vmViewModel.textInputMode)
+                    val view = LocalView.current
+                    val capture = remember(view) { MouseCaptureController(view) }
+                    val folder by vmViewModel.openFolderOperation.collectAsStateWithLifecycle()
+                    val textInputActive = rememberTextInputActive()
+                    val allowMouse = vmViewModel.keyHandle && !textInputActive &&
+                        vmViewModel.textInputMode == TextInputMode.DISABLE &&
+                        noteWeaverViewModel.operation == NoteWeaverOperation.None &&
+                        folder == OpenFolderOperation.None
+                    DisposableEffect(capture) {
+                        mouseCapture = capture
+                        onDispose { mouseCapture = null }
+                    }
+                    SideEffect { capture.setGameEnabled(allowMouse) }
+                    CompositionLocalProvider(LocalMouseCapture provides capture) {
+                        layout.session.handler.ComposableLayout(vmViewModel.textInputMode)
+                    }
 
                     if (vmViewModel.textInputMode == TextInputMode.ENABLE) {
                         //输入栏控制区域
@@ -613,10 +633,9 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener {
                         if (cursorMode == CURSOR_DISABLED) vmViewModel.disableInputMode()
                     }
 
-                    val operation by vmViewModel.openFolderOperation.collectAsStateWithLifecycle()
                     OpenFolderLayer(
                         modifier = Modifier.fillMaxSize(),
-                        operation = operation,
+                        operation = folder,
                         requestClose = {
                             vmViewModel.clearFolder()
                         },
@@ -769,6 +788,7 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener {
         super.onWindowFocusChanged(hasFocus)
         nativeWindowFocused = if (hasFocus) 1 else 0
         if (!hasFocus && vmViewModel.currentLayout != null) {
+            mouseCapture?.onWindowFocusChanged(false)
             CallbackBridge.resetInputState()
         }
         applyNativeWindowState()
@@ -923,6 +943,11 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener {
             //停止指令必须用 stopService 下发
             stopService(Intent(this, TerracottaVPNService::class.java))
         }
+    }
+
+    override fun onPointerCaptureChanged(hasCapture: Boolean) {
+        super.onPointerCaptureChanged(hasCapture)
+        mouseCapture?.onCaptureChanged(hasCapture)
     }
 
     @SuppressLint("RestrictedApi")

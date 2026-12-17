@@ -20,20 +20,15 @@ package com.movtery.zalithlauncher.ui.control.mouse
 
 import android.view.InputDevice
 import android.view.MotionEvent
-import android.view.View
-import android.view.ViewTreeObserver
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.composed
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.PointerId
@@ -48,9 +43,11 @@ import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.movtery.zalithlauncher.bridge.CURSOR_DISABLED
 import com.movtery.zalithlauncher.bridge.CURSOR_ENABLED
+import com.movtery.zalithlauncher.game.input.mouse.MouseButtonState
 import com.movtery.zalithlauncher.game.sdl.SdlBridge
 import com.movtery.zalithlauncher.setting.enums.MouseControlMode
 import com.movtery.zalithlauncher.setting.enums.MouseTouchBlockMode
@@ -117,6 +114,8 @@ private val SCROLL_GESTURE_SCROLL_DISTANCE = 6.dp
 
 /**
  * 原始触摸控制模拟层
+ * @param capture                   当前窗口的鼠标捕获控制器
+ * @param physicalButtons           游戏会话的实体按键状态，预览和 JAR 窗口使用局部状态
  * @param controlMode               控制模式：SLIDE（滑动控制）、CLICK（点击控制）
  * @param touchBlockMode            半屏触摸阻止模式，被阻止半屏内开始的触摸不参与虚拟鼠标处理（仅指针被游戏抓取时生效）
  * @param cursorMode                当前指针抓取模式
@@ -130,7 +129,7 @@ private val SCROLL_GESTURE_SCROLL_DISTANCE = 6.dp
  * @param onLongPress               长按开始回调
  * @param onLongPressEnd            长按结束回调
  * @param onPointerMove             指针移动回调，参数在 SLIDE 模式下是指针位置，CLICK 模式下是手指当前位置
- * @param onMouseMove               实体鼠标指针移动回调
+ * @param onMouseMove               实体鼠标移动，第二个参数表示是否为相对位移
  * @param onMouseScroll             实体鼠标指针滚轮滑动
  * @param onMouseButton             实体鼠标指针按钮按下反馈
  * @param isMoveOnlyPointer         指针是否被父级标记为仅可滑动指针
@@ -141,7 +140,9 @@ private val SCROLL_GESTURE_SCROLL_DISTANCE = 6.dp
  * @param inputChange               重新启动内部的 pointerInput 块，让触摸逻辑能够实时拿到最新的外部参数
  */
 @Composable
-fun TouchpadLayout(
+internal fun TouchpadLayout(
+    capture: MouseCaptureController,
+    physicalButtons: MouseButtonState? = null,
     modifier: Modifier = Modifier,
     controlMode: MouseControlMode = MouseControlMode.SLIDE,
     touchBlockMode: MouseTouchBlockMode = MouseTouchBlockMode.NONE,
@@ -156,7 +157,7 @@ fun TouchpadLayout(
     onLongPress: () -> Unit = {},
     onLongPressEnd: () -> Unit = {},
     onPointerMove: (Offset, isMoveOnly: Boolean) -> Unit = { _, _ -> },
-    onMouseMove: (Offset) -> Unit = {},
+    onMouseMove: (Offset, relative: Boolean) -> Unit = { _, _ -> },
     onMouseScroll: (Offset) -> Unit = {},
     onMouseButton: (button: Int, pressed: Boolean) -> Unit = { _, _ -> },
     isMoveOnlyPointer: (PointerId) -> Boolean = { false },
@@ -168,6 +169,13 @@ fun TouchpadLayout(
     requestFocusKey: Any? = null
 ) {
     val interactionSource = remember { MutableInteractionSource() }
+    val view = LocalView.current
+    val currentMouse by rememberUpdatedState(onMouse)
+    val currentMouseButton by rememberUpdatedState(onMouseButton)
+    val buttons = physicalButtons ?: remember {
+        MouseButtonState { button, pressed -> currentMouseButton(button, pressed) }
+    }
+    val input = remember(buttons) { AndroidMouseInputAdapter(buttons) { currentMouse() } }
 
     val composeFocusCount by SdlBridge.composeFocus.collectAsStateWithLifecycle()
 
@@ -479,285 +487,171 @@ fun TouchpadLayout(
                     }
                 }
             }
-            .then(
-                Modifier.mouseEventModifier(
-                    disabled = requestPointerCapture,
-                    inputChange = inputChange,
-                    onMouse = onMouse,
-                    onMouseMove = onMouseMove,
-                    onMouseScroll = onMouseScroll,
-                    onMouseButton = onMouseButton
-                )
-            ),
+            .pointerInteropFilter { event ->
+                if (!capture.enabled || view.hasPointerCapture()) return@pointerInteropFilter false
+                val stylus = event.isFromSource(InputDevice.SOURCE_STYLUS)
+                if (!event.isFromSource(InputDevice.SOURCE_MOUSE) && !stylus) return@pointerInteropFilter false
+
+                onMouse()
+                if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+                    onMouseMove(Offset(event.x, event.y), false)
+                }
+                if (stylus) {
+                    input.onStylus(event)
+                } else {
+                    input.onButtons(event)
+                }
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_MOVE, MotionEvent.ACTION_HOVER_MOVE ->
+                        onMouseMove(Offset(event.x, event.y), false)
+                    MotionEvent.ACTION_SCROLL -> onMouseScroll(event.mouseScroll())
+                }
+                true
+            },
         requestKey = requestFocusKey to composeFocusCount,
         canRequestFocus = { !SDLActivity.isUsingSDLTextEdit() && !TouchCharInput.isActive() }
     )
 
-    SimpleMouseCapture(
-        enabled = requestPointerCapture,
-        onMouse = onMouse,
-        onMouseMove = onMouseMove,
-        onMouseScroll = onMouseScroll,
-        onMouseButton = onMouseButton
-    )
-}
-
-/**
- * 简单的实体鼠标捕获层
- * @param enabled                   是否使用鼠标抓取方案
- * @param onMouse                   实体鼠标开始响应事件的回调
- * @param onMouseMove               实体鼠标指针移动回调
- * @param onMouseScroll             实体鼠标指针滚轮滑动
- * @param onMouseButton             实体鼠标指针按钮按下反馈
- */
-@Composable
-private fun SimpleMouseCapture(
-    enabled: Boolean,
-    onMouse: () -> Unit,
-    onMouseMove: (Offset) -> Unit,
-    onMouseScroll: (Offset) -> Unit,
-    onMouseButton: (button: Int, pressed: Boolean) -> Unit
-) {
-    val view by rememberUpdatedState(LocalView.current)
-    val currentOnMouse by rememberUpdatedState(onMouse)
-    val currentOnMouseMove by rememberUpdatedState(onMouseMove)
-    val currentOnMouseScroll by rememberUpdatedState(onMouseScroll)
-    val currentOnMouseButton by rememberUpdatedState(onMouseButton)
-
-    fun syncCaptureState() {
-        if (enabled) {
-            if (view.hasWindowFocus()) {
-                view.requestPointerCapture()
-            }
-        } else {
-            view.releasePointerCapture()
-        }
+    DisposableEffect(capture, input) {
+        capture.attach(input, game = physicalButtons != null)
+        onDispose { capture.detach() }
+    }
+    LifecycleResumeEffect(capture, input) {
+        capture.setResumed(true)
+        onPauseOrDispose { capture.setResumed(false) }
+    }
+    LaunchedEffect(capture, requestPointerCapture, composeFocusCount) {
+        capture.setCaptureRequested(requestPointerCapture)
     }
 
-    val composeFocus by SdlBridge.composeFocus.collectAsStateWithLifecycle()
-    LaunchedEffect(composeFocus) {
-        syncCaptureState()
-    }
+    val currentMouseMove by rememberUpdatedState(onMouseMove)
+    val currentMouseScroll by rememberUpdatedState(onMouseScroll)
+    DisposableEffect(view, capture, input, requestPointerCapture) {
+        //触控板事件的 x/y 是手指在触控板表面的绝对坐标，不能直接当作位移；
+        //未提供相对位移轴时，改用相邻两次位置的差值来计算位移
+        var touchpadLastPos: Offset? = null
+        val twoFingerGesture = TouchpadTwoFingerGesture()
+        //触摸流式触控板以 DOWN/UP 报告板面接触，接触期间视同左键按下
+        var touchpadLeftPressed = false
+        //双指手势开始时若已补偿过左键抬起，则吞掉手势结束时对应的左键抬起
+        var touchpadLeftSuppressed = false
 
-    DisposableEffect(view, enabled) {
-        view.setOnCapturedPointerListener(null)
-        val physicalButtons = CapturedMouseButtons { button, pressed ->
-            currentOnMouseButton(button, pressed)
-        }
+        fun handleTouchpad(event: MotionEvent): Boolean {
+            // 手指落下、抬起时更新触控板位移基准。
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN,
+                MotionEvent.ACTION_POINTER_DOWN,
+                MotionEvent.ACTION_HOVER_ENTER -> touchpadLastPos = Offset(event.x, event.y)
 
-        val focusListener = ViewTreeObserver.OnWindowFocusChangeListener { hasFocus ->
-            if (enabled && hasFocus) {
-                view.requestPointerCapture()
-            } else if (!hasFocus) {
-                physicalButtons.reset()
+                MotionEvent.ACTION_UP,
+                MotionEvent.ACTION_POINTER_UP,
+                MotionEvent.ACTION_HOVER_EXIT -> touchpadLastPos = null
             }
-        }
-        view.viewTreeObserver.addOnWindowFocusChangeListener(focusListener)
 
-        syncCaptureState()
-
-        if (enabled) {
-            //触控板事件的 x/y 是手指在触控板表面的绝对坐标，不能直接当作位移；
-            //未提供相对位移轴时，改用相邻两次位置的差值来计算位移
-            var touchpadLastPos: Offset? = null
-            val twoFingerGesture = TouchpadTwoFingerGesture()
-            //触摸流式触控板以 DOWN/UP 报告板面接触，接触期间视同左键按下
-            var touchpadLeftPressed = false
-            //双指手势开始时若已补偿过左键抬起，则吞掉手势结束时对应的左键抬起
-            var touchpadLeftSuppressed = false
-
-            val pointerListener = View.OnCapturedPointerListener { _, event ->
-                val isTouchpad = event.isFromSource(InputDevice.SOURCE_TOUCHPAD)
-                if (!isTouchpad) {
-                    physicalButtons.onEvent(event.actionMasked, event.actionButton, event.buttonState)
-                }
-
-                //手指按下、抬起会让触控板坐标跳变，位移差值的基准需要随之重建
-                if (isTouchpad) {
-                    when (event.actionMasked) {
-                        MotionEvent.ACTION_DOWN,
-                        MotionEvent.ACTION_POINTER_DOWN,
-                        MotionEvent.ACTION_HOVER_ENTER -> touchpadLastPos = Offset(event.x, event.y)
-
-                        MotionEvent.ACTION_UP,
-                        MotionEvent.ACTION_POINTER_UP,
-                        MotionEvent.ACTION_HOVER_EXIT -> touchpadLastPos = null
-                    }
-                }
-
-                //触控板双指手势兜底：固件未合成滚轮/右键事件时，从原始双指
-                //触摸流中识别拖动（滚轮）与点按（右键）；原生手势事件不经
-                //此识别，仍按原样转发
-                if (isTouchpad) {
-                    when (event.actionMasked) {
-                        MotionEvent.ACTION_POINTER_DOWN ->
-                            if (event.pointerCount >= 2 && !twoFingerGesture.isActive()) {
-                                twoFingerGesture.start(event)
-                                if (touchpadLeftPressed) {
-                                    //双指落下意味着不是单击：先补上左键抬起，
-                                    //并吞掉手势结束时对应的左键抬起事件
-                                    currentOnMouseButton(MotionEvent.BUTTON_PRIMARY, false)
-                                    touchpadLeftPressed = false
-                                    touchpadLeftSuppressed = true
-                                }
-                            }
-
-                        MotionEvent.ACTION_MOVE ->
-                            if (twoFingerGesture.isActive()) {
-                                if (event.pointerCount >= 2) {
-                                    twoFingerGesture.onMove(event)?.let { notches ->
-                                        if (notches.x != 0f || notches.y != 0f) {
-                                            currentOnMouseScroll(notches)
-                                        }
-                                    }
-                                }
-                                //双指期间的移动折算为滚轮，不再转动视角
-                                return@OnCapturedPointerListener true
-                            }
-
-                        MotionEvent.ACTION_POINTER_UP ->
-                            if (twoFingerGesture.isActive() && twoFingerGesture.onFingerUp(event)) {
-                                currentOnMouseButton(MotionEvent.BUTTON_SECONDARY, true)
-                                currentOnMouseButton(MotionEvent.BUTTON_SECONDARY, false)
-                            }
-
-                        MotionEvent.ACTION_UP ->
-                            if (twoFingerGesture.isActive()) {
-                                twoFingerGesture.end()
-                                if (touchpadLeftSuppressed) {
-                                    touchpadLeftSuppressed = false
-                                    return@OnCapturedPointerListener true
-                                }
-                            }
-
-                        MotionEvent.ACTION_CANCEL ->
-                            if (twoFingerGesture.isActive()) {
-                                twoFingerGesture.end()
-                                touchpadLeftPressed = false
-                                touchpadLeftSuppressed = false
-                            }
-                    }
-                }
-
-                when (event.actionMasked) {
-                    MotionEvent.ACTION_HOVER_MOVE, MotionEvent.ACTION_MOVE -> {
-                        var deltaX = 0f
-                        var deltaY = 0f
-
-                        val relX = event.getAxisValue(MotionEvent.AXIS_RELATIVE_X)
-                        val relY = event.getAxisValue(MotionEvent.AXIS_RELATIVE_Y)
-                        if (isTouchpad) {
-                            if (relX != 0f || relY != 0f) {
-                                //相对位移轴可用时直接取轴值
-                                deltaX += relX
-                                deltaY += relY
-                            } else {
-                                touchpadLastPos?.let { last ->
-                                    deltaX += event.x - last.x
-                                    deltaY += event.y - last.y
-                                }
-                                touchpadLastPos = Offset(event.x, event.y)
-                            }
-                        } else {
-                            deltaX += if (relX != 0f) relX else event.x
-                            deltaY += if (relY != 0f) relY else event.y
-                        }
-
-                        val historySize = event.historySize
-                        for (i in 0 until historySize) {
-                            deltaX += event.getHistoricalAxisValue(MotionEvent.AXIS_RELATIVE_X, i)
-                            deltaY += event.getHistoricalAxisValue(MotionEvent.AXIS_RELATIVE_Y, i)
-                        }
-
-                        currentOnMouse()
-                        currentOnMouseMove(Offset(deltaX, deltaY))
-                        true
-                    }
-                    MotionEvent.ACTION_SCROLL -> {
-                        currentOnMouseScroll(
-                            Offset(
-                                event.getAxisValue(MotionEvent.AXIS_HSCROLL),
-                                event.getAxisValue(MotionEvent.AXIS_VSCROLL)
-                            )
-                        )
-                        true
-                    }
-                    MotionEvent.ACTION_DOWN, MotionEvent.ACTION_BUTTON_PRESS -> {
-                        if (isTouchpad && event.actionMasked == MotionEvent.ACTION_DOWN) {
-                            touchpadLeftPressed = true
-                            touchpadLeftSuppressed = false
-                        }
-                        if (isTouchpad) currentOnMouseButton(event.actionButton, true)
-                        true
-                    }
-                    MotionEvent.ACTION_UP, MotionEvent.ACTION_BUTTON_RELEASE -> {
-                        if (isTouchpad && event.actionMasked == MotionEvent.ACTION_UP) {
+            // 固件没有合成双指手势时，用原始触摸流识别滚轮和右键。
+            when (event.actionMasked) {
+                MotionEvent.ACTION_POINTER_DOWN ->
+                    if (event.pointerCount >= 2 && !twoFingerGesture.isActive()) {
+                        twoFingerGesture.start(event)
+                        if (touchpadLeftPressed) {
+                            //双指落下意味着不是单击：先补上左键抬起，
+                            //并吞掉手势结束时对应的左键抬起事件
+                            currentMouseButton(MotionEvent.BUTTON_PRIMARY, false)
                             touchpadLeftPressed = false
+                            touchpadLeftSuppressed = true
                         }
-                        if (isTouchpad) currentOnMouseButton(event.actionButton, false)
-                        true
                     }
-                    MotionEvent.ACTION_CANCEL -> !isTouchpad
-                    else -> false
+
+                MotionEvent.ACTION_MOVE ->
+                    if (twoFingerGesture.isActive()) {
+                        if (event.pointerCount >= 2) {
+                            twoFingerGesture.onMove(event)?.let { notches ->
+                                if (notches.x != 0f || notches.y != 0f) {
+                                    currentMouseScroll(notches)
+                                }
+                            }
+                        }
+                        //双指期间的移动折算为滚轮，不再转动视角
+                        return true
+                    }
+
+                MotionEvent.ACTION_POINTER_UP ->
+                    if (twoFingerGesture.isActive() && twoFingerGesture.onFingerUp(event)) {
+                        currentMouseButton(MotionEvent.BUTTON_SECONDARY, true)
+                        currentMouseButton(MotionEvent.BUTTON_SECONDARY, false)
+                    }
+
+                MotionEvent.ACTION_UP ->
+                    if (twoFingerGesture.isActive()) {
+                        twoFingerGesture.end()
+                        if (touchpadLeftSuppressed) {
+                            touchpadLeftSuppressed = false
+                            return true
+                        }
+                    }
+
+                MotionEvent.ACTION_CANCEL ->
+                    if (twoFingerGesture.isActive()) {
+                        twoFingerGesture.end()
+                        touchpadLeftPressed = false
+                        touchpadLeftSuppressed = false
+                    }
+            }
+
+            when (event.actionMasked) {
+                MotionEvent.ACTION_HOVER_MOVE, MotionEvent.ACTION_MOVE -> {
+                    val relative = Offset(
+                        event.getAxisValue(MotionEvent.AXIS_RELATIVE_X),
+                        event.getAxisValue(MotionEvent.AXIS_RELATIVE_Y)
+                    )
+                    var delta = if (relative != Offset.Zero) relative else {
+                        val position = Offset(event.x, event.y)
+                        val previous = touchpadLastPos ?: position
+                        touchpadLastPos = position
+                        position - previous
+                    }
+                    for (i in 0 until event.historySize) {
+                        delta += Offset(
+                            event.getHistoricalAxisValue(MotionEvent.AXIS_RELATIVE_X, i),
+                            event.getHistoricalAxisValue(MotionEvent.AXIS_RELATIVE_Y, i)
+                        )
+                    }
+                    currentMouse()
+                    currentMouseMove(delta, true)
                 }
+                MotionEvent.ACTION_SCROLL -> currentMouseScroll(event.mouseScroll())
+                MotionEvent.ACTION_DOWN, MotionEvent.ACTION_BUTTON_PRESS -> {
+                    if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+                        touchpadLeftPressed = true
+                        touchpadLeftSuppressed = false
+                    }
+                    currentMouseButton(event.actionButton, true)
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_BUTTON_RELEASE -> {
+                    if (event.actionMasked == MotionEvent.ACTION_UP) touchpadLeftPressed = false
+                    currentMouseButton(event.actionButton, false)
+                }
+                else -> return false
             }
-
-            view.setOnCapturedPointerListener(pointerListener)
-        } else {
-            view.setOnCapturedPointerListener(null)
+            return true
         }
 
-        onDispose {
-            physicalButtons.reset()
-            view.viewTreeObserver.removeOnWindowFocusChangeListener(focusListener)
-            view.setOnCapturedPointerListener(null)
-        }
-    }
-}
-
-/** 捕获实体鼠标的按键状态，兼容未设置 actionButton 的 DOWN/UP 事件。 */
-internal class CapturedMouseButtons(private val onMouseButton: (Int, Boolean) -> Unit) {
-    private var heldButtons = 0
-
-    fun onEvent(action: Int, actionButton: Int, buttonState: Int) {
-        if (action == MotionEvent.ACTION_CANCEL) {
-            reset()
-            return
-        }
-
-        val buttons = when (action) {
-            MotionEvent.ACTION_BUTTON_PRESS -> buttonState or actionButton
-            MotionEvent.ACTION_BUTTON_RELEASE -> buttonState and actionButton.inv()
-            else -> buttonState
-        }
-        update(buttons and SUPPORTED_BUTTONS)
-    }
-
-    fun reset() {
-        update(0)
-    }
-
-    private fun update(buttons: Int) {
-        val changed = heldButtons xor buttons
-        heldButtons = buttons
-
-        fun dispatchButton(button: Int) {
-            if (changed and button != 0) {
-                onMouseButton(button, buttons and button != 0)
+        view.setOnCapturedPointerListener { _, event ->
+            if (!capture.enabled || !requestPointerCapture) return@setOnCapturedPointerListener false
+            if (event.isFromSource(InputDevice.SOURCE_TOUCHPAD)) {
+                return@setOnCapturedPointerListener handleTouchpad(event)
             }
+            if (!event.source.isMouseSource()) return@setOnCapturedPointerListener false
+
+            currentMouse()
+            input.onButtons(event)
+            when (event.actionMasked) {
+                MotionEvent.ACTION_HOVER_MOVE, MotionEvent.ACTION_MOVE -> currentMouseMove(event.mouseDelta(), true)
+                MotionEvent.ACTION_SCROLL -> currentMouseScroll(event.mouseScroll())
+            }
+            true
         }
-
-        dispatchButton(MotionEvent.BUTTON_PRIMARY)
-        dispatchButton(MotionEvent.BUTTON_SECONDARY)
-        dispatchButton(MotionEvent.BUTTON_TERTIARY)
-        dispatchButton(MotionEvent.BUTTON_BACK)
-        dispatchButton(MotionEvent.BUTTON_FORWARD)
-    }
-
-    companion object {
-        private const val SUPPORTED_BUTTONS = MotionEvent.BUTTON_PRIMARY or
-            MotionEvent.BUTTON_SECONDARY or MotionEvent.BUTTON_TERTIARY or
-            MotionEvent.BUTTON_BACK or MotionEvent.BUTTON_FORWARD
+        onDispose { view.setOnCapturedPointerListener(null) }
     }
 }
 
@@ -858,104 +752,5 @@ private class TouchpadTwoFingerGesture {
         private const val DEFAULT_SCROLL_NOTCH = 60f
         /** 双指点按的最大时长 */
         private const val TAP_TIMEOUT_MS = 300L
-    }
-}
-
-/**
- * 实体鼠标指针事件监听
- * @param disabled 是否禁用
- */
-private fun Modifier.mouseEventModifier(
-    disabled: Boolean,
-    inputChange: Array<out Any> = arrayOf(Unit),
-    onMouse: () -> Unit = {},
-    onMouseMove: (Offset) -> Unit = {},
-    onMouseScroll: (Offset) -> Unit = {},
-    onMouseButton: (Int, Boolean) -> Unit = { _, _ -> },
-) = composed(
-    inspectorInfo = {
-        name = "mouseEventModifier"
-        properties["keys"] = inputChange
-    }
-) {
-    val currentDisabled by rememberUpdatedState(disabled)
-    val currentOnMouse by rememberUpdatedState(onMouse)
-    val currentOnMouseMove by rememberUpdatedState(onMouseMove)
-    val currentOnMouseScroll by rememberUpdatedState(onMouseScroll)
-    val currentOnMouseButton by rememberUpdatedState(onMouseButton)
-
-    var lastButtons by remember(*inputChange) {
-        //位掩码存储鼠标按键按下状态
-        mutableIntStateOf(0)
-    }
-
-    pointerInteropFilter { event ->
-        if (currentDisabled) {
-            return@pointerInteropFilter false
-        }
-
-        val isMouse = event.isFromSource(InputDevice.SOURCE_MOUSE)
-        val isStylus = event.isFromSource(InputDevice.SOURCE_STYLUS)
-        //过滤掉不是鼠标或者触控笔的类型
-        //触控笔（Chromebook、三星等）
-        if (!isMouse && !isStylus) {
-            return@pointerInteropFilter false
-        }
-
-        currentOnMouse()
-
-        val buttons = event.buttonState
-        val changed = lastButtons xor buttons
-
-        fun dispatchButton(button: Int) {
-            if (changed and button != 0) {
-                val pressed = buttons and button != 0
-                currentOnMouseButton(button, pressed)
-            }
-        }
-
-        dispatchButton(MotionEvent.BUTTON_PRIMARY)
-        dispatchButton(MotionEvent.BUTTON_SECONDARY)
-        dispatchButton(MotionEvent.BUTTON_TERTIARY)
-        dispatchButton(MotionEvent.BUTTON_BACK)
-        dispatchButton(MotionEvent.BUTTON_FORWARD)
-        dispatchButton(MotionEvent.BUTTON_STYLUS_SECONDARY)
-
-        lastButtons = buttons
-
-        when (event.actionMasked) {
-            MotionEvent.ACTION_HOVER_MOVE,
-            MotionEvent.ACTION_MOVE -> {
-                currentOnMouseMove(
-                    Offset(x = event.x, y = event.y)
-                )
-            }
-
-            //检查并处理触控笔按下
-            MotionEvent.ACTION_DOWN,
-            MotionEvent.ACTION_POINTER_DOWN -> {
-                if (isStylus) {
-                    currentOnMouseButton(MotionEvent.BUTTON_PRIMARY, true)
-                }
-            }
-            //检查并处理触控笔抬起
-            MotionEvent.ACTION_UP,
-            MotionEvent.ACTION_POINTER_UP -> {
-                if (isStylus) {
-                    currentOnMouseButton(MotionEvent.BUTTON_PRIMARY, false)
-                }
-            }
-
-            MotionEvent.ACTION_SCROLL -> {
-                currentOnMouseScroll(
-                    Offset(
-                        x = event.getAxisValue(MotionEvent.AXIS_HSCROLL),
-                        y = event.getAxisValue(MotionEvent.AXIS_VSCROLL),
-                    )
-                )
-            }
-        }
-
-        true
     }
 }

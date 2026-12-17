@@ -42,12 +42,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.movtery.zalithlauncher.R
 import com.movtery.zalithlauncher.bridge.CursorShape
 import com.movtery.zalithlauncher.bridge.ZLBridgeStates
+import com.movtery.zalithlauncher.game.input.mouse.MouseMotionMapper
 import com.movtery.zalithlauncher.path.PathManager
 import com.movtery.zalithlauncher.setting.ControlSettings
 import com.movtery.zalithlauncher.setting.enums.MouseControlMode
 import com.movtery.zalithlauncher.ui.components.LocalImage
 import com.movtery.zalithlauncher.ui.components.rememberLocalImageModel
-import com.movtery.zalithlauncher.utils.device.PhysicalMouseChecker
 import com.movtery.zalithlauncher.utils.file.child
 import java.io.File
 
@@ -139,6 +139,8 @@ fun VirtualPointerLayout(
     val screenWidth: Float = windowSize.width.toFloat()
     val screenHeight: Float = windowSize.height.toFloat()
 
+    val capture = rememberMouseCapture()
+    val mouseState by capture.state.collectAsStateWithLifecycle()
     val capturePointer = requestPointerCapture && !rememberTextInputActive()
 
     var showMousePointer by remember {
@@ -147,17 +149,8 @@ fun VirtualPointerLayout(
     fun updateMousePointer(show: Boolean) {
         showMousePointer = show
     }
-    LaunchedEffect(hideMouseInClickMode) {
-        updateMousePointer(
-            show = when {
-                //物理鼠标已连接：是否为抓获控制模式
-                PhysicalMouseChecker.physicalMouseConnected -> requestPointerCapture
-                //点击控制模式：由隐藏虚拟鼠标设置决定
-                controlMode == MouseControlMode.CLICK -> !hideMouseInClickMode
-                //滑动控制始终显示
-                else -> controlMode == MouseControlMode.SLIDE
-            }
-        )
+    LaunchedEffect(hideMouseInClickMode, mouseState, controlMode) {
+        updateMousePointer(mouseState.showVirtualPointer(true, controlMode, hideMouseInClickMode))
     }
 
     var pointerPosition by remember {
@@ -187,6 +180,7 @@ fun VirtualPointerLayout(
         }
 
         TouchpadLayout(
+            capture = capture,
             modifier = Modifier.fillMaxSize(),
             controlMode = controlMode,
             enableMouseClick = enableMouseClick,
@@ -221,20 +215,12 @@ fun VirtualPointerLayout(
                 }
                 onPointerMove(pointerPosition)
             },
-            onMouseMove = { offset ->
-                if (capturePointer) {
-                    updateMousePointer(true)
-                    pointerPosition = Offset(
-                        x = (pointerPosition.x + offset.x * speedFactor).coerceIn(0f, screenWidth),
-                        y = (pointerPosition.y + offset.y * speedFactor).coerceIn(0f, screenHeight)
-                    )
-                    onPointerMove(pointerPosition)
-                } else {
-                    //非鼠标抓取模式
-                    updateMousePointer(false)
-                    pointerPosition = offset
-                    onPointerMove(pointerPosition)
-                }
+            onMouseMove = { offset, relative ->
+                updateMousePointer(relative)
+                pointerPosition = if (relative) {
+                    MouseMotionMapper.movePointer(pointerPosition, offset, speedFactor, windowSize)
+                } else offset
+                onPointerMove(pointerPosition)
             },
             onMouseScroll = onMouseScroll,
             onMouseButton = onMouseButton,

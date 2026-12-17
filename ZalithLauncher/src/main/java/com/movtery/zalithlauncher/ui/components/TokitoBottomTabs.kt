@@ -115,11 +115,11 @@ private fun BottomTab(
 ) {
     val accent = MaterialTheme.colorScheme.primary
     val onSurface = MaterialTheme.colorScheme.onSurface
-    val containerColor by animateColorAsState(
+    val containerColor = animateColorAsState(
         targetValue = if (selected) accent else Color.Transparent,
         animationSpec = tween(durationMillis = 160),
         label = "download_tab_container"
-    )
+    ).value
     val content = if (selected) MaterialTheme.colorScheme.onPrimary else onSurface
     val outline = onSurface.copy(alpha = 0.72f)
     val shape = MaterialTheme.shapes.small

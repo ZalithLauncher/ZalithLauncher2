@@ -146,10 +146,10 @@ fun PlagColorsContent(
             )
         }
 
-        //the four choices; each one is a live preview
+        //the three available choices; each one is a live preview
         val centers = remember { mutableMapOf<PlagColorMode, Offset>() }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PlagColorMode.entries.forEach { mode ->
+            listOf(PlagColorMode.RAINBOW, PlagColorMode.GRADIENT, PlagColorMode.GRAPHITE).forEach { mode ->
                 ModeTile(
                     modifier = Modifier
                         .weight(1f)

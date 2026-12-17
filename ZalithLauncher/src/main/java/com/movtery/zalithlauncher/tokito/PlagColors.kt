@@ -120,7 +120,7 @@ object PlagColors {
     /** What the settings say, whether the colors are unlocked or not (the preview of the Themes page uses it) */
     @Composable
     fun settingsPalette(shift: Int = 0): PlagPalette {
-        val mode = PlagColorMode.of(AllSettings.plagColorsMode.state)
+        val mode = PlagColorMode.of(AllSettings.plagColorsMode.state).let { if (it == PlagColorMode.OFF) PlagColorMode.RAINBOW else it }
         //the player can keep the Rainbow still: then its colors do not move at all
         val still = mode == PlagColorMode.RAINBOW && !AllSettings.plagRainbowAnim.state
         return PlagPalette(

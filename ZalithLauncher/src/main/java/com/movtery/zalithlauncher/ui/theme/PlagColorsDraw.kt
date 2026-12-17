@@ -126,19 +126,25 @@ fun Modifier.plagGradientFill(
 @Composable
 fun Modifier.plagButtonSurface(
     shape: Shape,
+    selected: Boolean = false,
     strokeWidth: Dp = 1.5.dp
 ): Modifier {
-    val palette = LocalPlagPalette.current
+    val palette = LocalPlagPalette.current ?: return this
     val phase = LocalPlagPhase.current
     val background = MaterialTheme.colorScheme.background
     val edgeColor = if (background.luminance() < 0.5f) Color.White else Color.Black
-    val filled = if (palette != null) this.plagGradientFill(palette, shape, phase) else this
-    return filled.drawWithCache {
+    val surface = if (selected) this.plagGradientFill(palette, shape, phase) else this
+    return surface.drawWithCache {
         val outline = shape.createOutline(size, layoutDirection, this)
         val width = strokeWidth.toPx()
         onDrawWithContent {
             drawContent()
-            drawOutline(outline = outline, color = edgeColor, style = Stroke(width = width))
+            if (selected) {
+                drawOutline(outline = outline, color = edgeColor.copy(alpha = 0.72f), style = Stroke(width = width))
+            } else {
+                val brush = PlagColors.brush(palette, size, phase())
+                if (brush != null) drawOutline(outline = outline, brush = brush, style = Stroke(width = width))
+            }
         }
     }
 }

@@ -44,6 +44,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -55,6 +56,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -78,6 +81,7 @@ import com.movtery.zalithlauncher.ui.screens.TitledNavKey
 import com.movtery.zalithlauncher.ui.screens.content.elements.ProfileAvatar
 import com.movtery.zalithlauncher.ui.screens.content.elements.VersionIconImage
 import com.movtery.zalithlauncher.ui.theme.tokitoPanel
+import com.movtery.zalithlauncher.ui.theme.plagButtonSurface
 
 /**
  * Places of the Plag side rail. The folder and the jar are actions (they open the file manager of the launcher and
@@ -174,10 +178,8 @@ private fun TokitoRailEntry(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(if (isSelected) accent.copy(alpha = 0.18f) else androidx.compose.ui.graphics.Color.Transparent)
-            .then(
-                if (isSelected) Modifier.border(width = 1.5.dp, color = accent, shape = shape) else Modifier
-            )
+            .background(if (isSelected) accent.copy(alpha = 0.18f) else Color.Transparent)
+            .plagButtonSurface(shape)
             .clickable { onSelect(destination) }
             .padding(vertical = 5.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -214,7 +216,7 @@ private fun TokitoPill(
             .height(36.dp)
             .clip(shape)
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .border(width = 1.dp, color = MaterialTheme.colorScheme.outlineVariant, shape = shape)
+            .plagButtonSurface(shape)
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -266,6 +268,7 @@ internal fun TokitoBottomDock(
     ) {
         AnimatedVisibility(visible = !inLauncherScreen) {
             IconButton(
+                modifier = Modifier.plagButtonSurface(CircleShape),
                 onClick = {
                     if (!inLauncherScreen) {
                         //only allowed to go back when not on the home screen
@@ -307,12 +310,24 @@ internal fun TokitoBottomDock(
                     letterSpacing = 1.sp,
                     maxLines = 1
                 )
-                Text(
-                    text = Brand.versionLabel,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    maxLines = 1
-                )
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(3.dp))
+                        .background(
+                            Brush.linearGradient(
+                                listOf(Color(0xFF7A1820), Color(0xFF174D38), Color(0xFF0B3029))
+                            )
+                        )
+                        .border(1.dp, Color.White.copy(alpha = 0.9f), RoundedCornerShape(3.dp))
+                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                ) {
+                    Text(
+                        text = Brand.versionLabel,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color.White,
+                        maxLines = 1
+                    )
+                }
             }
         }
 

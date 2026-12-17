@@ -30,7 +30,10 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -125,11 +128,19 @@ fun Modifier.plagButtonSurface(
     shape: Shape,
     strokeWidth: Dp = 1.5.dp
 ): Modifier {
-    val palette = LocalPlagPalette.current ?: return this
+    val palette = LocalPlagPalette.current
     val phase = LocalPlagPhase.current
-    return this
-        .plagGradientFill(palette, shape, phase)
-        .plagGradientStroke(palette, shape, phase, strokeWidth)
+    val background = MaterialTheme.colorScheme.background
+    val edgeColor = if (background.luminance() < 0.5f) Color.White else Color.Black
+    val filled = if (palette != null) this.plagGradientFill(palette, shape, phase) else this
+    return filled.drawWithCache {
+        val outline = shape.createOutline(size, layoutDirection, this)
+        val width = strokeWidth.toPx()
+        onDrawWithContent {
+            drawContent()
+            drawOutline(outline = outline, color = edgeColor, style = Stroke(width = width))
+        }
+    }
 }
 
 /**

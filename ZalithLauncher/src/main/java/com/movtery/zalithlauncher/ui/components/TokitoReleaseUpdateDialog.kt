@@ -18,6 +18,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -36,6 +40,9 @@ fun TokitoReleaseUpdateDialog(
     onOpenRelease: () -> Unit
 ) {
     val uriHandler = LocalUriHandler.current
+    var showDownloadDetails by remember(release.tagName) { mutableStateOf(false) }
+    val downloadAsset = release.assets.firstOrNull { it.fileName.endsWith(".apk", ignoreCase = true) }
+        ?: release.assets.firstOrNull()
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(
@@ -110,20 +117,38 @@ fun TokitoReleaseUpdateDialog(
                         maxLines = 7,
                         overflow = TextOverflow.Ellipsis
                     )
-                    Button(
-                        modifier = Modifier.fillMaxWidth(),
-                        onClick = {
-                            runCatching { uriHandler.openUri(release.htmlUrl) }
-                            onOpenRelease()
+                    if (showDownloadDetails) {
+                        Text(
+                            text = downloadAsset?.fileName ?: "Nenhum arquivo anexado a esta versão.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Button(
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = {
+                                runCatching {
+                                    uriHandler.openUri(downloadAsset?.downloadUrl ?: release.htmlUrl)
+                                }
+                                onOpenRelease()
+                            }
+                        ) {
+                            Text("GitHub")
                         }
-                    ) {
-                        Text("Ver atualização")
+                    } else {
+                        Button(
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = { showDownloadDetails = true }
+                        ) {
+                            Text("Baixar")
+                        }
                     }
                     TextButton(
                         modifier = Modifier.align(Alignment.CenterHorizontally),
                         onClick = onDismiss
                     ) {
-                        Text("Agora não")
+                        Text("Cancelar")
                     }
                 }
             }

@@ -24,11 +24,17 @@ private const val RELEASES_URL =
 private const val RELEASE_CHECK_CACHE_MS = 30L * 60L * 1000L
 private const val TAG = "TokitoReleaseUpdates"
 
+data class TokitoReleaseAsset(
+    val fileName: String,
+    val downloadUrl: String
+)
+
 data class TokitoReleaseInfo(
     val tagName: String,
     val name: String,
     val body: String,
-    val htmlUrl: String
+    val htmlUrl: String,
+    val assets: List<TokitoReleaseAsset> = emptyList()
 )
 
 data class TokitoReleaseUpdateState(
@@ -137,11 +143,27 @@ object TokitoReleaseUpdates {
                         it.startsWith("https://github.com/tokitolaucher/PlagLauncher/releases/")
                     } ?: continue
                     bestVersion = version
+                    val assetsJson = item.optJSONArray("assets")
+                    val assets = buildList {
+                        if (assetsJson != null) {
+                            for (assetIndex in 0 until assetsJson.length()) {
+                                val asset = assetsJson.optJSONObject(assetIndex) ?: continue
+                                val fileName = asset.optString("name").trim()
+                                val downloadUrl = asset.optString("browser_download_url").trim()
+                                if (fileName.isNotBlank() &&
+                                    downloadUrl.startsWith("https://github.com/tokitolaucher/PlagLauncher/releases/download/")
+                                ) {
+                                    add(TokitoReleaseAsset(fileName, downloadUrl))
+                                }
+                            }
+                        }
+                    }
                     bestRelease = TokitoReleaseInfo(
                         tagName = tag,
                         name = item.optString("name").ifBlank { "Plag Launcher $tag" },
                         body = item.optString("body").trim().take(900),
-                        htmlUrl = url
+                        htmlUrl = url,
+                        assets = assets
                     )
                 }
             }

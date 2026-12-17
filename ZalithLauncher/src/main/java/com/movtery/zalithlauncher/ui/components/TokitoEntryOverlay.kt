@@ -239,16 +239,16 @@ fun TokitoEntryOverlay(
                     Row(
                         modifier = Modifier
                             .padding(top = 4.dp)
-                            .clip(RoundedCornerShape(7.dp))
+                            .clip(RoundedCornerShape(3.dp))
                             .background(
                                 Brush.linearGradient(
-                                    listOf(Color(0xFF15543A), Color(0xFF0B3029))
+                                    listOf(Color(0xFF7A1820), Color(0xFF174D38), Color(0xFF0B3029))
                                 )
                             )
                             .border(
                                 width = 1.dp,
-                                color = Color(0xFFD9B75F),
-                                shape = RoundedCornerShape(7.dp)
+                                color = Color.White.copy(alpha = 0.9f),
+                                shape = RoundedCornerShape(3.dp)
                             )
                             .padding(horizontal = 8.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,

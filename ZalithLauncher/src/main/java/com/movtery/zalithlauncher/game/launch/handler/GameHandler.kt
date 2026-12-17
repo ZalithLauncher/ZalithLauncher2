@@ -32,6 +32,8 @@ import com.movtery.zalithlauncher.bridge.ZLBridge
 import com.movtery.zalithlauncher.game.control.ControlManager
 import com.movtery.zalithlauncher.game.input.EfficientAndroidLWJGLKeycode
 import com.movtery.zalithlauncher.game.input.LWJGLCharSender
+import com.movtery.zalithlauncher.game.input.mouse.BridgeMouseOutput
+import com.movtery.zalithlauncher.game.input.mouse.MouseInputProcessor
 import com.movtery.zalithlauncher.game.launch.GameLauncher
 import com.movtery.zalithlauncher.game.launch.LaunchConfig
 import com.movtery.zalithlauncher.game.launch.MCOptions
@@ -75,6 +77,7 @@ class GameHandler(
 ) {
     private val version = config.version
     private val account = config.account
+    internal val mouseInput = MouseInputProcessor(BridgeMouseOutput)
 
     private val _inputArea = MutableStateFlow<IntRect?>(null)
     override val inputArea = _inputArea.asStateFlow()
@@ -135,6 +138,7 @@ class GameHandler(
     }
 
     override fun onPause() {
+        mouseInput.buttons.reset()
     }
 
     override fun onResume() {
@@ -143,6 +147,7 @@ class GameHandler(
     }
 
     override fun onDestroy() {
+        mouseInput.buttons.reset()
         Terracotta.setWaiting(false)
     }
 

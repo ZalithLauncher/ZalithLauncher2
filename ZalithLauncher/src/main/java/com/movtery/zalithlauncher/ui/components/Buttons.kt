@@ -19,6 +19,9 @@
 package com.movtery.zalithlauncher.ui.components
 
 import com.movtery.zalithlauncher.ui.theme.PlagCorners
+import com.movtery.zalithlauncher.ui.theme.LocalPlagPalette
+import com.movtery.zalithlauncher.ui.theme.plagButtonSurface
+import com.movtery.zalithlauncher.tokito.PlagColors
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.basicMarquee
@@ -42,6 +45,7 @@ import androidx.compose.material3.ButtonElevation
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
@@ -97,18 +101,28 @@ fun ScalingActionButton(
         animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
         label = "ButtonScale"
     )
+    val palette = LocalPlagPalette.current
+    val paletteContent = palette?.let { PlagColors.buttonContentColor(it) }
+    val resolvedColors = if (paletteContent != null) {
+        ButtonDefaults.buttonColors(
+            containerColor = Color.Transparent,
+            contentColor = paletteContent,
+            disabledContainerColor = Color.Transparent,
+            disabledContentColor = paletteContent.copy(alpha = DisabledAlpha)
+        )
+    } else colors
 
     Button(
         onClick = onClick,
         modifier = modifier.graphicsLayer {
             scaleX = scale.value
             scaleY = scale.value
-        },
+        }.plagButtonSurface(shape),
         enabled = enabled,
         shape = shape,
-        colors = colors,
+        colors = resolvedColors,
         elevation = elevation,
-        border = border,
+        border = if (palette != null) null else border,
         contentPadding = contentPadding,
         interactionSource = interactionSource,
         content = content
@@ -206,22 +220,27 @@ fun BaseIconTextButton(
     enabled: Boolean = true,
     onLongClick: () -> Unit = {},
 ) {
+    val palette = LocalPlagPalette.current
+    val contentColor = palette?.let { PlagColors.buttonContentColor(it) } ?: LocalContentColor.current
     Row(
         modifier = modifier
             .clip(shape = shape)
+            .plagButtonSurface(shape)
             .combinedClickable(enabled = enabled, onClick = onClick, onLongClick = onLongClick)
             .padding(PaddingValues(horizontal = 8.dp, vertical = 4.dp))
             .alpha(if (enabled) 1f else DisabledAlpha),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        icon(Modifier.align(Alignment.CenterVertically))
-        Text(
-            modifier = Modifier
-                .align(Alignment.CenterVertically)
-                .padding(end = 4.dp),
-            text = text,
-            style = style
-        )
+        CompositionLocalProvider(LocalContentColor provides contentColor) {
+            icon(Modifier.align(Alignment.CenterVertically))
+            Text(
+                modifier = Modifier
+                    .align(Alignment.CenterVertically)
+                    .padding(end = 4.dp),
+                text = text,
+                style = style
+            )
+        }
     }
 }
 
@@ -231,11 +250,15 @@ fun TouchableButton(
     onTouch: (isPressed: Boolean) -> Unit = {},
     text: String
 ) {
+    val palette = LocalPlagPalette.current
+    val defaults = ButtonDefaults.buttonColors()
+    val contentColor = palette?.let { PlagColors.buttonContentColor(it) } ?: defaults.contentColor
     Surface(
         shape = CircleShape,
-        color = ButtonDefaults.buttonColors().containerColor,
-        contentColor = ButtonDefaults.buttonColors().contentColor,
+        color = if (palette != null) Color.Transparent else defaults.containerColor,
+        contentColor = contentColor,
         modifier = modifier
+            .plagButtonSurface(CircleShape)
             .semantics { role = Role.Button }
             .pointerInput(Unit) {
                 awaitEachGesture {
@@ -253,7 +276,7 @@ fun TouchableButton(
     ) {
         val mergedStyle = LocalTextStyle.current.merge(MaterialTheme.typography.labelLarge)
         CompositionLocalProvider(
-            LocalContentColor provides ButtonDefaults.buttonColors().contentColor,
+            LocalContentColor provides contentColor,
             LocalTextStyle provides mergedStyle,
         ) {
             Row(
@@ -313,7 +336,20 @@ fun TooltipIconButton(
         state = tooltipState,
         enableUserInput = false
     ) {
+        val palette = LocalPlagPalette.current
+        val iconContent = palette?.let { PlagColors.buttonContentColor(it) }
+        val iconColors = if (iconContent != null) {
+            IconButtonDefaults.iconButtonColors(
+                containerColor = Color.Transparent,
+                contentColor = iconContent,
+                disabledContainerColor = Color.Transparent,
+                disabledContentColor = iconContent.copy(alpha = DisabledAlpha)
+            )
+        } else IconButtonDefaults.iconButtonColors()
+
         IconButton(
+            modifier = Modifier.plagButtonSurface(CircleShape),
+            colors = iconColors,
             onClick = {
                 coroutineScope.launch {
                     if (tooltipState.isVisible) {
@@ -324,7 +360,11 @@ fun TooltipIconButton(
                 }
             }
         ) {
-            content()
+            CompositionLocalProvider(
+                LocalContentColor provides (iconContent ?: LocalContentColor.current)
+            ) {
+                content()
+            }
         }
     }
 }

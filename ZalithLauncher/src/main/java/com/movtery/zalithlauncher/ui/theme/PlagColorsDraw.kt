@@ -117,6 +117,22 @@ fun Modifier.plagGradientFill(
 }
 
 /**
+ * The Plag Colors button treatment: the selected palette fills the button and draws its animated edge.
+ * It is rendered in the draw phase, so the moving gradient does not recompose the button content.
+ */
+@Composable
+fun Modifier.plagButtonSurface(
+    shape: Shape,
+    strokeWidth: Dp = 1.5.dp
+): Modifier {
+    val palette = LocalPlagPalette.current ?: return this
+    val phase = LocalPlagPhase.current
+    return this
+        .plagGradientFill(palette, shape, phase)
+        .plagGradientStroke(palette, shape, phase, strokeWidth)
+}
+
+/**
  * The animated outline of the Plag Colors, for cards and panels. It does nothing when the colors are not applied or
  * the outline option is off, so it can be put on any piece without cost.
  */

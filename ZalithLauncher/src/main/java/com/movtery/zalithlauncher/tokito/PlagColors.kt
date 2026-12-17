@@ -144,7 +144,9 @@ object PlagColors {
     @Composable
     fun activePalette(): PlagPalette? {
         val mode = PlagColorMode.of(AllSettings.plagColorsMode.state)
-        val animateHue = AllSettings.plagColorShift.state &&
+        val canApplyColors = owned && mode != PlagColorMode.OFF
+        val animateHue = canApplyColors &&
+            AllSettings.plagColorShift.state &&
             mode != PlagColorMode.GRAPHITE &&
             (mode != PlagColorMode.RAINBOW || AllSettings.plagRainbowAnim.state)
         val shift by produceState(0, animateHue) {
@@ -162,7 +164,7 @@ object PlagColors {
         return settingsPalette(shift)
     }
 
-    private const val HUE_STEP_MS = 2500L
+    private const val HUE_STEP_MS = 5000L
     private const val HUE_STEP_DEGREES = 6
 
     // ---------------------------------------------------------------------------------------------------- the colors
@@ -193,6 +195,16 @@ object PlagColors {
      * The brush of the gradient for a piece of [size]: one full turn of the colors spans the piece along the
      * direction of the palette, and [phase] (0..1) slides it by one full turn, so the loop has no jump.
      */
+    /** Black or white, whichever gives better contrast over the selected button gradient. */
+    fun buttonContentColor(p: PlagPalette): Color {
+        val colors = stops(p).dropLast(1)
+        if (colors.isEmpty()) return Color.White
+        val luminance = colors.map { it.luminance().toDouble() }.average()
+        val blackContrast = (luminance + 0.05) / 0.05
+        val whiteContrast = 1.05 / (luminance + 0.05)
+        return if (blackContrast >= whiteContrast) Color.Black else Color.White
+    }
+
     fun brush(p: PlagPalette, size: Size, phase: Float): Brush? {
         val colors = stops(p)
         if (colors.size < 2) return null

@@ -39,6 +39,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -1047,6 +1048,9 @@ private fun MouseControlLayout(
                 } else Modifier
             )
     ) {
+
+        val rightClickCompatibility = ControlSettings.mouseRightClickCompatibility.state
+        SideEffect { mouseInput.buttons.rightClickCompatibility = rightClickCompatibility }
 
         val capturedSpeedFactor = ControlSettings.mouseCaptureSensitivity.state / 100f
         val capturedTapMouseAction = ControlSettings.gestureTapMouseAction.state.toAction()

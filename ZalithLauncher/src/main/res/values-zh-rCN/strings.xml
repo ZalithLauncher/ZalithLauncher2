@@ -1062,6 +1062,8 @@
     <string name="settings_control_mouse_physical_mouse_mode_title">实体鼠标控制</string>
     <string name="settings_control_mouse_physical_mouse_mode_summary">连接实体鼠标时，是否禁用虚拟鼠标指针，直接使用系统鼠标指针进行操控</string>
     <string name="settings_control_mouse_physical_mouse_warning">若您的设备把实体鼠标右键识别为“返回”，或中键识别为“回到桌面”，可进入系统设置 &gt; 开发者选项，开启“禁用权限监控”，大概率能解决。</string>
+    <string name="settings_control_mouse_right_click_compat_title">鼠标右键兼容模式</string>
+    <string name="settings_control_mouse_right_click_compat_summary">如果游戏中按右键会触发鼠标 4，可开启此项。仅上报“返回”的鼠标侧键也会被当作右键。</string>
     <string name="settings_control_mouse_hide_title">隐藏虚拟鼠标</string>
     <string name="settings_control_mouse_hide_summary">一些场景下，您可能希望隐藏虚拟鼠标；该设置不会影响实体鼠标控制、滑动控制</string>
     <string name="settings_control_mouse_size_title">虚拟鼠标大小</string>

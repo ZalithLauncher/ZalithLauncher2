@@ -95,6 +95,9 @@ object PlagIntro {
                 ).build().apply {
                     setAudioAttributes(audioAttributes, false)
                     setVideoChangeFrameRateStrategy(C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_OFF)
+                    trackSelectionParameters = trackSelectionParameters.buildUpon()
+                        .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, !AllSettings.plagIntroSound.getValue())
+                        .build()
                     repeatMode = androidx.media3.common.Player.REPEAT_MODE_OFF
                     setMediaItem(MediaItem.fromUri(uri))
                     prepare()

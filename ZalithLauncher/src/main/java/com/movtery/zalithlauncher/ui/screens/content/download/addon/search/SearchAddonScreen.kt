@@ -105,6 +105,8 @@ private class SearchScreenViewModel(
         searchFilter = searchFilter.copy(searchName = searchName)
         currentSearchMCMODSJob?.cancel()
         currentSearchMCMODSJob = viewModelScope.launch {
+            //Debounce fast typing so each keystroke does not start another platform lookup.
+            kotlinx.coroutines.delay(180)
             val result = try {
                 searchName.searchMcMods(classes = platformClasses) ?: emptyList()
             } catch (_: CancellationException) {

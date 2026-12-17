@@ -49,7 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.movtery.zalithlauncher.setting.AllSettings
 import com.movtery.zalithlauncher.ui.screens.content.elements.CategoryItem
-import com.movtery.zalithlauncher.ui.theme.plagButtonSurface
+import com.movtery.zalithlauncher.ui.theme.plagOutline
 import com.movtery.zalithlauncher.ui.theme.tokitoPanel
 
 /**
@@ -113,15 +113,20 @@ private fun BottomTab(
     onClick: () -> Unit
 ) {
     val accent = MaterialTheme.colorScheme.primary
-    val content = if (selected) accent else MaterialTheme.colorScheme.onSurfaceVariant
+    val content = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
     val shape = MaterialTheme.shapes.small
 
     Column(
         modifier = Modifier
             .widthIn(min = 64.dp, max = 104.dp)
             .clip(shape)
-            .background(if (selected) accent.copy(alpha = 0.18f) else Color.Transparent)
-            .plagButtonSurface(shape)
+            .then(
+                if (selected) {
+                    Modifier.background(accent, shape)
+                } else {
+                    Modifier.plagOutline(shape)
+                }
+            )
             .clickable(onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,

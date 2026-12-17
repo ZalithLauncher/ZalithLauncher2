@@ -26,33 +26,33 @@ import com.movtery.zalithlauncher.setting.enums.AnimationStyle
  */
 object SwapTimeline {
     /** 旧页单项退场时长 */
-    const val EXIT_ITEM = 50
+    const val EXIT_ITEM = 36
     /** 旧页单项淡出时长 */
-    const val EXIT_ALPHA = 50
+    const val EXIT_ALPHA = 36
     /** 旧页退场相邻项错峰间隔 */
-    const val EXIT_STAGGER = 8
+    const val EXIT_STAGGER = 4
     /** 旧页退场错峰封顶 */
-    const val EXIT_STAGGER_CAP = 24
+    const val EXIT_STAGGER_CAP = 12
     /** 旧页独占退场的总窗口 */
     const val EXIT_WINDOW = EXIT_ITEM + EXIT_STAGGER_CAP
     /** 旧页退场结束到新页进场的间隔 */
-    const val GAP = 10
+    const val GAP = 0
 
 
 
     /** 新页单项位移时长 */
-    const val ENTER_ITEM = 220
+    const val ENTER_ITEM = 180
     /** 新页单项淡入时长 */
-    const val ENTER_ALPHA = 120
+    const val ENTER_ALPHA = 100
     /** 新页进场相邻项错峰间隔 */
-    const val ENTER_STAGGER = 12
+    const val ENTER_STAGGER = 6
     /** 新页进场错峰封顶 */
-    const val ENTER_STAGGER_CAP = 100
+    const val ENTER_STAGGER_CAP = 48
 
 
 
     /** 通用内容动画的基准时长 */
-    const val CONTENT_BASE = 220
+    const val CONTENT_BASE = 160
     /** 退场位移距离相对进场位移距离的比例 */
     const val EXIT_DISTANCE_SCALE = 6f / 16f
 

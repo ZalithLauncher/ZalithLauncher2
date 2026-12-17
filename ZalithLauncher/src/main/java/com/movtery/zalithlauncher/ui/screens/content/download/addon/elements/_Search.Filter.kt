@@ -375,29 +375,9 @@ fun BaseFilterLayout(
     onClick: (() -> Unit)? = null,
     content: @Composable () -> Unit
 ) {
-    @Composable
-    fun Content() {
-        Column(
-            modifier = Modifier.backgroundGlass(blur, color, influencedByBackground)
-        ) { content() }
-    }
-
-    if (onClick != null) {
-        Surface(
-            modifier = modifier,
-            shape = shape,
-            color = color,
-            contentColor = contentColor,
-            onClick = onClick,
-        ) { Content() }
-    } else {
-        Surface(
-            modifier = modifier,
-            shape = shape,
-            color = color,
-            contentColor = contentColor,
-        ) { Content() }
-    }
+    // Keep filters transparent so the launcher's selected background remains visible.
+    // The clickable behavior is not used by filter groups; their own rows handle input.
+    Column(modifier = modifier) { content() }
 }
 
 /**

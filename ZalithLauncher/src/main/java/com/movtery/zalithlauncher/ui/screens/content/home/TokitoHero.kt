@@ -90,6 +90,7 @@ import com.movtery.zalithlauncher.game.version.installed.Version
 import com.movtery.zalithlauncher.game.version.installed.VersionsManager
 import com.movtery.zalithlauncher.setting.AllSettings
 import com.movtery.zalithlauncher.setting.enums.OptimizationMode
+import com.movtery.zalithlauncher.tokito.TokitoPerf
 import com.movtery.zalithlauncher.ui.components.OptimizationDialog
 import com.movtery.zalithlauncher.ui.components.PetModelView
 import com.movtery.zalithlauncher.ui.components.TokitoSkinsDialog
@@ -133,7 +134,8 @@ fun TokitoHero(
     var showSkins by remember { mutableStateOf(false) }
     var showCardSettings by remember { mutableStateOf(false) }
     //tela inicial mais leve e suave: com as animações desligadas o boneco fica parado e a grade não se move
-    val animated = AllSettings.homeAnimations.state
+    //When Plag Fluid detects sustained frame drops, stop the idle skin animation until frames recover.
+    val animated = AllSettings.homeAnimations.state && !TokitoPerf.lightUi()
     val backgroundShown = backgroundVisible()
     val shape = RoundedCornerShape(style.panelCornerDp.dp)
 

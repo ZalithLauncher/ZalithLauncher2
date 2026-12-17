@@ -63,7 +63,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.movtery.zalithlauncher.BuildConfig
+import com.movtery.zalithlauncher.tokito.Brand
 import com.movtery.zalithlauncher.BuildKeys
 import com.movtery.zalithlauncher.R
 import com.movtery.zalithlauncher.game.account.AccountsManager
@@ -308,7 +308,7 @@ internal fun TokitoBottomDock(
                     maxLines = 1
                 )
                 Text(
-                    text = "v" + BuildConfig.VERSION_NAME.substringBefore("-"),
+                    text = Brand.versionLabel,
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary,
                     maxLines = 1

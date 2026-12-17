@@ -61,7 +61,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.movtery.zalithlauncher.BuildConfig
+import com.movtery.zalithlauncher.tokito.Brand
 import com.movtery.zalithlauncher.BuildKeys
 import com.movtery.zalithlauncher.R
 import com.movtery.zalithlauncher.game.account.AccountsManager
@@ -233,7 +233,7 @@ fun TokitoEntryOverlay(
                         maxLines = 1
                     )
                     Text(
-                        text = BuildConfig.VERSION_NAME.substringBefore("-").let { if (it.firstOrNull()?.isDigit() == true) "v$it" else it },
+                        text = Brand.versionLabel,
                         style = MaterialTheme.typography.labelLarge,
                         color = primary,
                         maxLines = 1

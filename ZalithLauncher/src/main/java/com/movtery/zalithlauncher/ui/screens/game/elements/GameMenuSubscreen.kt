@@ -361,7 +361,7 @@ private fun GameActionContent(
                     text = stringResource(
                         R.string.tokito_game_status,
                         stringResource(optMode.labelRes),
-                        FpsGovernorState.targetFps,
+                        if (FpsGovernorState.targetFps > 0) "${FpsGovernorState.targetFps} FPS" else stringResource(R.string.perf_fps_unlimited),
                         FpsGovernorState.displayHz,
                         heatName
                     ),

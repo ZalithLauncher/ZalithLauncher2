@@ -424,7 +424,8 @@ object AllSettings : SettingsRegistry() {
     val tokitoStreamPrevMode = enumSetting("tokitoStreamPrevMode", OptimizationMode.PVP)
 
     /**
-     * Tokito Launcher: "light and fast chunks", also part of the Survival and Brutal modes
+     * Plag Launcher: "light and fluid chunks" = priority of the threads of the game (the thread that draws goes before the
+     * ones that build chunks). Also part of the strong optimization. No JVM argument is involved any more.
      */
     val tokitoLightChunks = boolSetting("tokitoLightChunks", false)
 
@@ -1037,11 +1038,10 @@ object AllSettings : SettingsRegistry() {
     val plagAdaptiveUi = boolSetting("plagAdaptiveUi", true)
 
     /**
-     * Plag Launcher: the FPS of the game is steady by itself: the limit follows the heat of the phone and what the phone
-     * really holds, and it prefers a rate that the screen shows evenly (see [com.movtery.zalithlauncher.game.launch.FpsGovernor]).
-     * It also works with no optimization mode on.
+     * Plag Launcher: sharpness of the picture of the game when it is drawn smaller than the screen (the scale of the
+     * resolution is under 100%), in percent (0 = off). See [com.movtery.zalithlauncher.tokito.TokitoSharpen].
      */
-    val plagAdaptiveFps = boolSetting("plagAdaptiveFps", true)
+    val perfSharpness = intSetting("perfSharpness", 40, 0, 100)
 
     /**
      * Plag Launcher: colors of the moving and still backgrounds of the launcher. Saturation and contrast are in percent

@@ -148,17 +148,10 @@ fun PerformanceSettingsScreen(
                     SettingsCardColumn(modifier = Modifier.fillMaxWidth()) {
                         SwitchSettingsCard(
                             modifier = Modifier.fillMaxWidth(),
-                            position = CardPosition.Top,
+                            position = CardPosition.Single,
                             unit = AllSettings.plagAdaptiveUi,
                             title = stringResource(R.string.plag_adaptive_ui_title),
                             summary = stringResource(R.string.plag_adaptive_ui_summary)
-                        )
-                        SwitchSettingsCard(
-                            modifier = Modifier.fillMaxWidth(),
-                            position = CardPosition.Bottom,
-                            unit = AllSettings.plagAdaptiveFps,
-                            title = stringResource(R.string.plag_adaptive_fps_title),
-                            summary = stringResource(R.string.plag_adaptive_fps_summary)
                         )
                     }
                 }

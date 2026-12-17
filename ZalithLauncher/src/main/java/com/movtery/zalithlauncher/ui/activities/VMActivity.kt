@@ -20,6 +20,7 @@ package com.movtery.zalithlauncher.ui.activities
 
 import android.view.MotionEvent
 import com.movtery.zalithlauncher.tokito.TokitoAdpf
+import com.movtery.zalithlauncher.tokito.TokitoThreadBoost
 import com.movtery.zalithlauncher.tokito.TokitoStats
 import com.movtery.zalithlauncher.tokito.TokitoVoiceBridge
 import com.movtery.zalithlauncher.tokito.TokitoPerf
@@ -757,6 +758,8 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener {
         adpfJob?.cancel()
         adpf?.close()
         adpf = null
+        threadBoostJob?.cancel()
+        threadBoostJob = null
         voiceBridge?.stop()
         voiceBridge = null
         getSystemService(DisplayManager::class.java)?.unregisterDisplayListener(displayListener)
@@ -952,7 +955,6 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener {
         val governor = FpsGovernor(
             context = this,
             scope = lifecycleScope,
-            maxDisplayHz = { currentDisplay()?.let { DisplayRates.maxHz(it) } ?: 60 },
             currentDisplayHz = { currentDisplay()?.mode?.refreshRate?.roundToInt() ?: 0 },
             applyRefresh = { fps ->
                 governorFps = fps
@@ -984,7 +986,6 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener {
                     AllSettings.perfDisplayHz.state,
                     AllSettings.perfBatteryMode.state,
                     AllSettings.perfMaxFpsMode.state,
-                    AllSettings.plagAdaptiveFps.state,
                     AllSettings.requestMaxRefreshRate.state
                 )
             }
@@ -998,6 +999,8 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener {
         adpf = TokitoAdpf(this).also { hints ->
             adpfJob = hints.launchIn(lifecycleScope) { currentDisplay()?.mode?.refreshRate?.roundToInt() ?: 60 }
         }
+        //Plag Launcher: "light and fluid chunks" = priority of the threads of the game (no JVM argument), only while the option is on
+        threadBoostJob = TokitoThreadBoost.launchIn(lifecycleScope)
         //Plag Launcher: "My voice in the live" (headphones needed; it follows the switch and the voice mode)
         voiceBridge = TokitoVoiceBridge(this).also { it.start() }
         //Plag Launcher: the statistics of the player (time played, times opened, FPS): real numbers, kept on this phone
@@ -1024,6 +1027,7 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener {
     /** Plag Launcher: ADPF hints of the Performance category */
     private var adpf: TokitoAdpf? = null
     private var adpfJob: Job? = null
+    private var threadBoostJob: Job? = null
 
     /**
      * Plag Launcher: "Zero-Latency Touch". On the first touch of a gesture the window asks Android to deliver the

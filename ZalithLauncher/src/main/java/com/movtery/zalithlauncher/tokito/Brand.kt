@@ -44,8 +44,12 @@ object Brand {
         else -> "main"
     }
 
-    /** "r0.0.1" stays as it is; a numeric version name gets a "v" ("0.11.5" becomes "v0.11.5") */
-    val versionLabel: String = BuildConfig.VERSION_NAME.substringBefore("-")
+    /**
+     * The version as people read it. The technical name has a hyphen and never a space ("r0.1.2-OverFix"), because it also
+     * goes to the arguments of the JVM and to the name of the APK; here the hyphen becomes a space ("r0.1.2 OverFix").
+     * "r0.0.1" stays as it is; a numeric version name gets a "v" ("0.11.5" becomes "v0.11.5").
+     */
+    val versionLabel: String = BuildConfig.VERSION_NAME.replace('-', ' ')
         .let { if (it.firstOrNull()?.isDigit() == true) "v$it" else it }
 
     /** The name that people see (the app name of the launcher, in the language independent places) */

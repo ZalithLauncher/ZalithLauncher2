@@ -47,7 +47,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.movtery.zalithlauncher.BuildConfig
+import com.movtery.zalithlauncher.tokito.Brand
 import com.movtery.zalithlauncher.R
 import com.movtery.zalithlauncher.setting.AllSettings
 import com.movtery.zalithlauncher.setting.enums.OptimizationMode
@@ -243,7 +243,7 @@ fun TokitoNewsCard() {
         Text(
             text = stringResource(
                 R.string.tokito_news_card_summary,
-                BuildConfig.VERSION_NAME.substringBefore("-")
+                Brand.versionLabel
             ),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant

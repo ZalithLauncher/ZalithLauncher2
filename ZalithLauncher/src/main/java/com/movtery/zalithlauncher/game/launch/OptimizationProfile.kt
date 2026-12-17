@@ -33,12 +33,12 @@ private const val TAG = "OptimizationProfile"
  * Everything here is on the side of the launcher and of the phone. **Nothing is written in the options of
  * the game** (`options.txt`): the render distance, the shaders and the graphics stay as the player chose.
  *
- * - **FPS governor** (see [FpsGovernor]): frame limiter of the launcher in steps of 10 FPS, lowered when the
- *   phone gets hot or cannot hold the FPS, raised again when it can; the screen is put at the same Hz.
+ * - **FPS** (see [FpsGovernor]): nothing locks it. No frame limit (only the one that the player chose in the
+ *   Performance category), the screen at its highest refresh rate, and a safety brake only when the phone is critically hot.
  * - **Sustained performance** while the game runs.
- * - **Shader cache** bigger for the Mesa based renderers (Survival and Brutal).
- * - **Light and fast chunks** (Brutal, or its own switch): JVM arguments that make the garbage collector
- *   pause less, so a chunk that loads does not freeze the game, and more headroom against out of memory.
+ * - **Shader cache** bigger for the Mesa based renderers.
+ * - **Light and fluid chunks** (the strong optimization, or its own switch): priority of the threads of the game, the one
+ *   that draws goes before the ones that build chunks (see [com.movtery.zalithlauncher.tokito.TokitoThreadBoost]).
  *
  * How many FPS it gives depends on the phone and on what is the bottleneck of it (CPU, GPU or memory).
  */
@@ -70,45 +70,25 @@ object OptimizationProfile {
     }
 
     /**
-     * JVM arguments of the optimization modes. They are only added when the player did not set the same thing,
-     * and `IgnoreUnrecognizedVMOptions` makes the JVM skip an option that it does not know (the JVMs of the
-     * launcher are not all the same).
+     * JVM arguments of the optimization. Only `IgnoreUnrecognizedVMOptions` is added (it makes the JVM skip an option that
+     * it does not know: the JVMs of the launcher are not all the same). The garbage collector is NOT tuned any more:
+     * "light and fluid chunks" is done with the priority of the threads of the game (see
+     * [com.movtery.zalithlauncher.tokito.TokitoThreadBoost]), not with JVM arguments.
      *
      * - **Fast boot** (its own switch, on by default): the check of the game files is skipped when the same version
      *   was checked without problems in the last days (see [com.movtery.zalithlauncher.tokito.TokitoFastBoot]).
-     * - **Light and fast chunks:** the G1 garbage collector tuned for short pauses. A chunk that loads makes a lot
-     *   of short lived objects; with these settings the collector cleans them in small bites, so the game does not
-     *   freeze (and the FPS does not fall) at the moment a chunk arrives.
      */
     fun applyJvmArgs(args: MutableList<String>) {
         val mode = currentMode()
-        val light = lightChunks(mode)
         val fastBoot = AllSettings.tokitoFastBoot.getValue()
-        if (!mode.isActive && !light && !fastBoot) return
+        if (!mode.isActive && !fastBoot) return
         fun has(prefix: String) = args.any { it.startsWith(prefix) }
 
         if (!has("-XX:+IgnoreUnrecognizedVMOptions") && !has("-XX:-IgnoreUnrecognizedVMOptions")) {
             args.add("-XX:+IgnoreUnrecognizedVMOptions")
         }
-
-        // The fast boot does NOT turn the bytecode verifier off any more (-XX:-BytecodeVerificationRemote): with it
-        // off, a mod with a bad class makes the JVM crash for real instead of showing a normal error, and that was
-        // one of the crashes reported while playing. What stays of the fast boot is the skipped file check.
-
-        if (!light) return
-        // "Light and fast chunks": only options that every JVM of the launcher understands and that cannot make the
-        // game crash. The old "server style" set (IHOP 20, tenuring 1, survivor ratio 32, mixed GC targets...) was
-        // removed: on a phone it kept the collector working all the time and took CPU from the render thread.
-        if (!has("-XX:+UseG1GC") && !has("-XX:+UseSerialGC") && !has("-XX:+UseParallelGC") &&
-            !has("-XX:+UseZGC") && !has("-XX:+UseShenandoahGC") && !has("-XX:+UseConcMarkSweepGC")
-        ) {
-            args.add("-XX:+UseG1GC") // short pauses (the default collector of Java 8 pauses for long)
-        }
-        if (!has("-XX:MaxGCPauseMillis")) args.add("-XX:MaxGCPauseMillis=50") // pause goal of the collector (default 200)
-        if (!has("-XX:+ParallelRefProcEnabled") && !has("-XX:-ParallelRefProcEnabled")) {
-            args.add("-XX:+ParallelRefProcEnabled") // cleans references in parallel: shorter pauses
-        }
-        Logger.info(TAG, "Light and fast chunks: JVM arguments added")
+        // The fast boot does NOT turn the bytecode verifier off (-XX:-BytecodeVerificationRemote): with it off, a mod with
+        // a bad class makes the JVM crash for real instead of showing a normal error. What stays of it is the skipped file check.
     }
 
     /**

@@ -469,17 +469,12 @@ private fun FluidCard() {
             fontWeight = FontWeight.Bold
         )
         CaptureSwitchRow(
-            text = stringResource(R.string.plag_adaptive_fps_title),
-            checked = AllSettings.plagAdaptiveFps.state,
-            onChange = { AllSettings.plagAdaptiveFps.save(it) }
-        )
-        CaptureSwitchRow(
             text = stringResource(R.string.plag_adaptive_ui_title),
             checked = AllSettings.plagAdaptiveUi.state,
             onChange = { AllSettings.plagAdaptiveUi.save(it) }
         )
         Text(
-            text = stringResource(R.string.plag_adaptive_fps_summary),
+            text = stringResource(R.string.plag_adaptive_ui_summary),
             style = MaterialTheme.typography.bodySmall,
             color = cs.onSurfaceVariant
         )

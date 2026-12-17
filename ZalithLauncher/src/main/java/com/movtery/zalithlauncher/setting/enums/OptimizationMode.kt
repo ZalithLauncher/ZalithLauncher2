@@ -32,10 +32,9 @@ import com.movtery.zalithlauncher.R
  * the launcher moves them to [BRUTAL] the first time r0.0.2 starts (see `SettingsInitializer`).
  *
  * - [OFF]: nothing is changed.
- * - [BRUTAL] (the strong optimization): the FPS limit moves in steps of 10 with the heat of the phone and with what
- *   the phone really holds, and the screen follows it (same Hz as the FPS); sustained performance; bigger shader
- *   cache; light and fast chunks (JVM tuned so a chunk that loads does not freeze or crash the game); and the game
- *   drops to a low FPS while it is in the background.
+ * - [BRUTAL] (the strong optimization): nothing locks the FPS (no limit, the screen at its highest refresh rate, only
+ *   a safety brake when the phone is critically hot); sustained performance; bigger shader cache; light and fluid
+ *   chunks (priority of the threads of the game); and the game drops to a low FPS while it is in the background.
  * - [PVP], [SURVIVAL] and [LIVE]: old modes, kept only for old settings.
  *
  * @param labelRes full name of the mode
@@ -53,7 +52,7 @@ enum class OptimizationMode(
     BRUTAL(R.string.tokito_opt_brutal, R.string.tokito_opt_chip_brutal, R.string.tokito_opt_brutal_desc),
     LIVE(R.string.tokito_opt_live, R.string.tokito_opt_chip_live, R.string.tokito_opt_live_desc);
 
-    /** The FPS governor (limit in steps of 10, heat and real FPS) runs while the game is open */
+    /** The FPS governor (no lock, only the safety brake for heat and the background) runs while the game is open */
     val limitsFps: Boolean get() = this != OFF
 
     /** Highest FPS of the governor: Survival is calmer (90) and Live stays where the video encoder of the phone follows (60) */
@@ -70,7 +69,7 @@ enum class OptimizationMode(
     /** Bigger shader cache for the Mesa based renderers */
     val growsShaderCache: Boolean get() = this == SURVIVAL || this == BRUTAL || this == LIVE
 
-    /** Light and fast chunks: JVM tuned against freezes and crashes when a chunk loads */
+    /** Light and fluid chunks: priority of the threads of the game, so a chunk that loads takes less from the FPS */
     val includesLightChunks: Boolean get() = this == BRUTAL || this == LIVE
 
     /** While the game is in the background the limit drops to 10 FPS (less heat and battery) and comes back when it returns */

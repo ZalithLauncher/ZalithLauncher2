@@ -166,6 +166,48 @@ fun LightChunksRow(
 }
 
 /**
+ * Plag Launcher: the switch of the strong optimization (the only one: it is the old Brutal profile). Off = no optimization.
+ */
+@Composable
+fun StrongOptimizationRow(
+    mode: OptimizationMode,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.large)
+            .clickable {
+                AllSettings.launcherOptimizationMode.save(
+                    if (mode.isActive) OptimizationMode.OFF else OptimizationMode.BRUTAL
+                )
+            }
+            .padding(horizontal = 8.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = stringResource(R.string.plag_opt_strong),
+                style = MaterialTheme.typography.titleSmall
+            )
+            Text(
+                text = stringResource(R.string.plag_opt_strong_desc),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Switch(
+            checked = mode.isActive,
+            onCheckedChange = null
+        )
+    }
+}
+
+/**
  * Tokito Launcher: the benchmark of the device, in its own tab. When it runs, the FPS goes up and down live
  * (red under 60 FPS, yellow from 60, green from 100, rainbow from 200) and the bars show the last readings.
  * It runs when the player taps the button, and can be run again at any time.
@@ -366,10 +408,8 @@ fun OptimizationPanel(modifier: Modifier = Modifier) {
             )
         }
         if (tab == 0) {
-            OptimizationModeList(
-                selected = mode,
-                onSelect = { TokitoStream.chooseMode(it) }
-            )
+            //Plag Launcher: one strong optimization (the modes Live, PVP, Survival and Brutal are gone from the menus)
+            StrongOptimizationRow(mode = mode)
             HorizontalDivider()
             LightChunksRow(mode = mode)
         } else {

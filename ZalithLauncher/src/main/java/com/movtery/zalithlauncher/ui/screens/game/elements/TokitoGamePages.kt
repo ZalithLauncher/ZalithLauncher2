@@ -451,7 +451,11 @@ internal fun LiveStatus(mode: OptimizationMode) {
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        StatPill(Modifier.weight(1f), stringResource(R.string.perf_stat_fps), FpsGovernorState.targetFps.toString())
+        StatPill(
+            Modifier.weight(1f),
+            stringResource(R.string.perf_stat_fps),
+            if (FpsGovernorState.targetFps > 0) FpsGovernorState.targetFps.toString() else stringResource(R.string.perf_fps_unlimited)
+        )
         StatPill(Modifier.weight(1f), stringResource(R.string.perf_stat_hz), FpsGovernorState.displayHz.toString() + " Hz")
         StatPill(Modifier.weight(1.2f), stringResource(R.string.perf_stat_heat), heatName, heatColor)
     }

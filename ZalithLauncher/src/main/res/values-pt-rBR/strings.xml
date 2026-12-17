@@ -1556,7 +1556,7 @@
 
     <!-- Tokito Launcher: barra lateral, painel de novidades e tela de entrada -->
     <string name="tokito_rail_home">Início</string>
-    <string name="tokito_rail_versions">Versões</string>
+    <string name="tokito_rail_versions">Versão</string>
     <string name="tokito_rail_download">Baixar</string>
     <string name="tokito_rail_mods">Mods</string>
     <string name="tokito_rail_textures">Texturas</string>
@@ -1775,7 +1775,7 @@
     <string name="tokito_bench_tier_0">fraco</string>
     <string name="tokito_bench_tier_1">médio</string>
     <string name="tokito_bench_tier_2">forte</string>
-    <string name="tokito_game_status">%1$s: limite %2$d FPS, tela %3$d Hz, calor %4$s</string>
+    <string name="tokito_game_status">%1$s: limite %2$s, tela %3$d Hz, calor %4$s</string>
     <string name="tokito_heat_0">frio</string>
     <string name="tokito_heat_1">morno</string>
     <string name="tokito_heat_2">quente</string>
@@ -1793,8 +1793,8 @@
     <string name="tokito_skins_search_badname">Use de 3 a 16 letras, números ou underline.</string>
     <string name="tokito_skins_search_error">Não deu para pesquisar agora. Veja sua internet e tente de novo.</string>
     <string name="tokito_skins_keep">Guardar</string>
-    <string name="tokito_opt_title">Modos de otimização</string>
-    <string name="tokito_opt_summary">Os modos trabalham no launcher e no celular: limitador de FPS, taxa de atualização da tela, calor, cache de shaders e JVM. Eles não mexem nas opções de dentro do jogo: distância de renderização, shaders e gráficos ficam como você escolheu. Quantos FPS você ganha depende do celular: não existe um número fixo garantido.</string>
+    <string name="tokito_opt_title">Otimização</string>
+    <string name="tokito_opt_summary">Uma otimização forte, ligada por padrão. Ela trabalha no launcher e no celular: nada trava o seu FPS, a tela fica no Hz máximo, o calor é vigiado e a thread que desenha o jogo ganha prioridade. Não mexe nas opções de dentro do jogo: distância de renderização, shaders e gráficos ficam como você escolheu. Quantos FPS você ganha depende do celular: não existe um número fixo garantido.</string>
     <string name="tokito_opt_off">Desligado</string>
     <string name="tokito_opt_off_desc">O jogo roda com as suas próprias opções.</string>
     <string name="tokito_opt_pvp">Modo PVP</string>
@@ -1802,14 +1802,14 @@
     <string name="tokito_opt_survival">Modo Survival</string>
     <string name="tokito_opt_survival_desc">O mesmo controle de FPS, mais calmo (nunca pede mais de 90 FPS). Calibra o FPS fora do jogo (guarda o que o celular segurou e começa dali na próxima vez), mantém um cache de shaders maior e, com o jogo em segundo plano, cai para 10 FPS para esquentar menos. Feito para jogar por horas.</string>
     <string name="tokito_opt_brutal">Otimização forte</string>
-    <string name="tokito_opt_brutal_desc">Junta tudo dos outros modos mais as chunks leves e fluidas: a JVM é ajustada para as pausas do coletor de lixo serem curtas, assim uma chunk que carrega não trava nem derruba o jogo. Não muda a distância de renderização nem nenhuma opção do jogo. O porém: o celular trabalha mais e pode esquentar.</string>
+    <string name="tokito_opt_brutal_desc">Nada trava o FPS, a tela fica no Hz máximo, a thread que desenha o jogo ganha prioridade sobre as que montam chunks e o cache de shaders é maior. Não muda a distância de renderização nem nenhuma opção do jogo. O porém: o celular trabalha mais e pode esquentar.</string>
     <string name="tokito_opt_chip_off">Otimizar</string>
     <string name="tokito_opt_chip_pvp">PVP</string>
     <string name="tokito_opt_chip_survival">Survival</string>
     <string name="tokito_opt_chip_brutal">FORTE</string>
     <string name="tokito_light_chunks_title">Chunks leves e fluidas</string>
-    <string name="tokito_light_chunks_summary">Ajusta a JVM (pausas curtas do coletor de lixo e limpeza de classes que não são usadas) para uma chunk que carrega não travar nem derrubar o jogo. Não muda nenhuma opção de dentro do jogo. Já faz parte do Brutal.</string>
-    <string name="tokito_light_chunks_included">Já faz parte do modo Brutal.</string>
+    <string name="tokito_light_chunks_summary">Dá prioridade à thread que desenha o jogo sobre as que montam as chunks, então uma chunk que carrega tira menos FPS. Não muda flags do Java nem opção de dentro do jogo. Já faz parte da otimização forte.</string>
+    <string name="tokito_light_chunks_included">Já faz parte da otimização forte.</string>
     <string name="stream_title">Painel de Stream</string>
     <string name="stream_intro">Faça a sua live (TikTok, YouTube ou Twitch) mais leve e com mais FPS, e fale numa call do Discord ou no jogo. O vídeo em si é enviado pelo app da plataforma; o Plag mantém o jogo estável enquanto isso.</string>
     <string name="stream_platforms">Plataformas</string>
@@ -1855,10 +1855,10 @@
     <string name="stream_voice_ingame">Voz no jogo: mods de chat de voz (como o Simple Voice Chat) precisam do mod no jogo e no servidor, e o microfone do celular precisa funcionar dentro do jogo. Isso depende do mod e do seu celular, então teste antes da live.</string>
     <string name="stream_find_voice_mod">Procurar um mod de voz</string>
     <string name="stream_game_note">Para falar enquanto joga, entre numa call do Discord antes de abrir o jogo, ou use um mod de voz. O Modo Live se escolhe no painel de Stream da tela inicial, antes de abrir o jogo.</string>
-    <string name="tokito_danger_toast">Seu celular está em perigo: está muito quente ou não aguenta 60 FPS. Abaixe os gráficos ou dê uma pausa.</string>
+    <string name="tokito_danger_toast">Seu celular está em perigo: está muito quente. Abaixe os gráficos ou dê uma pausa.</string>
     <string name="tokito_sync_hz_title">Hz igual ao FPS</string>
     <string name="tokito_sync_hz_summary">A tela usa o mesmo Hz do limite de FPS do modo, o que deixa o FPS cravado. Desligado: a tela fica no Hz normal.</string>
-    <string name="tokito_opt_tab_modes">Modos</string>
+    <string name="tokito_opt_tab_modes">Otimização</string>
     <string name="tokito_opt_tab_bench">Benchmark</string>
     <string name="tokito_bench_phase_cpu">Processador</string>
     <string name="tokito_bench_phase_gpu">Placa de vídeo</string>
@@ -2250,7 +2250,7 @@
     <string name="perf_stat_fps">Limite de FPS</string>
     <string name="perf_stat_hz">Tela</string>
     <string name="perf_stat_heat">Calor</string>
-    <string name="perf_status_off">Nenhum modo de otimização ligado: o jogo usa os FPS que conseguir.</string>
+    <string name="perf_status_off">A otimização forte está desligada: o jogo usa os FPS que conseguir.</string>
     <string name="perf_hardware_title">Este celular</string>
     <string name="perf_hw_device">Aparelho</string>
     <string name="perf_hw_chip">Chip</string>
@@ -2370,8 +2370,8 @@
     <string name="perf_maxfps_summary">Sem limite de quadros, VSync desligado e a maior taxa de atualização que o celular pode pedir. Esquenta mais. Exclui o Modo de Bateria.</string>
     <string name="perf_touch_title">Toque sem atraso</string>
     <string name="perf_touch_summary">O Android entrega os toques assim que acontecem, sem agrupar com os quadros da tela. A câmera e os botões respondem um pouco mais rápido.</string>
-    <string name="perf_chunks_title">Carregamento fluido de chunks</string>
-    <string name="perf_chunks_summary">Chunks leves e fluidos: o Java do jogo é ajustado contra travadas quando um chunk carrega. É a mesma opção de \"Chunks leves\".</string>
+    <string name="perf_chunks_title">Chunks leves e fluidas</string>
+    <string name="perf_chunks_summary">A thread que desenha o jogo ganha prioridade sobre as threads que montam as chunks, então o FPS cai menos quando uma chunk carrega. Nenhuma opção do Java é mudada. Num celular fraco as chunks podem aparecer um pouco mais tarde. É a mesma opção de Chunks leves e fluidas.</string>
     <string name="perf_adpf_title">Dicas de desempenho do Android (ADPF)</string>
     <string name="perf_adpf_summary">Conta ao sistema quais threads desenham o jogo e quanto um quadro deve levar, para ele subir a velocidade quando o jogo atrasa. É só uma dica: o sistema pode ignorar.</string>
     <string name="perf_adpf_unsupported">Precisa do Android 12 ou mais novo.</string>
@@ -2469,8 +2469,6 @@
     <string name="plag_fluid_title">Fluidez e adaptação</string>
     <string name="plag_adaptive_ui_title">Launcher adaptativo</string>
     <string name="plag_adaptive_ui_summary">O launcher roda no Hz máximo da tela. Quando dá um lag curto, ele segura por um instante (menos de 1 segundo) só as cores que correm nas bordas, para o aparelho respirar, e elas continuam de onde pararam. Nada é desligado: o fundo animado, o desfoque e as chamas ficam iguais.</string>
-    <string name="plag_adaptive_fps_title">FPS adaptativo no jogo</string>
-    <string name="plag_adaptive_fps_summary">Mantém o FPS estável: acompanha o calor e o que o aparelho realmente segura, e prefere uma taxa que divide o Hz da tela (120 Hz: 120 ou 60) para a mira não ter tranco. Funciona sem nenhum modo de otimização ligado.</string>
     <string name="plag_bg_saturation_title">Saturação do fundo</string>
     <string name="plag_bg_saturation_summary">Cores do vídeo, GIF ou imagem do fundo. 100 deixa como o arquivo é.</string>
     <string name="plag_bg_brightness_title">Brilho do fundo</string>
@@ -2558,7 +2556,7 @@
     <string name="music_island_launcher_only">Isto só pode ser feito no launcher, fora do jogo.</string>
     <string name="plag_opt_title">Otimização</string>
     <string name="plag_opt_strong">Otimização forte (automática)</string>
-    <string name="plag_opt_strong_desc">Fica sempre ligada sozinha: o limite de FPS anda de 10 em 10 conforme o calor do celular, pede desempenho sustentado, usa um cache de shaders maior, deixa as chunks leves (JVM ajustada contra travadas) e o jogo gasta menos quando fica em segundo plano. Nunca muda uma opção de dentro do jogo. O porém: o celular trabalha mais e pode esquentar. Desligue se o seu esquentar demais.</string>
+    <string name="plag_opt_strong_desc">Fica sempre ligada sozinha: nada trava o seu FPS (sem limite, e a tela fica no Hz máximo), pede desempenho sustentado, a thread que desenha o jogo ganha prioridade, o cache de shaders é maior e o jogo gasta menos quando fica em segundo plano. O único freio é o de segurança: quando o celular chega numa temperatura crítica. Nunca muda uma opção de dentro do jogo. O porém: o celular trabalha mais e pode esquentar. Desligue se o seu esquentar demais.</string>
     <string name="tokito_rail_folder">Pasta</string>
     <string name="tokito_rail_import_jar">Importar Jar</string>
     <string name="plag_import_jar_not_jar">Escolha um arquivo .jar</string>

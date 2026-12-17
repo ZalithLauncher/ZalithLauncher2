@@ -34,6 +34,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import com.movtery.zalithlauncher.BuildConfig
+import com.movtery.zalithlauncher.tokito.Brand
 import com.movtery.zalithlauncher.R
 import com.movtery.zalithlauncher.setting.AllSettings
 import com.movtery.zalithlauncher.tokito.TokitoNotice
@@ -113,7 +114,7 @@ fun TokitoNoticeHost(isVisible: Boolean) {
 fun TokitoWhatsNewDialog(onDismiss: () -> Unit) {
     val context = LocalContext.current
     SimpleAlertDialog(
-        title = stringResource(R.string.tokito_whatsnew_title, BuildConfig.VERSION_NAME.substringBefore("-")),
+        title = stringResource(R.string.tokito_whatsnew_title, Brand.versionLabel),
         text = {
             Text(
                 text = stringResource(R.string.tokito_whatsnew_body),
@@ -183,7 +184,7 @@ private fun TokitoNoticeDialog(
  * that the launcher was updated.
  */
 fun shareTokitoAnnouncement(context: Context) {
-    val text = context.getString(R.string.tokito_announce_text, BuildConfig.VERSION_NAME.substringBefore("-"))
+    val text = context.getString(R.string.tokito_announce_text, Brand.versionLabel)
     val send = Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"
         putExtra(Intent.EXTRA_TEXT, text)

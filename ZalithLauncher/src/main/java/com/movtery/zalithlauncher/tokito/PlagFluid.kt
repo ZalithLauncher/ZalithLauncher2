@@ -40,8 +40,8 @@ private const val TAG = "PlagFluid"
 /**
  * Plag Launcher: the launcher is fluid and adapts to the phone.
  *
- * - **Refresh rate:** the screens of the launcher ask for the highest refresh rate that the screen has (the old
- *   code locked them to 60 Hz). It follows the "Request max refresh rate" switch. The game has its own policy.
+ * - **Refresh rate:** the launcher independently asks Android for the highest refresh rate available at the current
+ *   resolution. The game's refresh-rate policy remains controlled by its own setting.
  * - **Short-lag relief:** the window tells how long every frame took ([FrameMetrics]). When a few frames in a row are
  *   slower than the refresh rate allows (a short lag: a screen that opens, a list that loads, an image that is
  *   decoded), the animations that move on their own (the flowing colors of the borders and the hue of the theme) are
@@ -88,25 +88,25 @@ object PlagFluid {
         cooldownUntil = SystemClock.elapsedRealtime() + COOLDOWN_MS
     }
 
-    /** Highest refresh rate request for the window of the launcher (the same-resolution modes only) */
+    /** Highest refresh rate request for the launcher window, independent of the game's FPS/Hz settings. */
     fun applyMaxHz(activity: Activity) {
         runCatching {
+            val shown = displayOf(activity) ?: return
+            val best = DisplayRates.sameResolutionModes(shown)
+                .maxByOrNull { mode -> mode.refreshRate } ?: return
             val window = activity.window
             val attributes = window.attributes
-            if (!AllSettings.requestMaxRefreshRate.getValue()) {
-                if (attributes.preferredDisplayModeId != 0) {
-                    attributes.preferredDisplayModeId = 0
-                    window.attributes = attributes
-                }
-            } else {
-                val shown = displayOf(activity)
-                val best = shown?.let { DisplayRates.sameResolutionModes(it).maxByOrNull { mode -> mode.refreshRate } }
-                if (best != null && attributes.preferredDisplayModeId != best.modeId) {
-                    attributes.preferredDisplayModeId = best.modeId
-                    window.attributes = attributes
-                }
+            val targetRate = best.refreshRate
+            if (
+                attributes.preferredDisplayModeId != best.modeId ||
+                attributes.preferredRefreshRate != targetRate
+            ) {
+                attributes.preferredDisplayModeId = best.modeId
+                // Also state the rate explicitly; Android may otherwise retain a previous app's preferred rate.
+                attributes.preferredRefreshRate = targetRate
+                window.attributes = attributes
             }
-        }.onFailure { Logger.warning(TAG, "Could not ask for the refresh rate", it) }
+        }.onFailure { Logger.warning(TAG, "Could not ask for the device's highest refresh rate", it) }
     }
 
     /** Starts to watch the frames of this window (the activity of the launcher) and asks for the highest refresh rate */

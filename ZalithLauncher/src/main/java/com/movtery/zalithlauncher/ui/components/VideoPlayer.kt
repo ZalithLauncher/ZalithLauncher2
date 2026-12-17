@@ -74,10 +74,12 @@ fun VideoPlayer(
     resizeMode: Int = AspectRatioFrameLayout.RESIZE_MODE_ZOOM,
     refreshTrigger: Any? = null,
     colorAdjust: Boolean = false,
+    preparedPlayer: ExoPlayer? = null,
     onEnded: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
-    val player = remember {
+    val player = remember(preparedPlayer) {
+        if (preparedPlayer != null) return@remember preparedPlayer
         val renderersFactory = DefaultRenderersFactory(context)
             .setEnableDecoderFallback(true) //开启解码器 fallback
 
@@ -109,10 +111,12 @@ fun VideoPlayer(
         }
     }
 
-    LaunchedEffect(videoUri, refreshTrigger) {
-        val mediaItem = MediaItem.fromUri(videoUri)
-        player.setMediaItem(mediaItem)
-        player.prepare()
+    LaunchedEffect(videoUri, refreshTrigger, preparedPlayer) {
+        if (preparedPlayer == null) {
+            val mediaItem = MediaItem.fromUri(videoUri)
+            player.setMediaItem(mediaItem)
+            player.prepare()
+        }
     }
 
     //Plag Launcher: the video stops on its frame only at the lightest level of the adaptive launcher (see PlagFluid)

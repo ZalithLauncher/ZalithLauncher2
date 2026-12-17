@@ -18,6 +18,7 @@
 
 package com.movtery.zalithlauncher.ui.components
 
+import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.annotation.OptIn
@@ -38,7 +39,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.DefaultRenderersFactory
+import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
 import com.movtery.zalithlauncher.R
 import com.movtery.zalithlauncher.setting.AllSettings
@@ -67,6 +73,46 @@ object PlagIntro {
      * cannot play: it must never block anybody.
      */
     const val HARD_LIMIT_MS = 7000L
+
+    @Volatile
+    private var preloadedPlayer: ExoPlayer? = null
+
+    /** Prepare the bundled video while startup checks run; no network or download is involved. */
+    fun preload(context: Context) {
+        if (!AllSettings.plagIntroVideo.getValue() || handledInProcess) return
+        synchronized(this) {
+            if (preloadedPlayer != null) return
+            runCatching {
+                val appContext = context.applicationContext
+                val uri = Uri.parse("android.resource://${appContext.packageName}/${R.raw.plag_intro}")
+                val audioAttributes = AudioAttributes.Builder()
+                    .setUsage(C.USAGE_MEDIA)
+                    .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
+                    .build()
+                preloadedPlayer = ExoPlayer.Builder(
+                    appContext,
+                    DefaultRenderersFactory(appContext).setEnableDecoderFallback(true)
+                ).build().apply {
+                    setAudioAttributes(audioAttributes, false)
+                    setVideoChangeFrameRateStrategy(C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_OFF)
+                    repeatMode = androidx.media3.common.Player.REPEAT_MODE_OFF
+                    setMediaItem(MediaItem.fromUri(uri))
+                    prepare()
+                }
+            }
+        }
+    }
+
+    fun takePreloadedPlayer(): ExoPlayer? = synchronized(this) {
+        preloadedPlayer.also { preloadedPlayer = null }
+    }
+
+    fun releasePreloadedPlayer() {
+        synchronized(this) {
+            preloadedPlayer?.release()
+            preloadedPlayer = null
+        }
+    }
 }
 
 /**
@@ -91,6 +137,7 @@ fun PlagIntroOverlay() {
         PlagIntroStage(onDone = { visible = false })
     } else {
         LaunchedEffect(Unit) {
+            PlagIntro.releasePreloadedPlayer()
             TokitoEntry.introFinished.value = true
         }
     }
@@ -100,6 +147,7 @@ fun PlagIntroOverlay() {
 @Composable
 private fun PlagIntroStage(onDone: () -> Unit) {
     val context = LocalContext.current
+    val preparedPlayer = remember { PlagIntro.takePreloadedPlayer() }
     val uri = remember { Uri.parse("android.resource://${context.packageName}/${R.raw.plag_intro}") }
     val sound = AllSettings.plagIntroSound.state
     val fade = remember { Animatable(1f) }
@@ -136,6 +184,7 @@ private fun PlagIntroStage(onDone: () -> Unit) {
             loop = false,
             muted = !sound,
             resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT,
+            preparedPlayer = preparedPlayer,
             onEnded = { leaving = true }
         )
         //on top of the video, so the tap never goes to the player

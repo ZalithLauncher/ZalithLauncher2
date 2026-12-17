@@ -70,6 +70,7 @@ import com.movtery.zalithlauncher.ui.components.PrestigieLaunchAnimation
 import com.movtery.zalithlauncher.ui.components.TokitoDiscordGate
 import com.movtery.zalithlauncher.ui.components.TokitoDriverGuardNotice
 import com.movtery.zalithlauncher.ui.components.PlagFlameOverlay
+import com.movtery.zalithlauncher.ui.components.PlagIntro
 import com.movtery.zalithlauncher.ui.components.PlagIntroOverlay
 import com.movtery.zalithlauncher.ui.components.TokitoEntryOverlay
 import com.movtery.zalithlauncher.ui.components.TokitoMaintenanceHost
@@ -226,6 +227,8 @@ class MainActivity : BaseAppCompatActivity() {
         //Plag Launcher: the screens of the launcher run at the highest refresh rate of the phone (they were locked to 60 Hz),
         //and the launcher lightens its own effects by itself when a frame takes too long (see PlagFluid); the game has its own rate
         PlagFluid.attach(this)
+        //Prepare the bundled intro video immediately, in parallel with startup work, so the first frame is ready when the overlay is composed.
+        if (Brand.isPlag) PlagIntro.preload(applicationContext)
         //处理外部导入
         val isImporting = handleImportIfNeeded(intent)
         //Tokito Launcher: the shop of the TokiAuth Original brings the player back with the license

@@ -26,8 +26,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerIcon
@@ -40,6 +42,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.pointerInteropFilter
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.positionChanged
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
@@ -175,7 +179,26 @@ internal fun TouchpadLayout(
     val buttons = physicalButtons ?: remember {
         MouseButtonState { button, pressed -> currentMouseButton(button, pressed) }
     }
-    val input = remember(buttons) { AndroidMouseInputAdapter(buttons) { currentMouse() } }
+    val currentMouseMove by rememberUpdatedState(onMouseMove)
+    var mouseLayer by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val input = remember(buttons, view) {
+        AndroidMouseInputAdapter(
+            buttons = buttons,
+            onMouse = { currentMouse() },
+            positionForPress = { x, y ->
+                val layer = mouseLayer
+                if (view.hasPointerCapture() || layer == null || !layer.isAttached) {
+                    false
+                } else {
+                    val local = layer.windowToLocal(Offset(x, y))
+                    val inside = local.x >= 0 && local.x < layer.size.width &&
+                        local.y >= 0 && local.y < layer.size.height
+                    if (inside) currentMouseMove(local, false)
+                    inside
+                }
+            }
+        )
+    }
 
     val composeFocusCount by SdlBridge.composeFocus.collectAsStateWithLifecycle()
 
@@ -198,6 +221,7 @@ internal fun TouchpadLayout(
 
     FocusableBox(
         modifier = modifier
+            .onGloballyPositioned { mouseLayer = it }
             .hoverable(interactionSource)
             .pointerHoverIcon(pointerIcon)
             .pointerInput(*inputChange) {
@@ -493,19 +517,17 @@ internal fun TouchpadLayout(
                 if (!event.isFromSource(InputDevice.SOURCE_MOUSE) && !stylus) return@pointerInteropFilter false
 
                 onMouse()
-                if (event.actionMasked == MotionEvent.ACTION_DOWN) {
-                    onMouseMove(Offset(event.x, event.y), false)
+                // MOVE 可能是首个带按键状态的事件，先更新游戏坐标再派发按键。
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE, MotionEvent.ACTION_HOVER_MOVE ->
+                        onMouseMove(Offset(event.x, event.y), false)
                 }
                 if (stylus) {
                     input.onStylus(event)
                 } else {
                     input.onButtons(event)
                 }
-                when (event.actionMasked) {
-                    MotionEvent.ACTION_MOVE, MotionEvent.ACTION_HOVER_MOVE ->
-                        onMouseMove(Offset(event.x, event.y), false)
-                    MotionEvent.ACTION_SCROLL -> onMouseScroll(event.mouseScroll())
-                }
+                if (event.actionMasked == MotionEvent.ACTION_SCROLL) onMouseScroll(event.mouseScroll())
                 true
             },
         requestKey = requestFocusKey to composeFocusCount,
@@ -524,7 +546,6 @@ internal fun TouchpadLayout(
         capture.setCaptureRequested(requestPointerCapture)
     }
 
-    val currentMouseMove by rememberUpdatedState(onMouseMove)
     val currentMouseScroll by rememberUpdatedState(onMouseScroll)
     DisposableEffect(view, capture, input, requestPointerCapture) {
         //触控板事件的 x/y 是手指在触控板表面的绝对坐标，不能直接当作位移；

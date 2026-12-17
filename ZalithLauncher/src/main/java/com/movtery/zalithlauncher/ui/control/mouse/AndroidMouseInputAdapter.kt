@@ -60,8 +60,27 @@ internal fun mouseKeyButton(source: Int, deviceSources: Int, keyCode: Int, scanC
 /** 只读取当前回调内的 Android 事件，按键状态和兼容策略由游戏会话持有。 */
 internal class AndroidMouseInputAdapter(
     private val buttons: CapturedMouseButtons,
-    private val onMouse: () -> Unit = {}
+    private val onMouse: () -> Unit = {},
+    private val positionForPress: (x: Float, y: Float) -> Boolean = { _, _ -> true }
 ) {
+    private val outsideGame = mutableSetOf<Int>()
+
+    /** 只有其他控件消费的鼠标手势才需要屏蔽后续的独立按键事件。 */
+    inline fun dispatchWindowTouch(event: MotionEvent, dispatch: () -> Boolean): Boolean {
+        val action = event.actionMasked
+        if (action != MotionEvent.ACTION_DOWN && action != MotionEvent.ACTION_UP &&
+            action != MotionEvent.ACTION_CANCEL
+        ) return dispatch()
+        if (!event.source.isMouseSource()) return dispatch()
+
+        // 分发期间命中游戏鼠标层时，onButtons 会移除标记。
+        val id = event.deviceId
+        if (action == MotionEvent.ACTION_DOWN) outsideGame.add(id)
+        val handled = dispatch()
+        if (!handled || action != MotionEvent.ACTION_DOWN) outsideGame.remove(id)
+        return handled
+    }
+
     fun onKey(event: KeyEvent): Boolean {
         if (event.keyCode != KeyEvent.KEYCODE_BACK && event.keyCode != KeyEvent.KEYCODE_FORWARD) return false
         if (event.action != KeyEvent.ACTION_DOWN && event.action != KeyEvent.ACTION_UP) return false
@@ -74,21 +93,29 @@ internal class AndroidMouseInputAdapter(
         return true
     }
 
-    /** 侧键不会触发普通的触摸 DOWN，未捕获时由 Activity 直接接收。 */
+    /** 未捕获时，独立的按键事件不一定能到达 Compose 的触摸回调。 */
     fun onGenericMotion(event: MotionEvent): Boolean {
-        if (!event.source.isMouseSource()) return false
-        if (event.actionMasked != MotionEvent.ACTION_BUTTON_PRESS &&
-            event.actionMasked != MotionEvent.ACTION_BUTTON_RELEASE
-        ) return false
-        if (event.actionButton != MotionEvent.BUTTON_BACK && event.actionButton != MotionEvent.BUTTON_FORWARD) {
-            return false
+        val action = event.actionMasked
+        if (action != MotionEvent.ACTION_BUTTON_PRESS && action != MotionEvent.ACTION_BUTTON_RELEASE) return false
+        if (!event.source.isMouseSource() || event.deviceId in outsideGame) return false
+        when (event.actionButton) {
+            MotionEvent.BUTTON_PRIMARY, MotionEvent.BUTTON_SECONDARY, MotionEvent.BUTTON_TERTIARY,
+            MotionEvent.BUTTON_BACK, MotionEvent.BUTTON_FORWARD -> Unit
+            else -> return false
         }
+
+        // 单独的 PRESS 也需要先定位。拖出游戏区域后仍须接收 RELEASE。
+        if (action == MotionEvent.ACTION_BUTTON_PRESS && event.isFromSource(InputDevice.SOURCE_MOUSE) &&
+            !positionForPress(event.x, event.y)
+        ) return false
+
         onMouse()
         onButtons(event)
         return true
     }
 
     fun onButtons(event: MotionEvent) {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) outsideGame.remove(event.deviceId)
         buttons.onEvent(event.actionMasked, event.actionButton, event.buttonState, deviceId = event.deviceId)
     }
 
@@ -105,9 +132,15 @@ internal class AndroidMouseInputAdapter(
         }
     }
 
-    fun removeDevice(deviceId: Int) = buttons.removeDevice(deviceId)
+    fun removeDevice(deviceId: Int) {
+        outsideGame.remove(deviceId)
+        buttons.removeDevice(deviceId)
+    }
 
-    fun reset() = buttons.reset()
+    fun reset() {
+        outsideGame.clear()
+        buttons.reset()
+    }
 }
 
 internal fun MotionEvent.mouseDelta(): Offset {

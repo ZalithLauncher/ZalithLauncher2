@@ -951,6 +951,11 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener {
         mouseCapture?.onCaptureChanged(hasCapture)
     }
 
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        val input = mouseCapture?.activeGameInput ?: return super.dispatchTouchEvent(event)
+        return input.dispatchWindowTouch(event) { super.dispatchTouchEvent(event) }
+    }
+
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
         if (mouseCapture?.activeGameInput?.onGenericMotion(event) == true) return true
         return super.dispatchGenericMotionEvent(event)

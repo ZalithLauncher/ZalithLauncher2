@@ -32,6 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
@@ -61,6 +62,9 @@ import com.movtery.zalithlauncher.tokito.TokitoPerf
  * @param muted 是否开启静音
  * @param volume 音量
  * @param colorAdjust Plag Launcher: the video of the background gets the saturation, brightness and contrast sliders of the settings
+ * @param useSurfaceView Plag OverFix: draws the video on a SurfaceView (the screen compositor shows it, the frames never wait for the
+ *  main thread and the GPU of the app does no work for it). It cannot be blurred, tinted or faded by its parent, so it is for the
+ *  opening video and for the wallpaper without blur and color changes. The default is the TextureView.
  */
 @OptIn(UnstableApi::class)
 @Composable
@@ -74,6 +78,7 @@ fun VideoPlayer(
     resizeMode: Int = AspectRatioFrameLayout.RESIZE_MODE_ZOOM,
     refreshTrigger: Any? = null,
     colorAdjust: Boolean = false,
+    useSurfaceView: Boolean = false,
     preparedPlayer: ExoPlayer? = null,
     onEnded: (() -> Unit)? = null
 ) {
@@ -101,9 +106,10 @@ fun VideoPlayer(
         }
     }
 
-    val playerView = remember {
+    val playerView = remember(useSurfaceView) {
+        val layout = if (useSurfaceView) R.layout.player_surface_view else R.layout.player_texture_view
         val playerView = LayoutInflater.from(context)
-            .inflate(R.layout.player_texture_view, null) as PlayerView
+            .inflate(layout, null) as PlayerView
 
         playerView.apply {
             this.player = player
@@ -158,7 +164,7 @@ fun VideoPlayer(
         val saturation = AllSettings.backgroundSaturation.state
         val brightness = AllSettings.backgroundBrightness.state
         val contrast = AllSettings.backgroundContrast.state
-        LaunchedEffect(saturation, brightness, contrast) {
+        LaunchedEffect(saturation, brightness, contrast, playerView) {
             val surface = playerView.videoSurfaceView
             if (surface is TextureView) {
                 val values = BackgroundLook.values(saturation, brightness, contrast)
@@ -196,8 +202,10 @@ fun VideoPlayer(
         }
     }
 
-    AndroidView(
-        factory = { playerView },
-        modifier = modifier.fillMaxSize()
-    )
+    key(playerView) {
+        AndroidView(
+            factory = { playerView },
+            modifier = modifier.fillMaxSize()
+        )
+    }
 }

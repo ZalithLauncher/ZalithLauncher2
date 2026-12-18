@@ -48,6 +48,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
 import com.movtery.zalithlauncher.R
 import com.movtery.zalithlauncher.setting.AllSettings
+import com.movtery.zalithlauncher.tokito.TokitoPerf
 import com.movtery.zalithlauncher.utils.animation.SwapTimeline
 import kotlinx.coroutines.delay
 
@@ -137,6 +138,9 @@ fun PlagIntroOverlay() {
         mutableStateOf(show)
     }
 
+    //the launcher under the video holds its moving colors still while the video plays
+    LaunchedEffect(visible) { TokitoPerf.introPlaying = visible }
+
     if (visible) {
         PlagIntroStage(onDone = { visible = false })
     } else {
@@ -178,9 +182,11 @@ private fun PlagIntroStage(onDone: () -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .graphicsLayer { alpha = fade.value }
             .background(Color.Black)
     ) {
+        //Plag OverFix: the opening video goes to its own surface (SurfaceView). A TextureView needed the main thread of the
+        //app for every frame, and the launcher is loading under the video, so the video stuttered. The surface is handed
+        //to the screen compositor, and the frames of the video no longer wait for the launcher.
         VideoPlayer(
             videoUri = uri,
             modifier = Modifier.fillMaxSize(),
@@ -189,7 +195,15 @@ private fun PlagIntroStage(onDone: () -> Unit) {
             muted = !sound,
             resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT,
             preparedPlayer = preparedPlayer,
+            useSurfaceView = true,
             onEnded = { leaving = true }
+        )
+        //a video on a surface cannot be faded with its parent, so a black layer over it does the fade out
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer { alpha = 1f - fade.value }
+                .background(Color.Black)
         )
         //on top of the video, so the tap never goes to the player
         Box(

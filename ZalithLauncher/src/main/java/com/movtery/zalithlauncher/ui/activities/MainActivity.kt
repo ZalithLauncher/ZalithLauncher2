@@ -30,6 +30,7 @@ import android.widget.Toast
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -43,6 +44,7 @@ import com.movtery.petlib.PetGazeRouter
 import com.movtery.zalithlauncher.R
 import com.movtery.zalithlauncher.tokito.Brand
 import com.movtery.zalithlauncher.tokito.PlagFluid
+import com.movtery.zalithlauncher.tokito.TokitoPerf
 import com.movtery.zalithlauncher.tokito.TokiAuthLicense
 import com.movtery.zalithlauncher.tokito.music.TokitoMusic
 import com.movtery.zalithlauncher.context.COPY_LABEL_LINK
@@ -465,6 +467,8 @@ class MainActivity : BaseAppCompatActivity() {
                     //启动游戏流程展示
                     val launchFlow by launchGameViewModel.launchFlow.collectAsStateWithLifecycle()
                     val flow = launchFlow
+                    //Plag Launcher: while the game opens, what moves under the launch screen is held still (see TokitoPerf.launching)
+                    LaunchedEffect(flow != null) { TokitoPerf.launching = flow != null }
                     //Tokito Launcher: animation while Minecraft is opening.
                     //Composed before the task dialog so the task list/cancel button stay on top.
                     PrestigieLaunchAnimation(visible = flow != null)

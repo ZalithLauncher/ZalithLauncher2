@@ -88,6 +88,11 @@ import com.movtery.zalithlauncher.game.version.installed.hasVulkanBackend
 import com.movtery.zalithlauncher.game.version.installed.utils.isBiggerVer
 import com.movtery.zalithlauncher.game.version.installed.utils.isLowerVer
 import com.movtery.zalithlauncher.setting.AllSettings
+import com.movtery.zalithlauncher.utils.animation.SwapTimeline
+import com.movtery.zalithlauncher.tokito.Brand
+import com.movtery.zalithlauncher.ui.components.TokitoEntry
+import com.movtery.zalithlauncher.ui.components.PlagIntro
+import com.movtery.zalithlauncher.ui.components.BackgroundLook
 import com.movtery.zalithlauncher.setting.enums.BackgroundBlur
 import com.movtery.zalithlauncher.ui.AndroidStringText
 import com.movtery.zalithlauncher.ui.androidText
@@ -637,6 +642,17 @@ fun Background(
     val layerCapture = !backgroundMode && blur > 0 && opacity < 100 && viewModel.isValid
     val density = LocalDensity.current
 
+    //Plag OverFix: while the opening video plays, the wallpaper video waits (two decoders and a blur at once, under a video that is
+    //already playing, made the opening stutter). It starts when the opening video is over.
+    val introWillPlay = remember {
+        Brand.isPlag && !PlagIntro.handledInProcess && AllSettings.plagIntroVideo.getValue() && !SwapTimeline.isSwapClosed()
+    }
+    val introFinished by TokitoEntry.introFinished.collectAsStateWithLifecycle()
+    val videoReady = !introWillPlay || introFinished
+    //with no blur and no color changes the wallpaper video goes to a SurfaceView: no GPU work of the app and no frame waiting for the UI
+    val colorChanged = BackgroundLook.current() != null
+    val surfaceVideo = !(blur > 0 && opacity < 100) && !colorChanged
+
     Box(
         modifier = modifier
             .then(
@@ -656,13 +672,16 @@ fun Background(
         if (viewModel.isValid) {
             when {
                 viewModel.isVideo && allowVideo -> {
-                    VideoPlayer(
-                        videoUri = Uri.fromFile(viewModel.backgroundFile),
-                        modifier = Modifier.fillMaxSize(),
-                        refreshTrigger = viewModel.refreshTrigger,
-                        volume = AllSettings.videoBackgroundVolume.state / 100f,
-                        colorAdjust = true
-                    )
+                    if (videoReady) {
+                        VideoPlayer(
+                            videoUri = Uri.fromFile(viewModel.backgroundFile),
+                            modifier = Modifier.fillMaxSize(),
+                            refreshTrigger = viewModel.refreshTrigger,
+                            volume = AllSettings.videoBackgroundVolume.state / 100f,
+                            colorAdjust = true,
+                            useSurfaceView = surfaceVideo
+                        )
+                    }
                 }
                 viewModel.isImage -> {
                     val blurred = viewModel.blurredBackground

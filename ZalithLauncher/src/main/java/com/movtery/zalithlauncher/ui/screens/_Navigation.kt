@@ -126,8 +126,10 @@ fun <T : Any> rememberTransitionSpec(): AnimatedContentTransitionScope<Scene<T>>
         // clock left a visible blank pause between screens on slower devices.
         val transform: AnimatedContentTransitionScope<Scene<T>>.() -> ContentTransform = {
             ContentTransform(
-                fadeIn(animationSpec = tween(durationMillis = 90)),
-                fadeOut(animationSpec = tween(durationMillis = 70)),
+                targetContentEnter = fadeIn(animationSpec = tween(durationMillis = 90)),
+                initialContentExit = fadeOut(animationSpec = tween(durationMillis = 70)),
+                //every page fills the same space: no size animation and no clip layer while the pages change
+                sizeTransform = null
             )
         }
         transform

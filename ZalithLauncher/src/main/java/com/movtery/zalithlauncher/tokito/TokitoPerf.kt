@@ -70,10 +70,22 @@ object TokitoPerf {
      * Nothing else changes (the moving background, the blur and the flames stay as they are). It is a state read,
      * so the animations that read it inside their draw scopes change by themselves.
      */
-    fun lightUi(): Boolean = PlagFluid.level >= 1
+    fun lightUi(): Boolean = launching || introPlaying || PlagFluid.level >= 1
 
-    /** The moving background is never stopped by the launcher (kept so the old callers keep working) */
-    fun pauseVideo(): Boolean = false
+    /**
+     * true while the game is being opened: the launch screen covers the launcher, so what moves under it
+     * (the flowing colors, the hero, the background video) is held still and the phone's effort goes to the game
+     */
+    var launching by mutableStateOf(false)
+
+    /** true while the opening video plays over the launcher (the launcher under it holds its moving colors still) */
+    var introPlaying by mutableStateOf(false)
+
+    /**
+     * The moving background is only stopped while the game is being opened (the launch screen covers it);
+     * it comes back by itself when the launch ends. It is never stopped by the adaptive launcher.
+     */
+    fun pauseVideo(): Boolean = launching
 
     private const val SUPER_BACKUP = "tokito_super_backup.txt"
     private const val ABSENT = "~absent~"

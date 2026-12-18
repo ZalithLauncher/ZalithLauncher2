@@ -101,17 +101,34 @@ private fun rememberAnimatedContext(
         index = index,
         extraDelayMillis = extraDelayMillis
     )
-    val alphaProgress = swapAnimateAlphaProgressAsState(
-        isVisible = isVisible,
-        index = index,
-        extraDelayMillis = extraDelayMillis
-    )
-    val distanceScale = swapAnimateDistanceScaleAsState(
-        isVisible = isVisible,
-        index = index
+    //Plag OverFix: the fade and the distance come from the same clock as the movement. Every item used to run three
+    //animations at once (move, fade and distance), and a page has dozens of items: that made page changes heavy.
+    val alphaProgress = remember(progress, isVisible) { AlphaFromProgress(progress, isVisible) }
+    val distanceScale = rememberUpdatedState(
+        newValue = if (isVisible) 1f else SwapTimeline.EXIT_DISTANCE_SCALE
     )
     return remember(progress, alphaProgress, distanceScale) {
         AnimatedContext(progress, alphaProgress, distanceScale, defaultDirection)
+    }
+}
+
+/**
+ * Plag OverFix: the alpha of an item, worked out from its movement (no animation of its own). The item is fully visible
+ * a little before it reaches its place and fades together with the movement when it leaves.
+ */
+private class AlphaFromProgress(
+    private val progress: State<Float>,
+    private val entering: Boolean
+) : State<Float> {
+    override val value: Float
+        get() {
+            val x = progress.value
+            return if (entering) (x / ALPHA_REACH).coerceIn(0f, 1f) else x.coerceIn(0f, 1f)
+        }
+
+    private companion object {
+        /** the item is opaque when the movement is this far */
+        const val ALPHA_REACH = 0.65f
     }
 }
 

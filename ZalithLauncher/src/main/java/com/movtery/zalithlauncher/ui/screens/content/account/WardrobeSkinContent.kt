@@ -402,6 +402,9 @@ private fun SlotCardSurface(
             WardrobeSlotBanner(
                 modifier = Modifier.align(Alignment.BottomCenter),
                 text = slot.ownerName,
+                subText = slot.ownerAccountType?.let { type ->
+                    getAccountTypeName(type)
+                }
             )
         }
 

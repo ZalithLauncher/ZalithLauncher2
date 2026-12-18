@@ -620,6 +620,7 @@ class WardrobeSkinViewModel(
             displayName = owner.username,
             ownerAccountId = owner.uniqueUUID,
             ownerName = owner.username,
+            ownerAccountType = owner.accountType,
             hd = config.hd,
             inUse = inUse
         )

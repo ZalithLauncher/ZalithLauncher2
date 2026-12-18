@@ -233,14 +233,16 @@ fun WardrobeSlotBanner(
                 modifier = Modifier.fillMaxWidth(),
                 text = text,
                 style = MaterialTheme.typography.labelSmall,
-                textAlign = TextAlign.Center
+                textAlign = TextAlign.Center,
+                lineHeight = 12.sp,
             )
             if (subText != null) {
                 MarqueeText(
                     modifier = Modifier.fillMaxWidth(),
                     text = subText,
                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.sp),
-                    textAlign = TextAlign.Center
+                    textAlign = TextAlign.Center,
+                    lineHeight = 9.sp,
                 )
             }
         }

@@ -393,9 +393,17 @@ fun addOtherServer(
  */
 @Composable
 fun getAccountTypeName(account: Account): String {
-    return when (val type = account.accountType) {
+    return getAccountTypeName(account.accountType)
+}
+
+/**
+ * 获取账号类型名称
+ */
+@Composable
+fun getAccountTypeName(accountType: AccountType?): String {
+    return when (accountType) {
         AccountType.Microsoft -> stringResource(R.string.account_type_microsoft)
-        is AccountType.Auth -> type.serverName
+        is AccountType.Auth -> accountType.serverName
         else -> stringResource(R.string.account_type_local)
     }
 }

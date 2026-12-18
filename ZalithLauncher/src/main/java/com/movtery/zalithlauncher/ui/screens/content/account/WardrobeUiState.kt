@@ -18,6 +18,7 @@
 package com.movtery.zalithlauncher.ui.screens.content.account
 
 import com.movtery.zalithlauncher.game.account.Account
+import com.movtery.zalithlauncher.game.account.AccountType
 import com.movtery.zalithlauncher.game.account.wardrobe.skin.SkinModelType
 import java.io.File
 
@@ -65,6 +66,8 @@ data class WardrobeSlot(
     val ownerAccountId: String? = null,
     /** 在线条目所属账号的显示名；非在线槽为 null。 */
     val ownerName: String? = null,
+    /** 在线条目所属账号的类型；非在线槽为 null。 */
+    val ownerAccountType: AccountType? = null,
     /** 是否为宽度超过 64 像素的 HD 皮肤。 */
     val hd: Boolean = false,
     /** 是否为当前账号正在使用的槽位。 */

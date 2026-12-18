@@ -374,6 +374,13 @@ fun PerformanceExperimentalCards() {
             summary = stringResource(R.string.perf_adpf_summary) +
                     if (adpfOk) "" else "\n" + stringResource(R.string.perf_adpf_unsupported)
         )
+        SwitchSettingsCard(
+            modifier = Modifier.fillMaxWidth(),
+            position = CardPosition.Bottom,
+            unit = AllSettings.perfSurfaceView,
+            title = "SurfaceView experimental",
+            summary = "Usa a superfície nativa do Android para renderizar o jogo. Se algum overlay, teclado ou controle não funcionar corretamente, desative esta opção."
+        )
     }
 
     SettingsCardColumn(modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {

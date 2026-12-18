@@ -39,6 +39,8 @@ import android.view.Display
 import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.Surface
+import android.view.SurfaceHolder
+import android.view.SurfaceView
 import android.view.TextureView
 import android.view.TextureView.SurfaceTextureListener
 import android.view.ViewGroup
@@ -404,7 +406,7 @@ class VMViewModel : ViewModel() {
     }
 }
 
-class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener {
+class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener, SurfaceHolder.Callback {
     override fun isIgnoreNotch(): Boolean = AllSettings.gameFullScreen.getValue()
 
     private val errorViewModel: ErrorViewModel by viewModels()
@@ -419,6 +421,8 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener {
 
     /** View used to locate the layout hosting SDL's text input bridge. */
     private var gameTextureView: TextureView? = null
+    private var gameSurfaceView: SurfaceView? = null
+    private var useSurfaceView = false
 
     private var magnifierBitmap: Bitmap? = null
     private var magnifierFrame by mutableStateOf<ImageBitmap?>(null)
@@ -455,6 +459,7 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        useSurfaceView = AllSettings.perfSurfaceView.getValue()
         //加载渲染器
         Renderers.init()
         //加载插件
@@ -739,6 +744,7 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener {
         lastWindowSize = newSize
 
         gameTextureView?.surfaceTexture?.setDefaultBufferSize(newSize.width, newSize.height)
+        gameSurfaceView?.holder?.setFixedSize(newSize.width, newSize.height)
         ZLBridgeStates.onWindowChange()
         CallbackBridge.sendUpdateWindowSize(newSize.width, newSize.height)
         if (SdlBridge.sdlEnabled) {
@@ -1057,37 +1063,54 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener {
         }
     }
 
-    override fun onSurfaceTextureAvailable(surface: SurfaceTexture, width: Int, height: Int) {
-        val nativeSurface = Surface(surface)
+    private fun onGameSurfaceAvailable(
+        nativeSurface: Surface,
+        source: Any,
+        parent: ViewGroup?,
+        width: Int,
+        height: Int
+    ) {
         gameSurface = nativeSurface
         applyMaxRefreshRatePolicy()
-        SdlBridge.prepareSurface(this, nativeSurface, gameTextureView?.parent as? ViewGroup, surface)
-        //游戏请求 GLFW direct gamepad 时的通知接收方
+        SdlBridge.prepareSurface(this, nativeSurface, parent, source)
         CallbackBridge.setDirectGamepadEnableHandler {
             LoggerBridge.append("ZalithLauncher: Direct gamepad handler enabled")
         }
         if (vmViewModel.isRunning) {
             ZLBridge.setupBridgeWindow(nativeSurface)
-            // surface 重建后新 SurfaceTexture 的渲染 buffer 回落视图尺寸，须重新恢复渲染状态；
-            // 复用分支若不重置销毁标记，后续尺寸回调会被持续阻塞，错位状态将无法自愈
             withHandler { mIsSurfaceDestroyed = false }
             requestRefreshWindowSize(screenSize = referenceScreenSize(fallback = IntSize(width, height)))
             return
         }
         vmViewModel.isRunning = true
-
         withHandler { mIsSurfaceDestroyed = false }
         lifecycleScope.launch(Dispatchers.Default) {
             val screenSize = vmViewModel.screenSizeBridge.awaitData()
             val currentSize = refreshWindowSize(screenSize = screenSize)
             withHandler {
-                execute(
-                    surface = Surface(surface),
-                    screenSize = currentSize,
-                    scope = lifecycleScope
-                )
+                execute(surface = nativeSurface, screenSize = currentSize, scope = lifecycleScope)
             }
         }
+    }
+
+    private fun onGameSurfaceDestroyed(source: Any) {
+        gameSurface = null
+        val nativeSurface = SDLSurface.getNativeSurface()
+        if (SdlBridge.beginSurfaceDestroy(source, nativeSurface)) {
+            if (SdlBridge.sdlEnabled) SDLActivity.getSDLSurface()?.surfaceDestroyed()
+            SdlBridge.unregisterSurface(nativeSurface)
+        }
+        withHandler { mIsSurfaceDestroyed = true }
+    }
+
+    override fun onSurfaceTextureAvailable(surface: SurfaceTexture, width: Int, height: Int) {
+        onGameSurfaceAvailable(
+            nativeSurface = Surface(surface),
+            source = surface,
+            parent = gameTextureView?.parent as? ViewGroup,
+            width = width,
+            height = height
+        )
     }
 
     override fun onSurfaceTextureSizeChanged(surface: SurfaceTexture, width: Int, height: Int) {
@@ -1096,16 +1119,36 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener {
     }
 
     override fun onSurfaceTextureDestroyed(surface: SurfaceTexture): Boolean {
-        gameSurface = null
-        val nativeSurface = SDLSurface.getNativeSurface()
-        if (SdlBridge.beginSurfaceDestroy(surface, nativeSurface)) {
-            if (SdlBridge.sdlEnabled) {
-                SDLActivity.getSDLSurface()?.surfaceDestroyed()
-            }
-            SdlBridge.unregisterSurface(nativeSurface)
-        }
-        withHandler { mIsSurfaceDestroyed = true }
+        onGameSurfaceDestroyed(surface)
         return true
+    }
+
+    override fun onSurfaceTextureUpdated(surface: SurfaceTexture) {
+        captureMagnifierFrame()
+    }
+
+    override fun surfaceCreated(holder: SurfaceHolder) {
+        val view = gameSurfaceView ?: return
+        val frame = holder.surfaceFrame
+        val width = frame.width().takeIf { it > 0 } ?: view.width
+        val height = frame.height().takeIf { it > 0 } ?: view.height
+        if (width <= 0 || height <= 0) return
+        onGameSurfaceAvailable(
+            nativeSurface = holder.surface,
+            source = holder,
+            parent = view.parent as? ViewGroup,
+            width = width,
+            height = height
+        )
+    }
+
+    override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
+        if (withHandler { mIsSurfaceDestroyed }) return
+        requestRefreshWindowSize(screenSize = referenceScreenSize(fallback = IntSize(width, height)))
+    }
+
+    override fun surfaceDestroyed(holder: SurfaceHolder) {
+        onGameSurfaceDestroyed(holder)
     }
 
     override fun onSurfaceTextureUpdated(surface: SurfaceTexture) {
@@ -1143,42 +1186,61 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener {
             val renderSize = rememberGameRenderSize(screenSize)
             val displaySize = if (letterboxed) computeGameDisplayLayout(screenSize, renderSize).displaySize else screenSize
 
-            AndroidView(
-                modifier = Modifier
-                    .then(
-                        if (displaySize == screenSize) Modifier.fillMaxSize()
-                        else Modifier
-                            .align(Alignment.Center)
-                            .size(
-                                width = with(density) { displaySize.width.toDp() },
-                                height = with(density) { displaySize.height.toDp() }
-                            )
-                    )
-                    .absoluteOffset {
-                        val area = inputArea ?: return@absoluteOffset IntOffset.Zero
-                        val imeHeight = imeInsets.getBottom(this@absoluteOffset)
-                        val bottomDistance = screenSize.height - area.bottom
-                        val bottomPadding = (imeHeight - bottomDistance).coerceAtLeast(0)
-                        IntOffset(0, -bottomPadding)
-                    },
-                factory = { context ->
-                    TextureView(context).apply {
-                        isOpaque = true
-                        alpha = 1.0f
-                        surfaceTextureListener = this@VMActivity
-                        setOnApplyWindowInsetsListener { v, insets ->
-                            if (SdlBridge.sdlEnabled && Build.VERSION.SDK_INT >= 30) {
-                                SDLActivity.notifyImeVisibilityChanged(
-                                    insets.isVisible(AndroidWindowInsets.Type.ime())
-                                )
-                            }
-                            v.onApplyWindowInsets(insets)
-                        }
-                    }.also { texture ->
-                        gameTextureView = texture
-                    }
+            val gameSurfaceModifier = Modifier
+                .then(
+                    if (displaySize == screenSize) Modifier.fillMaxSize()
+                    else Modifier
+                        .align(Alignment.Center)
+                        .size(
+                            width = with(density) { displaySize.width.toDp() },
+                            height = with(density) { displaySize.height.toDp() }
+                        )
+                )
+                .absoluteOffset {
+                    val area = inputArea ?: return@absoluteOffset IntOffset.Zero
+                    val imeHeight = imeInsets.getBottom(this@absoluteOffset)
+                    val bottomDistance = screenSize.height - area.bottom
+                    val bottomPadding = (imeHeight - bottomDistance).coerceAtLeast(0)
+                    IntOffset(0, -bottomPadding)
                 }
-            )
+
+            if (useSurfaceView) {
+                AndroidView(
+                    modifier = gameSurfaceModifier,
+                    factory = { context ->
+                        SurfaceView(context).apply {
+                            holder.addCallback(this@VMActivity)
+                            setOnApplyWindowInsetsListener { v, insets ->
+                                if (SdlBridge.sdlEnabled && Build.VERSION.SDK_INT >= 30) {
+                                    SDLActivity.notifyImeVisibilityChanged(
+                                        insets.isVisible(AndroidWindowInsets.Type.ime())
+                                    )
+                                }
+                                v.onApplyWindowInsets(insets)
+                            }
+                        }.also { view -> gameSurfaceView = view }
+                    }
+                )
+            } else {
+                AndroidView(
+                    modifier = gameSurfaceModifier,
+                    factory = { context ->
+                        TextureView(context).apply {
+                            isOpaque = true
+                            alpha = 1.0f
+                            surfaceTextureListener = this@VMActivity
+                            setOnApplyWindowInsetsListener { v, insets ->
+                                if (SdlBridge.sdlEnabled && Build.VERSION.SDK_INT >= 30) {
+                                    SDLActivity.notifyImeVisibilityChanged(
+                                        insets.isVisible(AndroidWindowInsets.Type.ime())
+                                    )
+                                }
+                                v.onApplyWindowInsets(insets)
+                            }
+                        }.also { texture -> gameTextureView = texture }
+                    }
+                )
+            }
 
             content()
 

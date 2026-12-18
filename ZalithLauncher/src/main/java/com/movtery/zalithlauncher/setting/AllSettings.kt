@@ -1139,6 +1139,9 @@ object AllSettings : SettingsRegistry() {
      */
     val perfDisplayHz = intSetting("perfDisplayHz", 0, 0, 240)
 
+    /** Experimental rendering path: use Android SurfaceView instead of TextureView for the game surface. */
+    val perfSurfaceView = boolSetting("perfSurfaceView", false)
+
     /**
      * Plag Launcher (Performance): vertical sync. It is applied when the game starts
      * (the swap interval of the screen and the `enableVsync` option of the game).

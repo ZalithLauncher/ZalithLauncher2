@@ -658,18 +658,21 @@ fun ModsManagerScreen(
                                 onEnable = { mod ->
                                     //启用和禁用模组应该避免刷新所有模组，否则将会极度影响体验
                                     viewModel.doInScope {
-                                        withContext(Dispatchers.IO) {
+                                        val removed = withContext(Dispatchers.IO) {
                                             mod.localMod.enable()
                                         }
-                                        contentManager.notifyMutation()
+                                        // 与同名模组内容一致时会并入已有文件，需从列表中移除对应条目
+                                        if (removed != null) contentManager.removeAllByFile(listOf(removed))
+                                        else contentManager.notifyMutation()
                                     }
                                 },
                                 onDisable = { mod ->
                                     viewModel.doInScope {
-                                        withContext(Dispatchers.IO) {
+                                        val removed = withContext(Dispatchers.IO) {
                                             mod.localMod.disable()
                                         }
-                                        contentManager.notifyMutation()
+                                        if (removed != null) contentManager.removeAllByFile(listOf(removed))
+                                        else contentManager.notifyMutation()
                                     }
                                 },
                                 onSwapMoreInfo = onSwapMoreInfo,

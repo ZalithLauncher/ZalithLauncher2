@@ -138,6 +138,21 @@ internal class AccountSkinStorage(
         }
     }
 
+    /** 清理崩溃残留的暂存目录 */
+    fun cleanupStaging() {
+        val incoming = File(onlineRoot, ".incoming")
+        if (incoming.exists() && !incoming.deleteRecursively()) {
+            Logger.warning(TAG, "Unable to clean up the online incoming staging")
+        }
+        libraryRoot.listFiles()
+            ?.filter { it.isDirectory && it.name.startsWith(".import-") }
+            ?.forEach { staging ->
+                if (!staging.deleteRecursively()) {
+                    Logger.warning(TAG, "Unable to clean up the import staging: ${staging.name}")
+                }
+            }
+    }
+
     /** 扫描库目录；损坏条目记录日志并跳过，不中断整体扫描。 */
     fun scanLibrary(): List<WardrobeEntry> {
         val entries = mutableListOf<WardrobeEntry>()
@@ -154,28 +169,34 @@ internal class AccountSkinStorage(
         return entries
     }
 
-    /** 读取并校验一个按内容哈希寻址的库条目。 */
+    /** 读取并校验一个按内容哈希寻址的库条目；损坏条目整体移除并视为不存在 */
     fun readLibraryEntry(sha256: String): WardrobeEntry? {
         val normalized = normalizedSha256(sha256)
         val directory = File(libraryRoot, normalized)
         if (!directory.isDirectory) return null
 
-        val skinFile = File(directory, SKIN_FILE_NAME)
-        val configFile = File(directory, CONFIG_FILE_NAME)
-        if (!skinFile.isFile) throw IOException("Missing library skin.png")
-        if (!configFile.isFile) throw IOException("Missing library config.json")
+        return try {
+            val skinFile = File(directory, SKIN_FILE_NAME)
+            val configFile = File(directory, CONFIG_FILE_NAME)
+            if (!skinFile.isFile) throw IOException("Missing library skin.png")
+            if (!configFile.isFile) throw IOException("Missing library config.json")
 
-        val config = json.decodeFromString(WardrobeSkinConfig.serializer(), configFile.readText())
-        val actualHash = rawPngSha256(skinFile.readBytes())
-        if (actualHash != normalized) throw IOException("Library skin hash does not match its directory")
-        return WardrobeEntry(
-            sha256 = normalized,
-            config = config,
-            skinFile = skinFile,
-            configFile = configFile,
-            addedAt = skinFile.lastModified(),
-            defaultSkinId = DefaultSkins.findByHash(normalized)?.id
-        )
+            val config = json.decodeFromString(WardrobeSkinConfig.serializer(), configFile.readText())
+            val actualHash = rawPngSha256(skinFile.readBytes())
+            if (actualHash != normalized) throw IOException("Library skin hash does not match its directory")
+            WardrobeEntry(
+                sha256 = normalized,
+                config = config,
+                skinFile = skinFile,
+                configFile = configFile,
+                addedAt = skinFile.lastModified(),
+                defaultSkinId = DefaultSkins.findByHash(normalized)?.id
+            )
+        } catch (e: Exception) {
+            Logger.warning(TAG, "Removing a corrupted wardrobe entry: $normalized", e)
+            removeCorruptedFile(directory)
+            null
+        }
     }
 
     /** 暂存完整的库条目后移动到哈希目录，避免发布半写入文件。 */
@@ -236,19 +257,25 @@ internal class AccountSkinStorage(
     /** 是否存在绑定文件；显式 Empty 也视为已有记录。 */
     fun hasBinding(accountUniqueUUID: String): Boolean = bindingFile(accountUniqueUUID).isFile
 
-    /** 读取并验证离线皮肤索引 */
+    /** 读取并验证离线皮肤索引；损坏时移除文件并降级为 Empty */
     fun readBinding(accountUniqueUUID: String): OfflineSkinBinding {
         val file = bindingFile(accountUniqueUUID)
         // 没有绑定文件时返回 Empty
         if (!file.isFile) return OfflineSkinBinding.Empty
-        return json.decodeFromString(OfflineSkinBinding.serializer(), file.readText()).also { binding ->
-            when (binding) {
-                is OfflineSkinBinding.Empty -> Unit
-                // 验证离线皮肤索引
-                is OfflineSkinBinding.Library -> normalizedSha256(binding.hash)
-                is OfflineSkinBinding.Default -> safeStorageComponent(binding.skinId)
-                is OfflineSkinBinding.Online -> safeStorageComponent(binding.ownerAccountUniqueUUID)
+        return try {
+            json.decodeFromString(OfflineSkinBinding.serializer(), file.readText()).also { binding ->
+                when (binding) {
+                    is OfflineSkinBinding.Empty -> Unit
+                    // 验证离线皮肤索引
+                    is OfflineSkinBinding.Library -> normalizedSha256(binding.hash)
+                    is OfflineSkinBinding.Default -> safeStorageComponent(binding.skinId)
+                    is OfflineSkinBinding.Online -> safeStorageComponent(binding.ownerAccountUniqueUUID)
+                }
             }
+        } catch (e: Exception) {
+            Logger.warning(TAG, "Removing a corrupted skin binding: ${file.name}", e)
+            removeCorruptedFile(file)
+            OfflineSkinBinding.Empty
         }
     }
 
@@ -411,10 +438,16 @@ internal class AccountSkinStorage(
             readGenerationMetadata(generation).urlHashes
         } ?: emptyMap()
 
-    /** 返回 current generation 中唯一的 ACTIVE 条目。 */
+    /** 返回 current generation 中唯一的 ACTIVE 条目；损坏快照整体移除并返回 null */
     fun readActiveOnlineEntry(ownerAccountUniqueUUID: String): OnlineSkinEntry? {
         val generation = currentGenerationDirectory(ownerAccountUniqueUUID) ?: return null
-        return readOnlineEntry(generation)
+        return try {
+            readOnlineEntry(generation)
+        } catch (e: Exception) {
+            Logger.warning(TAG, "Removing a corrupted online skin entry: ${generation.name}", e)
+            discardCorruptedSnapshot(ownerAccountUniqueUUID)
+            null
+        }
     }
 
     /** 列出具有已提交在线快照的属主 ID。 */
@@ -460,15 +493,36 @@ internal class AccountSkinStorage(
         return OnlineSkinEntry(config, skinFile)
     }
 
-    /** 解析 current 指针并确保目标 generation 目录存在 */
+    /** 解析 current 指针；快照损坏时移除指针与全部代目并返回 null */
     private fun currentGenerationDirectory(accountUniqueUUID: String): File? {
         val pointerFile = currentPointerFile(accountUniqueUUID)
         if (!pointerFile.isFile) return null
-        // 在线内容读取都经此指针解析，暂存代和已回收代不会成为离线索引的目标
-        val pointer = json.decodeFromString(OnlineCurrentPointer.serializer(), pointerFile.readText())
-        val generation = File(generationsRoot(accountUniqueUUID), safeStorageComponent(pointer.generation))
-        if (!generation.isDirectory) throw IOException("Missing current online skin generation")
-        return generation
+        return try {
+            // 在线内容读取都经此指针解析，暂存代和已回收代不会成为离线索引的目标
+            val pointer = json.decodeFromString(OnlineCurrentPointer.serializer(), pointerFile.readText())
+            val generation = File(generationsRoot(accountUniqueUUID), safeStorageComponent(pointer.generation))
+            if (!generation.isDirectory) throw IOException("Missing current online skin generation")
+            // 元数据缺失或损坏同样视为快照损坏
+            readGenerationMetadata(generation)
+            generation
+        } catch (e: Exception) {
+            Logger.warning(TAG, "Removing a corrupted online skin snapshot: $accountUniqueUUID", e)
+            discardCorruptedSnapshot(accountUniqueUUID)
+            null
+        }
+    }
+
+    /** 移除损坏的在线快照：删除 current 指针与全部本地代目，等待下次同步重建 */
+    private fun discardCorruptedSnapshot(ownerAccountUniqueUUID: String) {
+        removeCorruptedFile(currentPointerFile(ownerAccountUniqueUUID))
+        removeCorruptedFile(generationsRoot(ownerAccountUniqueUUID))
+    }
+
+    /** 尽力删除损坏的文件或目录，失败仅记录日志 */
+    private fun removeCorruptedFile(file: File) {
+        if (file.exists() && !file.deleteRecursively()) {
+            Logger.warning(TAG, "Unable to remove the corrupted file: ${file.name}")
+        }
     }
 
     private fun readGenerationMetadata(generation: File): OnlineGenerationMetadata {

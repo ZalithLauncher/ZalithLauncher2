@@ -133,6 +133,15 @@ object AccountsManager {
             Logger.error(TAG, "Failed to ensure the default skin library", e)
         }
 
+        // 清理崩溃残留的暂存目录与旧版披风缓存
+        runCatching {
+            AccountSkinStore.cleanupLeftovers()
+            AccountCapeStore.cleanupLeftovers()
+        }.onFailure { e ->
+            if (e is CancellationException) throw e
+            Logger.error(TAG, "Failed to clean up the wardrobe leftovers", e)
+        }
+
         // 冷启动统一同步全部在线账号的皮肤与披风
         val onlineAccounts = loadedAccounts.filter { it.isMicrosoftAccount() || it.isAuthServerAccount() }
         if (onlineAccounts.isNotEmpty() && coldStartSyncStarted.compareAndSet(false, true)) {

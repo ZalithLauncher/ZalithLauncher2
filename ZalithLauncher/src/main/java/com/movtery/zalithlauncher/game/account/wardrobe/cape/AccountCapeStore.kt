@@ -31,6 +31,7 @@ import com.movtery.zalithlauncher.game.account.yggdrasil.PlayerProfile
 import com.movtery.zalithlauncher.game.account.yggdrasil.changeCape
 import com.movtery.zalithlauncher.game.account.yggdrasil.isUsing
 import com.movtery.zalithlauncher.path.PathManager
+import com.movtery.zalithlauncher.utils.logging.Logger
 import com.movtery.zalithlauncher.utils.network.downloadFile
 import java.io.File
 import java.io.IOException
@@ -111,6 +112,15 @@ object AccountCapeStore {
                 if (entry != null) AccountCapeUsage.Cape(entry.id) else AccountCapeUsage.Empty
             }
             else -> AccountCapeUsage.Empty
+        }
+    }
+
+    /** @return 披风快照的最近同步时间 */
+    fun lastSyncedAt(account: Account): Long = synchronized(storageLock) {
+        when {
+            account.isMicrosoftAccount() -> snapshotIndexLocked()[account.uniqueUUID]?.lastSyncedAt ?: 0L
+            account.isAuthServerAccount() -> authSnapshotIndexLocked()[account.uniqueUUID]?.lastSyncedAt ?: 0L
+            else -> 0L
         }
     }
 
@@ -196,22 +206,22 @@ object AccountCapeStore {
         require(account.isLocalAccount() || account.isMicrosoftAccount()) {
             "This account type cannot apply capes"
         }
-        accountMutex(account).withLock {
-            if (account.isLocalAccount()) {
+        if (account.isLocalAccount()) {
+            accountMutex(account).withLock {
                 synchronized(storageLock) {
                     storage.writeBinding(account.uniqueUUID, OfflineCapeBinding.Empty)
                     refreshStateLocked()
                 }
-                WardrobeApplyResult(WardrobeApplyStatus.APPLIED)
-            } else {
-                accountMutex(account).withLock {
-                    WardrobeSyncCoordinator.withMicrosoftAuthorization(account) {
-                        changeCape(MINECRAFT_SERVICES_URL, account.accessToken, "")
-                    }
+            }
+            WardrobeApplyResult(WardrobeApplyStatus.APPLIED)
+        } else {
+            accountMutex(account).withLock {
+                WardrobeSyncCoordinator.withMicrosoftAuthorization(account) {
+                    changeCape(MINECRAFT_SERVICES_URL, account.accessToken, "")
                 }
-                pullAfterRemoteChange(account) { snapshot ->
-                    snapshot.capes.none { it.active }
-                }
+            }
+            pullAfterRemoteChange(account) { snapshot ->
+                snapshot.capes.none { it.active }
             }
         }
     }
@@ -289,6 +299,15 @@ object AccountCapeStore {
                 storage.recycleOrphanTextures()
                 refreshStateLocked()
             }
+        }
+    }
+
+    /** 清理旧版按账号保存的披风缓存目录 */
+    suspend fun cleanupLeftovers() = withContext(Dispatchers.IO) {
+        @Suppress("DEPRECATION")
+        val legacyRoot = PathManager.DIR_ACCOUNT_CAPE
+        if (legacyRoot.exists() && !legacyRoot.deleteRecursively()) {
+            Logger.warning(TAG, "Unable to clean up the legacy account cape directory")
         }
     }
 

@@ -80,12 +80,17 @@ class AccountCapeStorageTest {
     fun corruptedSnapshotAndBindingDegradeToEmpty() {
         val storage = storage()
         storage.onlineRoot.mkdirs()
-        File(storage.onlineRoot, "$OWNER_ID.json").writeText("not json")
+        val snapshotFile = File(storage.onlineRoot, "$OWNER_ID.json")
+        snapshotFile.writeText("not json")
         assertNull(storage.readOnlineSnapshot(OWNER_ID))
+        // 损坏的快照文件在读取时被移除
+        assertFalse(snapshotFile.isFile)
 
         storage.bindingsRoot.mkdirs()
-        File(storage.bindingsRoot, "$OFFLINE_ID.json").writeText("not json")
+        val bindingFile = File(storage.bindingsRoot, "$OFFLINE_ID.json")
+        bindingFile.writeText("not json")
         assertEquals(OfflineCapeBinding.Empty, storage.readBinding(OFFLINE_ID))
+        assertFalse(bindingFile.isFile)
     }
 
     @Test

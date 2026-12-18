@@ -110,18 +110,14 @@ object DefaultSkins {
     private val byId = slots.associateBy(DefaultSkin::id)
 
     /** 全部臂型变体到所属角色的索引，按内容哈希查找 */
-    private val byHash: Map<String, Pair<DefaultSkin, DefaultSkinVariant>> = buildMap {
+    private val byHash: Map<String, DefaultSkin> = buildMap {
         slots.forEach { skin ->
             listOf(skin.wide, skin.slim).forEach { variant ->
-                put(variant.sha256, skin to variant)
+                put(variant.sha256, skin)
             }
         }
     }
 
     /** 按内容哈希查找角色槽位；任意臂型变体均命中 */
-    fun findByHash(sha256: String): DefaultSkin? = byHash[sha256.lowercase()]?.first
-
-    /** 按内容哈希查找变体适配的臂型 */
-    fun findVariantModelByHash(sha256: String): SkinModelType? =
-        byHash[sha256.lowercase()]?.second?.model
+    fun findByHash(sha256: String): DefaultSkin? = byHash[sha256.lowercase()]
 }

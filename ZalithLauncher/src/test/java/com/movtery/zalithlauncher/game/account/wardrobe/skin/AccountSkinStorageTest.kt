@@ -22,6 +22,7 @@ import com.movtery.zalithlauncher.game.account.wardrobe.shared.rawPngSha256
 import java.io.File
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -64,12 +65,11 @@ class AccountSkinStorageTest {
 
         val prepared = storage.prepareOnlineGeneration(OWNER_ID, 200L, emptyMap())
         val replacement = "replacement".toByteArray()
-        storage.writeOnlineEntry(prepared, config(replacement, lastSyncedAt = 200L), replacement)
+        storage.writeOnlineEntry(prepared, config(replacement), replacement)
         storage.discardOnlineGeneration(prepared)
 
         val active = checkNotNull(storage.readActiveOnlineEntry(OWNER_ID))
         assertArrayEquals(firstBytes, storage.readOnlineBytes(active))
-        assertEquals(100L, active.config.lastSyncedAt)
         assertEquals(100L, storage.onlineLastSyncedAt(OWNER_ID))
         assertEquals(OfflineSkinBinding.Online(OWNER_ID), storage.readBinding(OFFLINE_ID))
     }
@@ -122,6 +122,55 @@ class AccountSkinStorageTest {
         assertEquals(OfflineSkinBinding.Default("alex"), storage.readBinding(OFFLINE_ID))
     }
 
+    @Test
+    fun corruptedFilesAreRemovedOnRead() {
+        val storage = storage()
+        // 库条目损坏：读取时移除整个条目目录
+        val entry = storage.createLibraryEntry(
+            "skin".toByteArray(),
+            WardrobeSkinConfig(WardrobeModel.CLASSIC, WardrobeGroup.LIBRARY)
+        )
+        File(File(storage.libraryRoot, entry.sha256), "config.json").writeText("not json")
+        assertNull(storage.readLibraryEntry(entry.sha256))
+        assertFalse(File(storage.libraryRoot, entry.sha256).exists())
+
+        // 离线绑定损坏：读取时移除文件并降级为 Empty
+        val bindingFile = File(storage.bindingsRoot.apply { mkdirs() }, "$OFFLINE_ID.json")
+        bindingFile.writeText("not json")
+        assertEquals(OfflineSkinBinding.Empty, storage.readBinding(OFFLINE_ID))
+        assertFalse(bindingFile.isFile)
+
+        // 在线快照指针损坏：读取时移除指针与全部代目
+        commitActive(storage, "first".toByteArray(), lastSyncedAt = 100L)
+        val pointerFile = File(File(storage.onlineRoot, OWNER_ID), "current.json")
+        pointerFile.writeText("not json")
+        assertNull(storage.readActiveOnlineEntry(OWNER_ID))
+        assertFalse(pointerFile.isFile)
+
+        // 在线条目损坏：同样移除整个快照
+        commitActive(storage, "second".toByteArray(), lastSyncedAt = 200L)
+        val generation = checkNotNull(
+            File(File(storage.onlineRoot, OWNER_ID), "generations").listFiles()?.firstOrNull()
+        )
+        File(File(generation, "active"), "config.json").writeText("not json")
+        assertNull(storage.readActiveOnlineEntry(OWNER_ID))
+        assertFalse(pointerFile.isFile)
+    }
+
+    @Test
+    fun cleanupStagingRemovesLeftoverDirectories() {
+        val storage = storage()
+        val incoming = File(File(storage.onlineRoot, ".incoming"), "owner-1")
+        assertTrue(incoming.mkdirs())
+        val importStaging = File(storage.libraryRoot.apply { mkdirs() }, ".import-tmp")
+        assertTrue(importStaging.mkdirs())
+
+        storage.cleanupStaging()
+
+        assertFalse(incoming.parentFile.exists())
+        assertFalse(importStaging.exists())
+    }
+
     private fun storage(): AccountSkinStorage {
         val root = temporaryFolder.newFolder()
         return AccountSkinStorage(
@@ -140,7 +189,7 @@ class AccountSkinStorageTest {
         try {
             storage.writeOnlineEntry(
                 prepared,
-                config(bytes, lastSyncedAt, model),
+                config(bytes, model),
                 bytes
             )
             storage.commitOnlineGeneration(prepared, emptyMap())
@@ -151,15 +200,13 @@ class AccountSkinStorageTest {
 
     private fun config(
         bytes: ByteArray,
-        lastSyncedAt: Long,
         model: WardrobeModel = WardrobeModel.CLASSIC
     ) = OnlineSkinConfig(
         url = "https://example.test/skin.png",
         hash = rawPngSha256(bytes),
         model = model,
         hd = false,
-        active = true,
-        lastSyncedAt = lastSyncedAt
+        active = true
     )
 
     private companion object {

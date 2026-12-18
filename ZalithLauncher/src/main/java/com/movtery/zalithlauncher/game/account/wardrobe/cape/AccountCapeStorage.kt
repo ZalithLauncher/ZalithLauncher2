@@ -77,14 +77,15 @@ internal class AccountCapeStorage(
         return file.readBytes()
     }
 
-    /** 尝试读取账号披风快照 */
+    /** 读取并验证账号披风快照；损坏时移除文件并返回 null */
     fun readOnlineSnapshot(ownerAccountUniqueUUID: String): OnlineCapeSnapshot? {
         val file = onlineSnapshotFile(ownerAccountUniqueUUID)
         if (!file.isFile) return null
         return try {
             json.decodeFromString(OnlineCapeSnapshot.serializer(), file.readText())
         } catch (e: Exception) {
-            Logger.warning(TAG, "Skipped a corrupted online cape snapshot: ${file.name}", e)
+            Logger.warning(TAG, "Removing a corrupted online cape snapshot: ${file.name}", e)
+            file.delete()
             null
         }
     }
@@ -107,14 +108,15 @@ internal class AccountCapeStorage(
         ?.map { it.name.removeSuffix(".json") }
         .orEmpty()
 
-    /** 读取认证服务器账号的披风快照 */
+    /** 读取认证服务器账号的披风快照；损坏时移除文件并返回 null */
     fun readAuthSnapshot(ownerAccountUniqueUUID: String): OnlineCapeSnapshot? {
         val file = authSnapshotFile(ownerAccountUniqueUUID)
         if (!file.isFile) return null
         return try {
             json.decodeFromString(OnlineCapeSnapshot.serializer(), file.readText())
         } catch (e: Exception) {
-            Logger.warning(TAG, "Skipped a corrupted auth cape snapshot: ${file.name}", e)
+            Logger.warning(TAG, "Removing a corrupted auth cape snapshot: ${file.name}", e)
+            file.delete()
             null
         }
     }
@@ -140,14 +142,15 @@ internal class AccountCapeStorage(
     /** 是否存在披风绑定文件 */
     fun hasBinding(accountUniqueUUID: String): Boolean = bindingFile(accountUniqueUUID).isFile
 
-    /** 读取并验证离线披风索引；损坏时降级为 Empty 并记日志。 */
+    /** 读取并验证离线披风索引；损坏时移除文件并降级为 Empty。 */
     fun readBinding(accountUniqueUUID: String): OfflineCapeBinding {
         val file = bindingFile(accountUniqueUUID)
         if (!file.isFile) return OfflineCapeBinding.Empty
         return try {
             json.decodeFromString(OfflineCapeBinding.serializer(), file.readText())
         } catch (e: Exception) {
-            Logger.warning(TAG, "Skipped a corrupted cape binding: ${file.name}", e)
+            Logger.warning(TAG, "Removing a corrupted cape binding: ${file.name}", e)
+            file.delete()
             OfflineCapeBinding.Empty
         }
     }

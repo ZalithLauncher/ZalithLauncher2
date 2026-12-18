@@ -147,8 +147,9 @@ class WardrobeCapeViewModel(
                 )
             }
         )
-        // 无披风可选时隐藏 Tab 并强制回皮肤柜
-        val hasCapes = sortedCapeSlots.any { it.id != WARDROBE_EMPTY_CAPE_SLOT_ID } || authSlots.isNotEmpty()
+        val hasCapes = account?.isMicrosoftAccount() == true ||
+            sortedCapeSlots.any { it.id != WARDROBE_EMPTY_CAPE_SLOT_ID } ||
+            authSlots.isNotEmpty()
         val allSlots = sortedCapeSlots + authSlots
         val selected = allSlots.firstOrNull { it.id == selectedCapeSlotId }
         if (selectedCapeSlotId != null && selected == null) selectedCapeSlotId = null

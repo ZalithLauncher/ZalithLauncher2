@@ -96,7 +96,6 @@ class DefaultSkinsTest {
                 val variant = skin.variantFor(model)
                 assertEquals(skin.id, model, variant.model)
                 assertEquals(skin.id, DefaultSkins.findByHash(variant.sha256)?.id)
-                assertEquals(skin.id, model, DefaultSkins.findVariantModelByHash(variant.sha256))
                 val asset = File(assetsRoot, variant.assetPath)
                 assertTrue(asset.absolutePath, asset.isFile)
                 assertEquals(skin.id, variant.sha256, sha256(asset.readBytes()))
@@ -111,7 +110,6 @@ class DefaultSkinsTest {
             assertNotEquals(skin.id, skin.wide.sha256, skin.slim.sha256)
         }
         assertNull(DefaultSkins.findByHash("deadbeef"))
-        assertNull(DefaultSkins.findVariantModelByHash("deadbeef"))
     }
 
     private fun sha256(bytes: ByteArray): String =

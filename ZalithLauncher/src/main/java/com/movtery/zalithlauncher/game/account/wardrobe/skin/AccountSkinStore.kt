@@ -469,8 +469,7 @@ object AccountSkinStore {
                                             hash = rawPngSha256(png),
                                             model = detectSkinModel(validated, null).toWardrobeModel(),
                                             hd = validated.isHd,
-                                            active = true,
-                                            lastSyncedAt = 0L
+                                            active = true
                                         ),
                                         png
                                     )
@@ -509,6 +508,11 @@ object AccountSkinStore {
                 refreshStateLocked()
             }
         }
+    }
+
+    /** 清理崩溃残留的暂存目录。 */
+    suspend fun cleanupLeftovers() = withContext(Dispatchers.IO) {
+        storage.cleanupStaging()
     }
 
     private fun importLibraryLocked(
@@ -648,8 +652,7 @@ object AccountSkinStore {
                         hash = hash,
                         model = model.toWardrobeModel(),
                         hd = validated.isHd,
-                        active = true,
-                        lastSyncedAt = now
+                        active = true
                     ),
                     png
                 )

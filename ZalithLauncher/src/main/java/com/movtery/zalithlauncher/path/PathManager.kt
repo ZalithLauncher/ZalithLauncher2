@@ -40,6 +40,7 @@ class PathManager {
         lateinit var DIR_DATA_BASES: File
         @Deprecated("已弃用的旧的账号皮肤存储路径")
         lateinit var DIR_ACCOUNT_SKIN: File
+        @Deprecated("已弃用的旧的账号披风存储路径")
         lateinit var DIR_ACCOUNT_CAPE: File
         lateinit var DIR_ACCOUNT_WARDROBE: File
         lateinit var DIR_MULTIRT: File
@@ -135,7 +136,7 @@ class PathManager {
 
         private fun createDirs() {
             listOfNotNull(
-                DIR_RUNTIME_MOD, DIR_GAME, DIR_ACCOUNT_CAPE, DIR_ACCOUNT_WARDROBE, DIR_MULTIRT,
+                DIR_RUNTIME_MOD, DIR_GAME, DIR_ACCOUNT_WARDROBE, DIR_MULTIRT,
                 DIR_JNA, DIR_COMPONENTS, DIR_MOUSE_POINTER, DIR_BACKGROUND,
                 DIR_CACHE_GAME_DOWNLOADER, DIR_CACHE_MODPACK_DOWNLOADER, DIR_CACHE_MODPACK_EXPORTER,
                 DIR_CACHE_SAVE_EXPORTER, DIR_CACHE_MOD_UPDATER, DIR_CACHE_APP_ICON, DIR_CACHE_HOME_PAGE,

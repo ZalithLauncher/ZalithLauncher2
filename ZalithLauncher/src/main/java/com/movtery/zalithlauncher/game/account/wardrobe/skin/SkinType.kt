@@ -26,8 +26,3 @@ enum class SkinType {
     /** 单层皮肤（旧版） */
     Classic
 }
-
-/**
- * @return 当前皮肤是否合法
- */
-fun SkinType.isValid(): Boolean = this != SkinType.Invalid

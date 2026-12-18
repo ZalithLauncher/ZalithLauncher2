@@ -128,10 +128,7 @@ data class OnlineSkinConfig(
     val hd: Boolean,
     /** 是否为远端账号当前启用的皮肤 */
     @SerialName("active")
-    val active: Boolean,
-    /** 所属快照最近成功同步的毫秒时间戳 */
-    @SerialName("lastSyncedAt")
-    val lastSyncedAt: Long
+    val active: Boolean
 )
 
 /** 某账号在线快照中的一个皮肤条目及其本地 PNG 文件 */

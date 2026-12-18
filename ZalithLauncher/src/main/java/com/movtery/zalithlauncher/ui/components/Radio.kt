@@ -39,8 +39,11 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.movtery.zalithlauncher.tokito.PlagColors
+import com.movtery.zalithlauncher.ui.theme.LocalPlagPalette
 import com.movtery.zalithlauncher.ui.theme.itemColor
 import com.movtery.zalithlauncher.ui.theme.onItemColor
+import com.movtery.zalithlauncher.ui.theme.plagButtonSurface
 
 @Composable
 fun RadioCard(
@@ -85,10 +88,14 @@ fun RadioCard(
     interactionSource: MutableInteractionSource? = null,
     content: @Composable RowScope.() -> Unit,
 ) {
+    val palette = LocalPlagPalette.current
+    val resolvedColor = if (palette != null) Color.Transparent else color
+    val resolvedContentColor = palette?.let { PlagColors.buttonContentColor(it) } ?: contentColor
+
     InternalSurface(
-        modifier = modifier,
-        color = color,
-        contentColor = contentColor,
+        modifier = modifier.plagButtonSurface(shape, selected = selected),
+        color = resolvedColor,
+        contentColor = resolvedContentColor,
         shape = shape,
         onClick = onClick,
         interactionSource = interactionSource,

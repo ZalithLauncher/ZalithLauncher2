@@ -427,6 +427,7 @@ fun SearchAddonScreen(
                             viewModel.search() //搜索目标页
                         }
                     )
+                }
                 )
             }
         }

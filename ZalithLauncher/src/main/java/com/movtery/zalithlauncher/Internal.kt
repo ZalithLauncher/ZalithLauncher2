@@ -31,8 +31,7 @@ import com.movtery.zalithlauncher.utils.network.withRetry
 import com.movtery.zalithlauncher.utils.string.decodeBase64
 import io.ktor.client.request.*
 
-private val encoded = byteArrayOf(90, 97, 108, 105, 116, 104, 32, 76, 97, 117, 110, 99, 104, 101, 114)
-fun launcherName(): String = String(encoded, Charsets.UTF_8)
+fun launcherName(): String = BuildKeys.LAUNCHER_NAME
 
 /** Zalith-Info 仓库文件的数据源 */
 fun projectInfoSources(

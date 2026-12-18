@@ -138,6 +138,7 @@ private fun TabMenu(
     TokitoBottomTabs(
         modifier = modifier.animated(ctx, from = AnimatedDirection.Bottom),
         items = settingItems,
+        gridColumns = 2,
         isSelected = { settingsScreenKey == it.key },
         onSelect = { navigateTo(it.key) }
     )

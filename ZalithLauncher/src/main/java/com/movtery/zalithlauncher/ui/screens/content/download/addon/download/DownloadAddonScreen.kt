@@ -18,11 +18,13 @@
 
 package com.movtery.zalithlauncher.ui.screens.content.download.addon.download
 
+import com.movtery.zalithlauncher.ui.screens.content.download.addon.elements.AddonLoaderBadge
 import com.movtery.zalithlauncher.ui.theme.PlagCorners
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -631,12 +633,50 @@ private fun ProjectInfo(
                     val summary = remember { project.platformSummary() }
                     val urls = remember(classes) { project.platformUrls(classes) }
                     val screenshots = remember { project.platformScreenshots() }
+                    val gameVersions = remember { project.platformGameVersions().orEmpty() }
+                    val loaders = remember { project.platformModLoaders().orEmpty() }
+                    val latestRelease = remember { project.platformLatestReleaseType() }
 
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(all = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
+                        //First project screenshot and platform-confirmed metadata.
+                        item {
+                            screenshots.firstOrNull()?.let { screenshot ->
+                                ScreenshotItemLayout(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    screenshot = screenshot
+                                )
+                            }
+                            FlowRow(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                loaders.take(4).forEach { loader -> AddonLoaderBadge(loader) }
+                                gameVersions.take(3).forEach { version ->
+                                    Text(
+                                        text = "MC $version",
+                                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 3.dp),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1
+                                    )
+                                }
+                                latestRelease?.let { release ->
+                                    Text(
+                                        text = stringResource(release.textRes),
+                                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 3.dp),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = release.color,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
+
                         //图标、标题、简介
                         item {
                             Column(
@@ -693,7 +733,7 @@ private fun ProjectInfo(
                         }
 
                         //屏幕截图
-                        items(screenshots) { screenshot ->
+                        items(screenshots.drop(1)) { screenshot ->
                             ScreenshotItemLayout(
                                 modifier = Modifier.fillMaxWidth(),
                                 screenshot = screenshot

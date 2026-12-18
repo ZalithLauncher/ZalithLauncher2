@@ -51,14 +51,17 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
 import coil3.compose.rememberAsyncImagePainter
 import coil3.imageLoader
+import coil3.request.CachePolicy
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.movtery.zalithlauncher.R
 import com.movtery.zalithlauncher.game.download.addon.platform.Platform
 import com.movtery.zalithlauncher.game.download.addon.platform.PlatformClasses
+import com.movtery.zalithlauncher.game.download.addon.platform.PlatformDisplayLabel
 import com.movtery.zalithlauncher.game.download.modpack.platform.PackPlatform
 import com.movtery.zalithlauncher.ui.components.ShimmerBox
 import com.movtery.zalithlauncher.utils.logging.Logger
@@ -277,6 +280,66 @@ fun AddonIcon(
                 modifier = sizeModifier,
                 colorFilter = colorFilter
             )
+        }
+    }
+}
+
+/**
+ * First project screenshot used as a downloader card cover. Coil persists it in memory and disk cache.
+ * Missing or failed URLs intentionally leave the image area blank.
+ */
+@Composable
+fun AddonPreviewImage(modifier: Modifier = Modifier, imageUrl: String?) {
+    val context = LocalContext.current
+    val request = remember(imageUrl) {
+        imageUrl?.takeIf { it.isNotBlank() }?.let {
+            ImageRequest.Builder(context)
+                .data(it)
+                .memoryCachePolicy(CachePolicy.ENABLED)
+                .diskCachePolicy(CachePolicy.ENABLED)
+                .crossfade(true)
+                .build()
+        }
+    }
+    if (request == null) Box(modifier = modifier)
+    else AsyncImage(
+        model = request,
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        modifier = modifier
+    )
+}
+
+/** Compact loader logo and label used in downloader cards and project information. */
+@Composable
+fun AddonLoaderBadge(loader: PlatformDisplayLabel, modifier: Modifier = Modifier) {
+    val label = loader.getDisplayName()
+    val icon = when {
+        label.contains("legacy fabric", ignoreCase = true) -> R.drawable.img_loader_legacy_fabric
+        label.contains("fabric", ignoreCase = true) -> R.drawable.img_loader_fabric
+        label.contains("neoforge", ignoreCase = true) -> R.drawable.img_loader_neoforge
+        label.contains("quilt", ignoreCase = true) -> R.drawable.img_loader_quilt
+        label.contains("optifine", ignoreCase = true) -> R.drawable.img_loader_optifine
+        else -> R.drawable.ic_extension_outlined
+    }
+    Surface(
+        modifier = modifier,
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
+        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        shape = MaterialTheme.shapes.small
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            Image(
+                painter = painterResource(icon),
+                contentDescription = label,
+                modifier = Modifier.size(11.dp),
+                contentScale = ContentScale.Fit
+            )
+            Text(text = label, style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.sp), maxLines = 1)
         }
     }
 }

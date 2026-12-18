@@ -134,7 +134,7 @@ fun TokitoEntryOverlay(
 
     LaunchedEffect(Unit) {
         //Plag Launcher: the opening video goes first (it never holds the entry screen for more than a few seconds)
-        withTimeoutOrNull(9000) { TokitoEntry.introFinished.first { it } }
+        withTimeoutOrNull(26000) { TokitoEntry.introFinished.first { it } }
         //the video is the loading screen: when it played and there is an account, the launcher opens right after it,
         //with no second splash (logo, name and welcome) in between. Without an account the entry screen stays, because
         //it carries the sign-in buttons.

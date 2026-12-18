@@ -262,6 +262,8 @@ class ModrinthSingleProject(
 
     override fun platformFollows(): Long = followers
 
+    override fun platformGameVersions(): List<String> = gameVersions.toList()
+
     override fun platformModLoaders(): List<PlatformDisplayLabel>? {
         val modloaders = loaders.mapNotNull { string ->
                 ModrinthModLoaderCategory.entries.find { it.facetValue() == string }

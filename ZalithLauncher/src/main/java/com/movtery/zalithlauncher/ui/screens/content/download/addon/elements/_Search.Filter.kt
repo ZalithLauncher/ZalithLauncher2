@@ -85,6 +85,7 @@ import com.movtery.zalithlauncher.ui.components.OwnOutlinedTextField
 import com.movtery.zalithlauncher.ui.screens.content.elements.backgroundGlass
 import com.movtery.zalithlauncher.ui.theme.cardColor
 import com.movtery.zalithlauncher.ui.theme.onCardColor
+import com.movtery.zalithlauncher.ui.theme.plagButtonSurface
 import com.movtery.zalithlauncher.utils.animation.getAnimateTween
 import org.jackhuang.hmcl.addon.AddonProjectInfo
 
@@ -337,7 +338,8 @@ private fun <E> SuggestionsText(
         OwnOutlinedTextField(
             modifier = modifier
                 .fillMaxWidth()
-                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable),
+                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable)
+                .plagButtonSurface(fieldShape, selected = false, strokeWidth = 1.8.dp),
             value = value,
             onValueChange = onValueChange,
             shape = fieldShape,

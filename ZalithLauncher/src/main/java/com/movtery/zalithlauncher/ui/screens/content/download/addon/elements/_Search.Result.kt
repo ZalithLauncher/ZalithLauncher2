@@ -28,6 +28,7 @@ import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -85,6 +86,7 @@ import com.movtery.zalithlauncher.game.download.addon.platform.PlatformClasses
 import com.movtery.zalithlauncher.game.download.addon.platform.PlatformDisplayLabel
 import com.movtery.zalithlauncher.game.download.addon.platform.PlatformFilterCode
 import com.movtery.zalithlauncher.game.download.addon.platform.PlatformSearchData
+import com.movtery.zalithlauncher.game.download.addon.platform.PlatformReleaseType
 import com.movtery.zalithlauncher.game.download.addon.utils.getMcmodTitle
 import com.movtery.zalithlauncher.game.version.mod.InstalledMod
 import com.movtery.zalithlauncher.setting.AllSettings
@@ -96,6 +98,7 @@ import com.movtery.zalithlauncher.ui.components.SmallOutlinedEditField
 import com.movtery.zalithlauncher.ui.screens.content.elements.backgroundGlass
 import com.movtery.zalithlauncher.ui.theme.cardColor
 import com.movtery.zalithlauncher.ui.theme.onCardColor
+import com.movtery.zalithlauncher.ui.theme.plagButtonSurface
 import com.movtery.zalithlauncher.utils.formatNumberByLocale
 import com.movtery.zalithlauncher.utils.string.isEmptyOrBlank
 import org.jackhuang.hmcl.addon.AddonProjectInfo
@@ -382,7 +385,7 @@ private fun ResultList(
 ) {
     val context = LocalContext.current
     LazyVerticalGrid(
-        columns = GridCells.Fixed(2),
+        columns = GridCells.Fixed(3),
         modifier = modifier,
         state = state,
         contentPadding = contentPadding,
@@ -394,6 +397,9 @@ private fun ResultList(
             val title = remember(item) { item.platformTitle() }
             val description = remember(item) { item.platformDescription() }
             val iconUrl = remember(item) { item.platformIconUrl() }
+            val previewUrl = remember(item) { item.platformPreviewUrl() }
+            val gameVersions = remember(item) { item.platformGameVersions().orEmpty() }
+            val releaseType = remember(item) { item.platformLatestReleaseType() }
             val authors = remember(item) { item.platformAuthors() }
             val downloads = remember(item) { item.platformDownloadCount() }
             val modloaders = remember(item) { item.platformModLoaders() }
@@ -411,6 +417,9 @@ private fun ResultList(
                 title = mcmod.getMcmodTitle(title, context),
                 description = description,
                 iconUrl = iconUrl,
+                previewUrl = previewUrl,
+                gameVersions = gameVersions,
+                releaseType = releaseType,
                 authors = authors,
                 downloads = downloads,
                 modloaders = modloaders,
@@ -437,14 +446,15 @@ fun ResultProjectLayout(
     description: String,
     classes: PlatformClasses? = null,
     iconUrl: String? = null,
+    previewUrl: String? = null,
+    gameVersions: List<String> = emptyList(),
+    releaseType: PlatformReleaseType? = null,
     authors: List<String>? = null,
     downloads: Long = 0L,
     modloaders: List<PlatformDisplayLabel>? = null,
     categories: List<PlatformFilterCode>? = null,
     followsCount: Long? = null,
     isInstalled: Boolean = false,
-//    isFavorite: Boolean = false,
-//    onFavoriteClick: (() -> Unit)? = null,
     shape: Shape = MaterialTheme.shapes.large,
     influencedByBackground: Boolean = true,
     color: Color = cardColor(influencedByBackground),
@@ -452,86 +462,59 @@ fun ResultProjectLayout(
     blur: Int = AllSettings.backgroundBlur.state,
     onClick: () -> Unit = {}
 ) {
-    val context = LocalContext.current
-    val installedSurface = Color(0xFF16482C)
-    val cardSurface = if (isInstalled) installedSurface else color
+    val cardSurface = if (isInstalled) Color(0xFF16482C) else color
     val cardContent = if (isInstalled) Color.White else contentColor
-
     Surface(
-        modifier = modifier,
+        modifier = modifier.plagButtonSurface(shape, selected = false, strokeWidth = 1.4.dp),
         shape = shape,
         color = cardSurface,
         contentColor = cardContent,
         onClick = onClick
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .then(
-                    if (isInstalled) Modifier
-                    else Modifier.backgroundGlass(blur, cardSurface, influencedByBackground)
-                )
-                .padding(8.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+            modifier = Modifier.fillMaxSize()
+                .then(if (isInstalled) Modifier else Modifier.backgroundGlass(blur, cardSurface, influencedByBackground))
+                .padding(5.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
             Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-                    .clip(RoundedCornerShape(PlagCorners.of(10.dp))),
+                modifier = Modifier.fillMaxWidth().weight(0.42f)
+                    .clip(RoundedCornerShape(PlagCorners.of(7.dp))),
                 contentAlignment = Alignment.Center
             ) {
-                AddonIcon(
-                    modifier = Modifier.size(52.dp),
-                    size = 52.dp,
-                    iconUrl = iconUrl
-                )
+                AddonPreviewImage(Modifier.fillMaxSize(), previewUrl)
+                if (!previewUrl.isNullOrBlank() && !iconUrl.isNullOrBlank()) {
+                    AddonIcon(Modifier.size(30.dp), size = 30.dp, iconUrl = iconUrl)
+                }
             }
-
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleSmall,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-
-            Text(
-                text = description,
-                style = MaterialTheme.typography.labelSmall,
-                color = cardContent.copy(alpha = 0.78f),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(3.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
-                Text(
-                    text = formatNumberByLocale(context, downloads),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = cardContent.copy(alpha = 0.78f),
-                    maxLines = 1
-                )
-                followsCount?.let {
-                    Text(
-                        text = "★ " + formatNumberByLocale(context, it),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = cardContent.copy(alpha = 0.78f),
-                        maxLines = 1
-                    )
+                modloaders?.firstOrNull()?.let { AddonLoaderBadge(it) }
+                gameVersions.firstOrNull()?.let { version ->
+                    Surface(color = cardContent.copy(alpha = 0.12f), contentColor = cardContent, shape = MaterialTheme.shapes.small) {
+                        Text("MC $version", Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.sp), maxLines = 1)
+                    }
+                }
+                releaseType?.let { type ->
+                    Surface(color = type.color.copy(alpha = 0.18f), contentColor = type.color, shape = MaterialTheme.shapes.small) {
+                        Text(stringResource(type.textRes), Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.sp), maxLines = 1)
+                    }
                 }
                 if (isInstalled) {
-                    Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-                        Text(
-                            text = "INSTALADO",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Color.White
-                        )
+                    Surface(color = Color(0xFF1C9B55), contentColor = Color.White, shape = MaterialTheme.shapes.small) {
+                        Text("INSTALADO", Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.sp), maxLines = 1)
                     }
                 }
             }
+            Text(title, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(description, style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                color = cardContent.copy(alpha = 0.78f), maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
 }

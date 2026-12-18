@@ -77,6 +77,9 @@ interface PlatformProject {
      */
     fun platformModLoaders(): List<PlatformDisplayLabel>?
 
+    fun platformGameVersions(): List<String>? = null
+    fun platformLatestReleaseType(): PlatformReleaseType? = null
+
     /**
      * 该项目在平台上是否仍然可用
      */

@@ -23,6 +23,7 @@ import com.movtery.zalithlauncher.game.download.addon.platform.PlatformClasses
 import com.movtery.zalithlauncher.game.download.addon.platform.PlatformDisplayLabel
 import com.movtery.zalithlauncher.game.download.addon.platform.PlatformFilterCode
 import com.movtery.zalithlauncher.game.download.addon.platform.PlatformSearchData
+import com.movtery.zalithlauncher.game.download.addon.platform.PlatformReleaseType
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -336,6 +337,12 @@ class CurseForgeData(
     }.takeIf { it.isNotEmpty() }
 
     override fun platformIconUrl(): String? = logo?.url
+
+    override fun platformPreviewUrl(): String? = screenshots.firstOrNull()?.url?.takeIf { it.isNotBlank() }
+
+    override fun platformGameVersions(): List<String> = latestFilesIndexes.map { it.gameVersion }.distinct()
+
+    override fun platformLatestReleaseType(): PlatformReleaseType? = latestFilesIndexes.maxByOrNull { it.fileId }?.releaseType
 
     override fun platformDownloadCount(): Long = downloadCount
 

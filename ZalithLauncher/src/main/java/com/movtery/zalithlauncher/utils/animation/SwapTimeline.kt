@@ -138,14 +138,15 @@ object SwapClock {
         if (initial != target) {
             // 场景真正发生变更才算一次切换
             // 否则只是段落回稳（如首次组合、切换动画播放完毕）
-            val continuing = now < enterAtMillis &&
+            val continuing = now < exitEndAtMillis &&
                     (initial == swapInitial || initial == swapTarget ||
                             target == swapInitial || target == swapTarget)
             if (!continuing) {
                 swapInitial = initial
                 swapTarget = target
                 exitEndAtMillis = now + SwapTimeline.swapTime(SwapTimeline.EXIT_WINDOW)
-                enterAtMillis = exitEndAtMillis + SwapTimeline.swapTime(SwapTimeline.GAP)
+                //Start the incoming page as the transition begins instead of waiting for the old page to finish.
+                enterAtMillis = now + SwapTimeline.swapTime(SwapTimeline.GAP)
             }
         }
         return SwapWindow(

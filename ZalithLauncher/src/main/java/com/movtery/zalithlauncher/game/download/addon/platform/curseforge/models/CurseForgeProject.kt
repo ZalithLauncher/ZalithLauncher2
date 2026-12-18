@@ -23,6 +23,7 @@ import com.movtery.zalithlauncher.game.download.addon.platform.PlatformClasses
 import com.movtery.zalithlauncher.game.download.addon.platform.PlatformDisplayLabel
 import com.movtery.zalithlauncher.game.download.addon.platform.PlatformFilterCode
 import com.movtery.zalithlauncher.game.download.addon.platform.PlatformProject
+import com.movtery.zalithlauncher.game.download.addon.platform.PlatformReleaseType
 import com.movtery.zalithlauncher.game.download.addon.platform.UnsupportedClassesException
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -59,6 +60,10 @@ class CurseForgeProject(
     override fun platformModLoaders(): List<PlatformDisplayLabel>? {
         return data.platformModLoaders()
     }
+
+    override fun platformGameVersions(): List<String> = data.latestFilesIndexes.map { it.gameVersion }.distinct()
+
+    override fun platformLatestReleaseType(): PlatformReleaseType? = data.latestFilesIndexes.maxByOrNull { it.fileId }?.releaseType
 
     override fun checkClasses() {
         val classId = data.classId

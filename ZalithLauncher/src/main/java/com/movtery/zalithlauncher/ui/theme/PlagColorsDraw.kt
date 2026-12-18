@@ -39,7 +39,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.movtery.zalithlauncher.tokito.PlagColors
 import com.movtery.zalithlauncher.tokito.PlagPalette
-import com.movtery.zalithlauncher.tokito.TokitoPerf
 
 /** A phase that never moves (the colors are still) */
 private val ZeroPhase: () -> Float = { 0f }
@@ -72,17 +71,8 @@ fun rememberPlagPhase(
         3 -> 3500
         else -> 7000
     }
-    val held = remember { floatArrayOf(0f) }
-    //the phase comes from the slow clock (a few steps a second): no animation of its own asking for 60 frames a second
-    return remember(clock, millis) {
-        {
-            if (TokitoPerf.lightUi()) {
-                held[0]
-            } else {
-                clock.loop(millis).also { held[0] = it }
-            }
-        }
-    }
+    //One shared clock advances the gradient continuously without a separate animation per card.
+    return remember(clock, millis) { { clock.loop(millis) } }
 }
 
 /** Draws the edge of [shape] with the gradient of [palette], over the content */

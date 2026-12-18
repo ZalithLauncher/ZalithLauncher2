@@ -71,4 +71,8 @@ interface PlatformSearchData {
      * 在平台上标注的类别信息
      */
     fun platformCategories(classes: PlatformClasses): List<PlatformFilterCode>?
+
+    fun platformPreviewUrl(): String? = null
+    fun platformGameVersions(): List<String>? = null
+    fun platformLatestReleaseType(): PlatformReleaseType? = null
 }

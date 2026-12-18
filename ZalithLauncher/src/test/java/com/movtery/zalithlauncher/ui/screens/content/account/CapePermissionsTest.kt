@@ -25,9 +25,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CapePermissionsTest {
-    private val local = Account(uniqueUUID = "local", accountType = AccountType.LOCAL.tag)
-    private val microsoft = Account(uniqueUUID = "ms", accountType = AccountType.MICROSOFT.tag)
-    private val external = Account(uniqueUUID = "external", accountType = "Custom")
+    private val local = Account(uniqueUUID = "local", accountType = AccountType.Local)
+    private val microsoft = Account(uniqueUUID = "ms", accountType = AccountType.Microsoft)
+    private val external = Account(uniqueUUID = "external", accountType = AccountType.Auth("Custom"))
 
     @Test
     fun `offline account can apply every cape slot`() {

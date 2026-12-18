@@ -46,5 +46,5 @@ data class Account(
     var otherBaseUrl: String? = null,
     var otherAccount: String? = null,
     var otherPassword: String? = null,
-    var accountType: String? = null,
+    var accountType: AccountType? = null,
 ) : Parcelable

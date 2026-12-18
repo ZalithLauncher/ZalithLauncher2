@@ -44,7 +44,6 @@ import com.movtery.zalithlauncher.utils.copyText
 import com.movtery.zalithlauncher.utils.logging.Logger
 import com.movtery.zalithlauncher.viewmodel.ErrorViewModel
 import java.util.Locale
-import java.util.Objects
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -57,16 +56,19 @@ import org.json.JSONObject
 private const val TAG = "AccountUtils"
 
 fun Account.isAuthServerAccount(): Boolean {
-    return !isLocalAccount() && !Objects.isNull(otherBaseUrl) && otherBaseUrl != "0"
+    return accountType is AccountType.Auth
 }
 
 fun Account.isMicrosoftAccount(): Boolean {
-    return accountType == AccountType.MICROSOFT.tag
+    return accountType == AccountType.Microsoft
 }
 
 fun Account.isLocalAccount(): Boolean {
-    return accountType == AccountType.LOCAL.tag
+    return accountType == AccountType.Local
 }
+
+val Account.authServerName: String?
+    get() = (accountType as? AccountType.Auth)?.serverName
 
 fun Account?.isNoLoginRequired(): Boolean {
     return this == null || isLocalAccount()
@@ -78,7 +80,7 @@ fun Account.isSkinChangeAllowed(): Boolean {
 
 fun Account.accountTypePriority(): Int {
     return when (this.accountType) {
-        AccountType.MICROSOFT.tag -> 0 //微软账号优先
+        AccountType.Microsoft -> 0 //微软账号优先
         null -> Int.MAX_VALUE
         else -> 1
     }
@@ -269,7 +271,7 @@ fun otherLogin(
 
     return AuthServerHelper(
         baseUrl = account.otherBaseUrl!!,
-        serverName = account.accountType!!,
+        serverName = account.authServerName!!,
         email = account.otherAccount!!,
         password = account.otherPassword!!,
         onSuccess = onSuccess,
@@ -297,13 +299,13 @@ fun localLogin(userName: String, userUUID: String?) {
         Account(
             username = userName,
             profileId = userUUID,
-            accountType = AccountType.LOCAL.tag
+            accountType = AccountType.Local
         )
     } else {
         //如果不填，则使用默认生成的 uuid
         Account(
             username = userName,
-            accountType = AccountType.LOCAL.tag
+            accountType = AccountType.Local
         )
     }
     AccountsManager.saveAccount(account)
@@ -391,12 +393,10 @@ fun addOtherServer(
  */
 @Composable
 fun getAccountTypeName(account: Account): String {
-    return if (account.isMicrosoftAccount()) {
-        stringResource(R.string.account_type_microsoft)
-    } else if (account.isAuthServerAccount()) {
-        account.accountType ?: "Unknown"
-    } else {
-        stringResource(R.string.account_type_local)
+    return when (val type = account.accountType) {
+        AccountType.Microsoft -> stringResource(R.string.account_type_microsoft)
+        is AccountType.Auth -> type.serverName
+        else -> stringResource(R.string.account_type_local)
     }
 }
 

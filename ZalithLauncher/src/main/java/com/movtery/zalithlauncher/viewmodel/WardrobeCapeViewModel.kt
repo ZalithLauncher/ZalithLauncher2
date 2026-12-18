@@ -21,6 +21,7 @@ package com.movtery.zalithlauncher.viewmodel
 import com.movtery.zalithlauncher.R
 import com.movtery.zalithlauncher.game.account.Account
 import com.movtery.zalithlauncher.game.account.accountErrorText
+import com.movtery.zalithlauncher.game.account.authServerName
 import com.movtery.zalithlauncher.game.account.isLocalAccount
 import com.movtery.zalithlauncher.game.account.isMicrosoftAccount
 import com.movtery.zalithlauncher.game.account.isReloginRequired
@@ -122,7 +123,7 @@ class WardrobeCapeViewModel(
         }
         // 可选槽位优先，同层按官方编年序
         val sortedCapeSlots = sortWardrobeCapeSlots(capeSlots, account)
-        // 认证披风单独分组：alias 承载属主用户名，服务器名取认证账号的 accountType
+        // 认证披风单独分组：alias 承载属主用户名，服务器名取认证账号的认证服务器名
         val authCapes = withContext(Dispatchers.IO) {
             runCatching {
                 AccountCapeStore.listAuthCapes(accounts)
@@ -143,7 +144,7 @@ class WardrobeCapeViewModel(
                     inUse = (capeUsage as? AccountCapeUsage.Cape)?.id == owned.id,
                     hd = owned.hd,
                     ownerName = owned.owner.username,
-                    serverName = owned.owner.accountType
+                    serverName = owned.owner.authServerName
                 )
             }
         )

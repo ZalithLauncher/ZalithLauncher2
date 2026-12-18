@@ -28,6 +28,7 @@ import com.movtery.zalithlauncher.game.account.Account
 import com.movtery.zalithlauncher.game.account.AccountsManager
 import com.movtery.zalithlauncher.game.account.accountErrorText
 import com.movtery.zalithlauncher.game.account.addOtherServer
+import com.movtery.zalithlauncher.game.account.authServerName
 import com.movtery.zalithlauncher.game.account.auth_server.AuthServerHelper
 import com.movtery.zalithlauncher.game.account.auth_server.data.AuthServer
 import com.movtery.zalithlauncher.game.account.isReloginRequired
@@ -334,7 +335,7 @@ class AccountManageViewModel @AssistedInject constructor(
         val account = intent.account
         AuthServerHelper(
             baseUrl = account.otherBaseUrl!!,
-            serverName = account.accountType!!,
+            serverName = account.authServerName!!,
             email = account.otherAccount!!,
             password = intent.password,
             onSuccess = { acc, task ->

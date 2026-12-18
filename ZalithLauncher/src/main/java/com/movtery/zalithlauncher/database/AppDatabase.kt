@@ -34,7 +34,7 @@ import com.movtery.zalithlauncher.game.path.GamePathDao
 
 @Database(
     entities = [Account::class, AuthServer::class, GamePath::class],
-    version = 3,
+    version = 4,
     exportSchema = false //默认不支持导出
 )
 @TypeConverters(Converters::class)
@@ -96,6 +96,16 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "UPDATE `accounts` SET `accountType` = 'auth:' || `accountType` " +
+                        "WHERE `accountType` IS NOT NULL " +
+                        "AND `accountType` != 'Microsoft' AND `accountType` != 'Local'"
+                )
+            }
+        }
+
         /**
          * 获取全局数据库实例
          */
@@ -106,7 +116,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "launcher_data.db"
                 )
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                 .build()
                 INSTANCE = instance
                 instance

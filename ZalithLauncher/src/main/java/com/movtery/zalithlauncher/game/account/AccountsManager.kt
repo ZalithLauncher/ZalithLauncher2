@@ -396,7 +396,7 @@ object AccountsManager {
      */
     fun loadFromProfileID(
         profileId: String,
-        accountType: String? = null
+        accountType: AccountType? = null
     ): Account? =
         _accounts.find { it.profileId == profileId && it.accountType == accountType }
 

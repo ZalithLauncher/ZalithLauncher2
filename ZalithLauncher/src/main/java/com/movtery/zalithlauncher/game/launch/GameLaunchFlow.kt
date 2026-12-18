@@ -28,6 +28,7 @@ import com.movtery.zalithlauncher.coroutine.buildPhase
 import com.movtery.zalithlauncher.game.account.Account
 import com.movtery.zalithlauncher.game.account.AccountsManager
 import com.movtery.zalithlauncher.game.account.auth_server.AuthServerHelper
+import com.movtery.zalithlauncher.game.account.authServerName
 import com.movtery.zalithlauncher.game.account.isLocalAccount
 import com.movtery.zalithlauncher.game.account.isMicrosoftAccount
 import com.movtery.zalithlauncher.game.account.isReloginRequired
@@ -293,7 +294,7 @@ class GameLaunchFlow(scope: CoroutineScope) {
         task.updateMessage(androidText(R.string.account_logging_in, account.username))
         val helper = AuthServerHelper(
             baseUrl = account.otherBaseUrl!!,
-            serverName = account.accountType!!,
+            serverName = account.authServerName!!,
             email = account.otherAccount!!,
             password = account.otherPassword!!
         )

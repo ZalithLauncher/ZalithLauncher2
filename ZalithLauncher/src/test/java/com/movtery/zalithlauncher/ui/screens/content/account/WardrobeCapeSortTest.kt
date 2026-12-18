@@ -24,8 +24,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class WardrobeCapeSortTest {
-    private val microsoft = Account(uniqueUUID = "ms", accountType = AccountType.MICROSOFT.tag)
-    private val local = Account(uniqueUUID = "local", accountType = AccountType.LOCAL.tag)
+    private val microsoft = Account(uniqueUUID = "ms", accountType = AccountType.Microsoft)
+    private val local = Account(uniqueUUID = "local", accountType = AccountType.Local)
 
     @Test
     fun `empty slot stays first and applicable capes lead in chronology`() {

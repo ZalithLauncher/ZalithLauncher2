@@ -110,6 +110,7 @@ import com.movtery.zalithlauncher.game.account.AccountType
 import com.movtery.zalithlauncher.game.account.AccountsManager
 import com.movtery.zalithlauncher.game.account.accountErrorText
 import com.movtery.zalithlauncher.game.account.accountUUID
+import com.movtery.zalithlauncher.game.account.authServerName
 import com.movtery.zalithlauncher.game.account.auth_server.data.AuthServer
 import com.movtery.zalithlauncher.game.account.auth_server.models.AuthResult
 import com.movtery.zalithlauncher.game.account.getAccountTypeName
@@ -332,7 +333,7 @@ fun AccountItem(
                 //刷新
                 IconButton(
                     onClick = onRefreshClick,
-                    enabled = account.accountType != AccountType.LOCAL.tag
+                    enabled = account.accountType != AccountType.Local
                 ) {
                     Icon(
                         modifier = Modifier.size(24.dp),
@@ -1232,7 +1233,7 @@ fun OtherAccountReloginDialog(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
-                        text = account.accountType ?: stringResource(R.string.account_relogin_title),
+                        text = account.authServerName ?: stringResource(R.string.account_relogin_title),
                         style = MaterialTheme.typography.titleMedium
                     )
                     Spacer(modifier = Modifier.size(16.dp))

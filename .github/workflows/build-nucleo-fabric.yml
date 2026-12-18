@@ -1,0 +1,35 @@
+name: Build Plag Núcleo Fabric
+
+on:
+  push:
+    branches: [plag-nucleo-26.2-update]
+    paths:
+      - 'PlagNucleoFabric/**'
+      - '.github/workflows/build-nucleo-fabric.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.2.1'
+      - name: Build Fabric mod
+        working-directory: PlagNucleoFabric
+        run: gradle --no-daemon clean build
+      - name: Upload mod JAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: plag-nucleo-fabric-26.2
+          path: PlagNucleoFabric/build/libs/*-0.2.0.jar
+          if-no-files-found: error
+          retention-days: 30

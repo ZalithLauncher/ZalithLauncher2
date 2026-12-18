@@ -771,6 +771,11 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener, SurfaceHolde
         getSystemService(DisplayManager::class.java)?.unregisterDisplayListener(displayListener)
         stopAllService()
         withHandler { onDestroy() }
+        gameSurfaceView?.holder?.removeCallback(this)
+        gameSurfaceView = null
+        gameTextureView?.surfaceTextureListener = null
+        gameTextureView = null
+        gameSurface = null
         SdlBridge.reset()
         FliteTts.shutdown()
         super.onDestroy()
@@ -1143,6 +1148,17 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener, SurfaceHolde
     }
 
     override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
+        if (gameSurface == null && holder.surface.isValid && width > 0 && height > 0) {
+            val view = gameSurfaceView ?: return
+            onGameSurfaceAvailable(
+                nativeSurface = holder.surface,
+                source = holder,
+                parent = view.parent as? ViewGroup,
+                width = width,
+                height = height
+            )
+            return
+        }
         if (withHandler { mIsSurfaceDestroyed }) return
         requestRefreshWindowSize(screenSize = referenceScreenSize(fallback = IntSize(width, height)))
     }

@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "package": "br.plag.nucleo.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": ["TitleScreenMixin"],
+  "injectors": { "defaultRequire": 1 }
+}

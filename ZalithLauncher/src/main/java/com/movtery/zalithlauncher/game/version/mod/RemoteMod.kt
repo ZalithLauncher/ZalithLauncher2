@@ -54,13 +54,7 @@ class RemoteMod(
         get() = localMod.file
 
     override val key: String
-        get() = localMod.file.absolutePath.let { path ->
-            if (path.endsWith(DISABLED_MOD_SUFFIX, ignoreCase = true)) {
-                path.dropLast(DISABLED_MOD_SUFFIX.length)
-            } else {
-                path
-            }
-        }
+        get() = localMod.file.absolutePath
 
     override fun matchesQuery(query: String, context: Context?): Boolean {
         return localMod.file.name.contains(query, true) ||

@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -68,43 +69,82 @@ fun TokitoBottomTabs(
     items: List<CategoryItem>,
     isSelected: (CategoryItem) -> Boolean,
     onSelect: (CategoryItem) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    gridColumns: Int = 1
 ) {
     val style = AllSettings.launcherStyle.state
     val scroll = rememberScrollState()
 
-    Row(
-        modifier = modifier
-            .then(
-                if (style.isFloating) {
-                    Modifier.tokitoPanel(
-                        shape = RoundedCornerShape(style.panelCornerDp.dp),
-                        tint = MaterialTheme.colorScheme.surfaceContainerLow
-                    )
-                } else {
-                    Modifier.background(MaterialTheme.colorScheme.surfaceContainerLow)
+    if (gridColumns > 1) {
+        Column(
+            modifier = modifier
+                .then(
+                    if (style.isFloating) {
+                        Modifier.tokitoPanel(
+                            shape = RoundedCornerShape(style.panelCornerDp.dp),
+                            tint = MaterialTheme.colorScheme.surfaceContainerLow
+                        )
+                    } else {
+                        Modifier.background(MaterialTheme.colorScheme.surfaceContainerLow)
+                    }
+                )
+                .padding(horizontal = 6.dp, vertical = 5.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            items.chunked(gridColumns.coerceAtLeast(1)).forEach { rowItems ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    rowItems.forEach { item ->
+                        BottomTab(
+                            item = item,
+                            selected = isSelected(item),
+                            onClick = { onSelect(item) },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    repeat((gridColumns - rowItems.size).coerceAtLeast(0)) {
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
                 }
-            )
-            .horizontalScroll(scroll)
-            .padding(horizontal = 6.dp, vertical = 5.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        items.forEach { item ->
-            if (item.division) {
-                Box(
-                    modifier = Modifier
-                        .padding(horizontal = 4.dp)
-                        .width(1.dp)
-                        .height(30.dp)
-                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.25f))
+            }
+        }
+    } else {
+        Row(
+            modifier = modifier
+                .then(
+                    if (style.isFloating) {
+                        Modifier.tokitoPanel(
+                            shape = RoundedCornerShape(style.panelCornerDp.dp),
+                            tint = MaterialTheme.colorScheme.surfaceContainerLow
+                        )
+                    } else {
+                        Modifier.background(MaterialTheme.colorScheme.surfaceContainerLow)
+                    }
+                )
+                .horizontalScroll(scroll)
+                .padding(horizontal = 6.dp, vertical = 5.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            items.forEach { item ->
+                if (item.division) {
+                    Box(
+                        modifier = Modifier
+                            .padding(horizontal = 4.dp)
+                            .width(1.dp)
+                            .height(30.dp)
+                            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.25f))
+                    )
+                }
+                BottomTab(
+                    item = item,
+                    selected = isSelected(item),
+                    onClick = { onSelect(item) }
                 )
             }
-            BottomTab(
-                item = item,
-                selected = isSelected(item),
-                onClick = { onSelect(item) }
-            )
         }
     }
 }
@@ -113,7 +153,8 @@ fun TokitoBottomTabs(
 private fun BottomTab(
     item: CategoryItem,
     selected: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val accent = MaterialTheme.colorScheme.primary
     val onSurface = MaterialTheme.colorScheme.onSurface
@@ -135,7 +176,7 @@ private fun BottomTab(
     }
 
     Column(
-        modifier = Modifier
+        modifier = modifier
             .widthIn(min = 64.dp, max = 104.dp)
             .clip(shape)
             .then(tabSurface)

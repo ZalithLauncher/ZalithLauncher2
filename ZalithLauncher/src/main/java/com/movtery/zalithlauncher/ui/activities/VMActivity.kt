@@ -982,7 +982,6 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener {
         lifecycleScope.launch {
             snapshotFlow {
                 listOf(
-                    AllSettings.perfFpsCeiling.state,
                     AllSettings.perfDisplayHz.state,
                     AllSettings.perfBatteryMode.state,
                     AllSettings.perfMaxFpsMode.state,

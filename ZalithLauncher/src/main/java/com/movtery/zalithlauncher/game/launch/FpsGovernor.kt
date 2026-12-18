@@ -77,9 +77,8 @@ object FpsGovernorState {
  * held, the "adaptive" even rates like 60 on a 120 Hz screen, the calibration) is gone: it kept the FPS at a value, and
  * the player wants the most FPS that the phone can do.
  *
- * - **No limit:** the native frame limiter ([ZLBridge.setFpsLimit]) is only set when the player chose a ceiling in the
- *   Performance category (see [TokitoPerf.effectiveCeiling]; the Battery mode is 60 and the Max FPS mode has none).
- *   Otherwise it is 0 (no limit).
+ * - **No manual ceiling:** the Performance page no longer exposes a frame cap; [TokitoPerf.effectiveCeiling] always
+ *   returns 0. The Battery profile and the critical-heat/background protections remain independent safeguards.
  * - **Screen:** it stays at its highest refresh rate (see `VMActivity.applyMaxRefreshRatePolicy`).
  * - **Safety brake:** the one thing that can still hold the FPS down. When the phone gets to a critical temperature
  *   (the battery at 50 degrees or more, or Android saying the thermal state is critical) the limit goes to 60 FPS, and it
@@ -103,7 +102,7 @@ class FpsGovernor(
     private var job: Job? = null
     private var mode = OptimizationMode.OFF
 
-    /** The only limit that is not a safety one: what the player chose (0 = none) */
+    /** Mode-level cap only; the removed manual FPS setting never contributes (0 = no cap). */
     private var ceiling = 0
 
     /** The limit that is in the native limiter now (0 = none) */
@@ -162,7 +161,7 @@ class FpsGovernor(
         }
     }
 
-    /** The limit that the player asked for (0 = none). An old mode that caps the FPS (Live) still does it. */
+    /** Manual FPS cap is disabled; only legacy Battery/Survival/Live profile behavior can contribute. */
     private fun computeCeiling(): Int {
         val manual = TokitoPerf.effectiveCeiling()
         val byMode = mode.fpsCeilingCap

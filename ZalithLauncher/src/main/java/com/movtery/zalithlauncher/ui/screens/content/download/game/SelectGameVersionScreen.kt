@@ -18,11 +18,10 @@
 
 package com.movtery.zalithlauncher.ui.screens.content.download.game
 
-import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -35,9 +34,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -46,7 +45,6 @@ import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.nonInteractiveScrollbar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -60,7 +58,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -92,7 +89,6 @@ import com.movtery.zalithlauncher.ui.screens.TitledNavKey
 import com.movtery.zalithlauncher.ui.screens.content.elements.backgroundGlass
 import com.movtery.zalithlauncher.ui.theme.cardColor
 import com.movtery.zalithlauncher.ui.theme.onCardColor
-import com.movtery.zalithlauncher.utils.animation.getAnimateTween
 import com.movtery.zalithlauncher.utils.classes.Quadruple
 import com.movtery.zalithlauncher.utils.formatDate
 import com.movtery.zalithlauncher.utils.logging.Logger
@@ -541,14 +537,12 @@ private fun VersionList(
     onVersionSelect: (MinecraftVersion) -> Unit,
     openLink: (url: String) -> Unit
 ) {
-    val scrollState = rememberLazyListState()
-    LazyColumn(
-        modifier = modifier.nonInteractiveScrollbar(
-            state = scrollState.scrollIndicatorState!!,
-            orientation = Orientation.Vertical,
-        ),
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-        state = scrollState,
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(3),
+        modifier = modifier,
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         items(versions) { version ->
             VersionItemLayout(
@@ -579,76 +573,72 @@ private fun VersionItemLayout(
     contentColor: Color = onCardColor(),
     blur: Int = AllSettings.backgroundBlur.state,
 ) {
-    val scale = remember { Animatable(initialValue = 0.95f) }
-    LaunchedEffect(Unit) {
-        scale.animateTo(targetValue = 1f, animationSpec = getAnimateTween())
-    }
-
     val (icon, versionType, wikiUrl, summary) = getVersionComponents(version)
 
     Surface(
-        modifier = modifier.graphicsLayer(scaleY = scale.value, scaleX = scale.value),
+        modifier = modifier.aspectRatio(1f),
         onClick = onClick,
         shape = shape,
         color = color,
         contentColor = contentColor
     ) {
-        Row(
+        Column(
             modifier = Modifier
+                .fillMaxSize()
                 .clip(shape = shape)
                 .backgroundGlass(blur, color, influencedByBackground)
-                .padding(all = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .padding(8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            icon?.let { versionIcon ->
-                Image(
-                    modifier = Modifier.size(32.dp),
-                    painter = versionIcon,
-                    contentDescription = null
-                )
-                Spacer(modifier = Modifier.width(12.dp))
-            }
-
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                contentAlignment = Alignment.Center
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(
-                        text = version.version.id,
-                        style = MaterialTheme.typography.labelLarge
-                    )
-
-                    LittleTextLabel(
-                        text = versionType
+                icon?.let { versionIcon ->
+                    Image(
+                        modifier = Modifier.size(42.dp),
+                        painter = versionIcon,
+                        contentDescription = null
                     )
                 }
+            }
 
-                summary?.let { text ->
-                    Text(
-                        modifier = Modifier.alpha(0.7f),
-                        text = text,
-                        style = MaterialTheme.typography.labelMedium
-                    )
-                }
+            Text(
+                text = version.version.id,
+                style = MaterialTheme.typography.titleSmall,
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+            )
 
+            LittleTextLabel(text = versionType)
+
+            summary?.let { text ->
                 Text(
-                    modifier = Modifier.alpha(0.7f),
-                    text = formatDate(
-                        input = version.version.releaseTime,
-                        pattern = stringResource(R.string.date_format)
-                    ),
-                    style = MaterialTheme.typography.labelMedium
+                    modifier = Modifier.alpha(0.72f),
+                    text = text,
+                    style = MaterialTheme.typography.labelSmall,
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                 )
             }
 
-            wikiUrl?.let { url ->
+            Text(
+                modifier = Modifier.alpha(0.7f),
+                text = formatDate(
+                    input = version.version.releaseTime,
+                    pattern = stringResource(R.string.date_format)
+                ),
+                style = MaterialTheme.typography.labelSmall,
+                maxLines = 1
+            )
+
+            if (wikiUrl != null) {
                 IconButton(
-                    modifier = Modifier.size(32.dp),
-                    onClick = { onAccessWiki(url) }
+                    modifier = Modifier.size(24.dp),
+                    onClick = { onAccessWiki(wikiUrl) }
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.ic_link),

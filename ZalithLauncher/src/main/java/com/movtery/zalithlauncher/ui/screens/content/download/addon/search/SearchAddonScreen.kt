@@ -18,9 +18,12 @@
 
 package com.movtery.zalithlauncher.ui.screens.content.download.addon.search
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -56,6 +59,7 @@ import com.movtery.zalithlauncher.ui.components.rememberAnimatedContext
 import com.movtery.zalithlauncher.ui.screens.NestedNavKey
 import com.movtery.zalithlauncher.ui.screens.TitledNavKey
 import com.movtery.zalithlauncher.ui.screens.content.download.addon.elements.AddonPage
+import com.movtery.zalithlauncher.ui.screens.content.download.addon.elements.AddonSearchBar
 import com.movtery.zalithlauncher.ui.screens.content.download.addon.elements.ResultListLayout
 import com.movtery.zalithlauncher.ui.screens.content.download.addon.elements.SearchAddonState
 import com.movtery.zalithlauncher.ui.screens.content.download.addon.elements.SearchFilter
@@ -350,17 +354,30 @@ fun SearchAddonScreen(
                         viewModel.searchFilter.copy(modloader = it)
                     )
                 },
-                extraFilter = extraFilter
+                extraFilter = extraFilter,
+                showNameSearch = false
             )
 
             val resultCtx = rememberAnimatedContext(isVisible = isVisible)
-            ResultListLayout(
+            Column(
                 modifier = Modifier
                     .fillMaxHeight()
                     .weight(7.4f)
-                    .animated(resultCtx),
-                classes = platformClasses,
-                searchState = viewModel.searchResult,
+                    .animated(resultCtx)
+            ) {
+                AddonSearchBar(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    value = viewModel.searchFilter.searchName,
+                    suggestions = searchedMcMods,
+                    onValueChange = { viewModel.updateNameFilter(it) },
+                    onSearch = { viewModel.resetSearch() }
+                )
+                ResultListLayout(
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    classes = platformClasses,
+                    searchState = viewModel.searchResult,
                 onReload = {
                     viewModel.search()
                 },
@@ -410,8 +427,8 @@ fun SearchAddonScreen(
                             viewModel.search() //搜索目标页
                         }
                     )
-                }
-            )
+                )
+            }
         }
     }
 }

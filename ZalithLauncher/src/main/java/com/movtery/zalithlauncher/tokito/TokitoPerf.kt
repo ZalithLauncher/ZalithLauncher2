@@ -39,8 +39,8 @@ private const val TAG = "TokitoPerf"
  * Plag Launcher: the logic of the Performance category (the options of the "Starling" style list).
  *
  * Everything that is here has a real effect, and it is applied in one of two moments:
- * - **while the game runs:** the FPS ceiling (frame limiter of the launcher), the refresh rate that the screen is
- *   asked for and the touch dispatch (see `VMActivity` and `FpsGovernor`);
+ * - **while the game runs:** the critical-heat safety brake, background power behavior, requested display refresh
+ *   rate and touch dispatch (see `VMActivity` and `FpsGovernor`);
  * - **when the game starts:** vertical sync and the Super Performance Mode (they are written in the options of the
  *   game and in the environment of the process, see `GameHandler` and `Launcher`).
  *
@@ -78,7 +78,7 @@ object TokitoPerf {
     private const val SUPER_BACKUP = "tokito_super_backup.txt"
     private const val ABSENT = "~absent~"
 
-    /** FPS ceilings of the list (0 = no ceiling) */
+    /** Kept for reading old preferences and source compatibility; the manual limiter is not exposed or applied. */
     val ceilingChoices: List<Int> = listOf(0, 30, 45, 60, 90, 120, 144, 165, 240, 260)
 
     /** The highest refresh rate that the list offers on this phone */
@@ -114,18 +114,12 @@ object TokitoPerf {
         if (on) AllSettings.perfBatteryMode.save(false)
     }
 
-    /** The FPS ceiling that is really used (0 = none) */
-    fun effectiveCeiling(): Int {
-        val base = when {
-            maxFpsOn() -> 0
-            batteryOn() -> {
-                val own = AllSettings.perfFpsCeiling.getValue()
-                if (own in 1 until BATTERY_FPS) own else BATTERY_FPS
-            }
-            else -> AllSettings.perfFpsCeiling.getValue()
-        }
-        return base
-    }
+    /**
+     * Plag Launcher: the manual FPS ceiling was removed because it could interfere with the device's
+     * own frame pacing. Keep the stored setting for backward compatibility, but never apply it.
+     * Battery mode and the critical-temperature safety brake remain separate, explicit protections.
+     */
+    fun effectiveCeiling(): Int = 0
 
     /** Vertical sync that is really used */
     fun effectiveVsync(): Boolean = when {

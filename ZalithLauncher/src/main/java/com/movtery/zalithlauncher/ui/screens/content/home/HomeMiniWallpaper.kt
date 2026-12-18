@@ -93,6 +93,7 @@ import com.movtery.zalithlauncher.ui.components.IconTextButton
 import com.movtery.zalithlauncher.ui.components.SimpleAlertDialog
 import com.movtery.zalithlauncher.ui.components.TokitoEntry
 import com.movtery.zalithlauncher.ui.theme.LauncherWallpaper
+import com.movtery.zalithlauncher.ui.theme.plagOutline
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -309,6 +310,7 @@ private fun MiniWallpaperCard(
             .clip(shape)
             .background(Color.White.copy(alpha = 0.06f))
             .border(1.dp, Color.White.copy(alpha = 0.22f), shape)
+            .plagOutline(shape)
             .clickable(onClick = onClick)
     ) {
         when (kind) {

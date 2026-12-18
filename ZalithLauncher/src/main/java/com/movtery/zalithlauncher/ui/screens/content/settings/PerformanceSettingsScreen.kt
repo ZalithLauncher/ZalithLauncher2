@@ -184,8 +184,8 @@ private fun GroupTitle(textRes: Int) {
 }
 
 /**
- * The graphics and frame options: rendering mode, vertical sync, clouds, FPS ceiling, refresh rate of the screen,
- * resolution scale, full screen and the steady clock. Shared with the game menu.
+ * The graphics and frame options: rendering mode, vertical sync, clouds, display refresh rate, resolution scale,
+ * full screen and the steady clock. The manual FPS limiter is intentionally not exposed. Shared with the game menu.
  */
 @Composable
 fun PerformanceGraphicsCards() {
@@ -235,22 +235,6 @@ fun PerformanceGraphicsCards() {
             },
             getItemId = { it.toString() },
             onValueChange = { AllSettings.perfClouds.save(it) }
-        )
-
-        ListSettingsCard(
-            modifier = Modifier.fillMaxWidth(),
-            position = CardPosition.Middle,
-            items = TokitoPerf.ceilingChoices,
-            currentId = AllSettings.perfFpsCeiling.state.toString(),
-            defaultId = "0",
-            title = stringResource(R.string.perf_fps_ceiling_title),
-            summary = stringResource(R.string.perf_fps_ceiling_summary),
-            getItemText = {
-                if (it == 0) stringResource(R.string.perf_fps_unlimited)
-                else stringResource(R.string.perf_fps_value, it)
-            },
-            getItemId = { it.toString() },
-            onValueChange = { AllSettings.perfFpsCeiling.save(it) }
         )
 
         ListSettingsCard(

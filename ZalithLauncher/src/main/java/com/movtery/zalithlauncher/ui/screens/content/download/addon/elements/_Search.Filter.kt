@@ -128,41 +128,44 @@ fun SearchFilter(
     modloaders: List<PlatformDisplayLabel> = emptyList(),
     modloader: PlatformDisplayLabel? = null,
     onModLoaderChange: (PlatformDisplayLabel?) -> Unit = {},
-    extraFilter: (LazyListScope.() -> Unit)? = null
+    extraFilter: (LazyListScope.() -> Unit)? = null,
+    showNameSearch: Boolean = true
 ) {
     LazyColumn(
         modifier = modifier,
         contentPadding = contentPadding,
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item {
-            SuggestionsText(
-                value = searchName,
-                onValueChange = onSearchNameChange,
-                label = stringResource(R.string.download_addon_filter_search_name),
-                onSearch = onSearch,
-                suggestions = searchedMcMods,
-                suggestionLabel = { item ->
-                    Text(
-                        item.mainName(),
-                        style = MaterialTheme.typography.labelMedium
-                    )
-                    //英文名/次要名称
-                    if (item.subName().isNotBlank()) {
+        if (showNameSearch) {
+            item {
+                SuggestionsText(
+                    value = searchName,
+                    onValueChange = onSearchNameChange,
+                    label = stringResource(R.string.download_addon_filter_search_name),
+                    onSearch = onSearch,
+                    suggestions = searchedMcMods,
+                    suggestionLabel = { item ->
                         Text(
-                            modifier = Modifier.alpha(0.7f),
-                            text = item.subName(),
-                            style = MaterialTheme.typography.labelSmall
+                            item.mainName(),
+                            style = MaterialTheme.typography.labelMedium
                         )
+                        //英文名/次要名称
+                        if (item.subName().isNotBlank()) {
+                            Text(
+                                modifier = Modifier.alpha(0.7f),
+                                text = item.subName(),
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                        }
+                    },
+                    onSuggestionClick = { item ->
+                        onSearchNameChange(
+                            item.subName().ifEmpty { item.abbrName() }
+                        )
+                        onSearch()
                     }
-                },
-                onSuggestionClick = { item ->
-                    onSearchNameChange(
-                        item.subName().ifEmpty { item.abbrName() }
-                    )
-                    onSearch()
-                }
-            )
+                )
+            }
         }
 
         item {
@@ -256,6 +259,40 @@ fun SearchFilter(
 }
 
 
+
+
+/** Search field placed above the result cards. */
+@Composable
+fun AddonSearchBar(
+    modifier: Modifier = Modifier,
+    value: String,
+    suggestions: List<AddonProjectInfo>,
+    onValueChange: (String) -> Unit,
+    onSearch: () -> Unit
+) {
+    SuggestionsText(
+        modifier = modifier,
+        value = value,
+        onValueChange = onValueChange,
+        label = stringResource(R.string.download_addon_filter_search_name),
+        onSearch = onSearch,
+        suggestions = suggestions,
+        suggestionLabel = { item ->
+            Text(item.mainName(), style = MaterialTheme.typography.labelMedium)
+            if (item.subName().isNotBlank()) {
+                Text(
+                    modifier = Modifier.alpha(0.7f),
+                    text = item.subName(),
+                    style = MaterialTheme.typography.labelSmall
+                )
+            }
+        },
+        onSuggestionClick = { item ->
+            onValueChange(item.subName().ifEmpty { item.abbrName() })
+            onSearch()
+        }
+    )
+}
 
 enum class FilterSelectionMode {
     /**

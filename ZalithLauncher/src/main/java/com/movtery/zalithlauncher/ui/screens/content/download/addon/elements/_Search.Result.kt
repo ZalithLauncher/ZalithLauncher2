@@ -28,6 +28,7 @@ import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -40,10 +41,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -148,7 +150,7 @@ fun ResultListLayout(
             is SearchAddonState.Success -> {
                 val page = searchState.page
 
-                val listState = rememberLazyListState()
+                val listState = rememberLazyGridState()
                 val maxCollapsePx = with(LocalDensity.current) { controllerHeight.toPx() }
 
                 //计算缩放比例，滑动偏移限制在0 ~ maxCollapsePx之间
@@ -371,7 +373,7 @@ private fun PageController(
 @Composable
 private fun ResultList(
     modifier: Modifier = Modifier,
-    state: LazyListState = rememberLazyListState(),
+    state: LazyGridState = rememberLazyGridState(),
     contentPadding: PaddingValues = PaddingValues(),
     classes: PlatformClasses,
     data: List<Pair<PlatformSearchData, AddonProjectInfo?>>,
@@ -379,10 +381,13 @@ private fun ResultList(
     installedInfo: ((Platform, projectId: String) -> InstalledMod?)? = null
 ) {
     val context = LocalContext.current
-    LazyColumn(
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(2),
         modifier = modifier,
         state = state,
-        contentPadding = contentPadding
+        contentPadding = contentPadding,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         items(data) { (item, mcmod) ->
             val platform = remember(item) { item.platform() }
@@ -401,7 +406,7 @@ private fun ResultList(
             ResultProjectLayout(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 6.dp),
+                    .aspectRatio(1f),
                 platform = platform,
                 title = mcmod.getMcmodTitle(title, context),
                 description = description,
@@ -448,158 +453,83 @@ fun ResultProjectLayout(
     onClick: () -> Unit = {}
 ) {
     val context = LocalContext.current
+    val installedSurface = Color(0xFF16482C)
+    val cardSurface = if (isInstalled) installedSurface else color
+    val cardContent = if (isInstalled) Color.White else contentColor
 
-    // Avoid launching a separate entrance animation for every result in a large scrolling list.
     Surface(
         modifier = modifier,
         shape = shape,
-        color = color,
-        contentColor = contentColor,
+        color = cardSurface,
+        contentColor = cardContent,
         onClick = onClick
     ) {
-        Row(
+        Column(
             modifier = Modifier
-                .backgroundGlass(blur, color, influencedByBackground)
-                .padding(all = 8.dp)
-                .height(IntrinsicSize.Min),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                .fillMaxSize()
+                .then(
+                    if (isInstalled) Modifier
+                    else Modifier.backgroundGlass(blur, cardSurface, influencedByBackground)
+                )
+                .padding(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            AddonIcon(
+            Box(
                 modifier = Modifier
-                    .clip(shape = RoundedCornerShape(PlagCorners.of(10.dp)))
-                    .align(Alignment.CenterVertically),
-                size = 72.dp,
-                iconUrl = iconUrl
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .clip(RoundedCornerShape(PlagCorners.of(10.dp))),
+                contentAlignment = Alignment.Center
+            ) {
+                AddonIcon(
+                    modifier = Modifier.size(52.dp),
+                    size = 52.dp,
+                    iconUrl = iconUrl
+                )
+            }
+
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
             )
 
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
+            Text(
+                text = description,
+                style = MaterialTheme.typography.labelSmall,
+                color = cardContent.copy(alpha = 0.78f),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                ProjectTitleHead(
-                    platform = platform,
-                    title = title,
+                Text(
+                    text = formatNumberByLocale(context, downloads),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = cardContent.copy(alpha = 0.78f),
+                    maxLines = 1
                 )
-
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth(),
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .alpha(0.7f)
-                            .fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        // 作者
-                        authors?.let {
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    modifier = Modifier.size(14.dp),
-                                    painter = painterResource(R.drawable.ic_person_filled),
-                                    contentDescription = null
-                                )
-                                MarqueeText(
-                                    text = it.joinToString(", "),
-                                    style = MaterialTheme.typography.labelSmall,
-                                )
-                            }
-                        }
-
-                        // 下载量
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                modifier = Modifier.size(14.dp),
-                                painter = painterResource(R.drawable.ic_download_2_filled),
-                                contentDescription = null
-                            )
-                            Text(
-                                text = formatNumberByLocale(context, downloads),
-                                style = MaterialTheme.typography.labelSmall
-                            )
-                        }
-
-                        // 收藏数量（Modrinth）
-                        followsCount?.let {
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    modifier = Modifier.size(14.dp),
-                                    painter = painterResource(R.drawable.ic_star_filled),
-                                    contentDescription = null
-                                )
-                                Text(
-                                    text = formatNumberByLocale(context, it),
-                                    style = MaterialTheme.typography.labelMedium
-                                )
-                            }
-                        }
-                    }
-
-                    //描述
+                followsCount?.let {
                     Text(
-                        text = description,
+                        text = "★ " + formatNumberByLocale(context, it),
                         style = MaterialTheme.typography.labelSmall,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        color = cardContent.copy(alpha = 0.78f),
+                        maxLines = 1
                     )
                 }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    //标签栏
-                    Row(
-                        modifier = Modifier
-                            .weight(1f)
-                            .basicMarquee(Int.MAX_VALUE)
-                            .alpha(0.7f),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        modloaders?.let {
-                            it.forEach { modloader ->
-                                Text(
-                                    text = modloader.getDisplayName(),
-                                    style = MaterialTheme.typography.labelSmall
-                                )
-                            }
-                        }
-                        categories?.let {
-                            it.forEach { category ->
-                                Text(
-                                    text = stringResource(category.getDisplayName()),
-                                    style = MaterialTheme.typography.labelSmall
-                                )
-                            }
-                        }
+                if (isInstalled) {
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                        Text(
+                            text = "INSTALADO",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color.White
+                        )
                     }
-
-                    //资源的类别
-                    if (classes != null) {
-                        ClassesIdentifier(classes = classes)
-                    }
-
-                    if (isInstalled) {
-                        InstalledModBadge()
-                    }
-
-//                    onFavoriteClick?.let { onFavorite ->
-//                        FavoriteToggleLabel(
-//                            isFavorite = isFavorite,
-//                            onClick = onFavorite
-//                        )
-//                    }
                 }
             }
         }

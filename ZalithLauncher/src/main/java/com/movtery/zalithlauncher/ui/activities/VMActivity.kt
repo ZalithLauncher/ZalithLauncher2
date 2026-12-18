@@ -1167,10 +1167,6 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener, SurfaceHolde
         onGameSurfaceDestroyed(holder)
     }
 
-    override fun onSurfaceTextureUpdated(surface: SurfaceTexture) {
-        captureMagnifierFrame()
-    }
-
     @Composable
     private fun Screen(
         content: @Composable () -> Unit = {}

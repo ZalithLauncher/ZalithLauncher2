@@ -160,7 +160,7 @@ int virglEglInit(void) {
         return 0;
     }
     initialized = true;
-    printf("VirGL: Mesa 26.3.2 EGL / virglrenderer 1.3.0 / vtest Android ABI 1 ready\n");
+    printf("VirGL: Mesa EGL / virglrenderer 1.3.0 / vtest Android ABI 1 ready\n");
     return 1;
 }
 void *virglEglCreateContext(void *share) { return initialized ? create(share) : NULL; }

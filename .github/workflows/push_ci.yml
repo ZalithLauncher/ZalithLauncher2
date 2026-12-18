@@ -17,3 +17,28 @@ jobs:
       OAUTH_CLIENT_ID: ${{ secrets.OAUTH_CLIENT_ID }}
       CURSEFORGE_API_KEY: ${{ secrets.CURSEFORGE_API_KEY }}
       LEGAL_DOCS_TOKEN: ${{ secrets.LEGAL_DOCS_TOKEN }}
+
+  Publish:
+    needs: Build
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v8
+        with:
+          path: ./artifacts
+      - name: Publicar en 71x7-Client-Releases
+        env:
+          PUBLIC_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        run: |
+          if [ -z "$PUBLIC_TOKEN" ]; then echo "Sin RELEASES_TOKEN: no se publica"; exit 0; fi
+          export GH_TOKEN="$PUBLIC_TOKEN" GH_REPO=71x7/71x7-Client-Releases
+          mkdir -p apks
+          find ./artifacts -name "*.apk" -type f -exec cp {} ./apks/ \;
+          v=$(grep -oP '^launcher_version_name=\K.*' ZalithLauncher/gradle.properties)
+          tag="android-launcher-v$v"
+          # --latest=false: la web usa /releases/latest para el client.
+          gh release view "$tag" >/dev/null 2>&1 && gh release delete "$tag" --yes --cleanup-tag || true
+          gh release create "$tag" apks/*.apk --title "71x7 Launcher Android $v" --notes "Launcher de Minecraft Java para Android, basado en Zalith Launcher 2 (GPL-3.0). Código: https://github.com/71x7/ZalithLauncher2" --latest=false

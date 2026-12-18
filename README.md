@@ -1,3 +1,5 @@
+> **71x7 Launcher** es un fork de [Zalith Launcher 2](https://github.com/ZalithLauncher/ZalithLauncher2) (GPL-3.0) con la temática 71x7: nombre, ícono de luna y tema negro/gris. Todo el crédito del launcher original es de MovTery y sus colaboradores.
+
 # Zalith Launcher 2
 ![Downloads](https://img.shields.io/github/downloads/ZalithLauncher/ZalithLauncher2/total)
 [![Sponsor](https://img.shields.io/badge/sponsor-30363D?logo=GitHub-Sponsors)](https://afdian.com/a/MovTery)

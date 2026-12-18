@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "plag_nucleo",
+  "version": "${version}",
+  "name": "Plag Núcleo",
+  "description": "Identidade visual Plag no menu principal do Minecraft.",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["br.plag.nucleo.PlagNucleoClient"]
+  },
+  "mixins": ["plag-nucleo.mixins.json"],
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "26.2",
+    "java": ">=25"
+  }
+}

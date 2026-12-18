@@ -181,4 +181,6 @@
     <string name="terracotta_tutorial_guest_step_alternate_server">- Offline accounts are not supported when joining via alternate server addresses; resolve this yourself</string>
     <!-- Heading of the notes section in the multiplayer tutorials -->
     <string name="terracotta_tutorial_note_title">Notes:</string>
+    <!-- Subtitle in the header card of the multiplayer screen -->
+    <string name="terracotta_header_summary">Play with your friends online, no server needed</string>
 </resources>

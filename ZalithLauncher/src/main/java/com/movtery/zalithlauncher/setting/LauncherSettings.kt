@@ -35,9 +35,9 @@ object LauncherSettings : SettingsRegistry() {
      * Android 12+ 默认动态主题色
      */
     val launcherColorTheme = enumSetting(
-        "launcherColorTheme",
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) ColorThemeType.DYNAMIC
-        else ColorThemeType.EMBERMIRE
+        //clave nueva: todos los usuarios arrancan con el tema oficial 71x7
+        "launcherColorTheme71x7",
+        ColorThemeType.X71X7
     )
 
     /**

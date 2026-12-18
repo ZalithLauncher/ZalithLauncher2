@@ -131,21 +131,11 @@ fun ExportTypeSelectScreen(
                     //Modrinth
                     TypeItem(
                         modifier = Modifier.fillMaxWidth(),
-                        position = CardPosition.Middle,
+                        position = CardPosition.Bottom,
                         title = stringResource(R.string.versions_export_type_modrinth),
                         summary = stringResource(R.string.versions_export_type_summary_common),
                         icon = painterResource(R.drawable.img_platform_modrinth),
                         onClick = { onTypeSelect(PackType.Modrinth) }
-                    )
-
-                    //CurseForge
-                    TypeItem(
-                        modifier = Modifier.fillMaxWidth(),
-                        position = CardPosition.Bottom,
-                        title = stringResource(R.string.versions_export_type_curseforge),
-                        summary = stringResource(R.string.versions_export_type_summary_common),
-                        icon = painterResource(R.drawable.img_platform_curseforge),
-                        onClick = { onTypeSelect(PackType.CurseForge) }
                     )
                 }
             }

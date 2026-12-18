@@ -3246,4 +3246,19 @@
     <string name="note_weaver_room_size">Room size</string>
     <!-- Parameter slider in the NoteWeaver reverb effect -->
     <string name="note_weaver_damping">Damping</string>
+
+    <!-- Name of the official 71x7 black and white color theme in the theme selector -->
+    <string name="theme_color_71x7">71x7</string>
+    <!-- Title of the beta notice card on the launcher home screen -->
+    <string name="launcher_beta_title">Beta phase</string>
+    <!-- Text of the beta notice card on the launcher home screen; %1$s is the launcher name, %2$s the Discord username -->
+    <string name="launcher_beta_text">%1$s is in beta phase and may have bugs. For news about new updates or to report a problem, contact %2$s on Discord.</string>
+    <!-- Label of the card that copies the Discord username of the developer -->
+    <string name="contact_discord_title">Discord</string>
+    <!-- Description of the card that copies the Discord username of the developer; %s is the username -->
+    <string name="contact_discord_summary">Tap to copy %s</string>
+    <!-- Title of the section with news and contact information in the about screen -->
+    <string name="about_news_title">News and updates</string>
+    <!-- Text in the about screen explaining where to find news about new updates; %s is the Discord username -->
+    <string name="about_news_text">For more information about new updates, contact %s on Discord.</string>
 </resources>

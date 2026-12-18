@@ -192,7 +192,8 @@ fun SearchFilter(
 
         extraFilter?.invoke(this@LazyColumn)
 
-        if (enablePlatform) {
+        //71x7: solo Modrinth, no hay nada que elegir
+        if (enablePlatform && SHOW_PLATFORM_SELECTOR) {
             item {
                 PlatformListLayout(
                     modifier = Modifier.fillMaxWidth(),
@@ -580,6 +581,9 @@ fun <E> FilterListLayout(
     }
 }
 
+/** 71x7: solo Modrinth, el selector de plataforma permanece oculto */
+private const val SHOW_PLATFORM_SELECTOR = false
+
 @Composable
 fun PlatformListLayout(
     searchPlatform: Platform,
@@ -588,7 +592,7 @@ fun PlatformListLayout(
 ) {
     FilterListLayout(
         modifier = modifier,
-        items = Platform.entries,
+        items = listOf(Platform.MODRINTH),
         selectionMode = FilterSelectionMode.Single,
         selectedItems = listOfNotNull(searchPlatform),
         onSelectionChange = { new ->

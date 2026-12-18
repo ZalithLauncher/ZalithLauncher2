@@ -1635,4 +1635,12 @@
 <string name="note_weaver_wet">Mezcla</string>
 <string name="note_weaver_room_size">Tamaño de la sala</string>
 <string name="note_weaver_damping">Amortiguación</string>
+
+    <string name="theme_color_71x7">71x7</string>
+    <string name="launcher_beta_title">Fase beta</string>
+    <string name="launcher_beta_text">%1$s está en fase beta y puede tener errores. Para enterarte de nuevas actualizaciones o reportar un problema, contacta a %2$s en Discord.</string>
+    <string name="contact_discord_title">Discord</string>
+    <string name="contact_discord_summary">Toca para copiar %s</string>
+    <string name="about_news_title">Novedades y actualizaciones</string>
+    <string name="about_news_text">Para más información sobre nuevas actualizaciones, contacta a %s en Discord.</string>
 </resources>

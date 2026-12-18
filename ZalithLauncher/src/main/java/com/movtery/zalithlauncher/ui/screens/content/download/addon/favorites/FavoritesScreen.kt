@@ -481,7 +481,7 @@ private fun FavoritesFilter(
         item {
             FilterListLayout(
                 modifier = Modifier.fillMaxWidth(),
-                items = listOf<Platform?>(null) + Platform.entries,
+                items = listOf<Platform?>(null, Platform.MODRINTH),
                 selectionMode = FilterSelectionMode.Single,
                 selectedItems = listOf(viewModel.platformFilter),
                 onSelectionChange = { new ->

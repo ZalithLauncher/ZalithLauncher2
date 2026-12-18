@@ -55,6 +55,7 @@ import com.movtery.zalithlauncher.game.version.installed.Version
 import com.movtery.zalithlauncher.game.version.installed.VersionsManager
 import com.movtery.zalithlauncher.notification.NotificationManager
 import com.movtery.zalithlauncher.path.PathManager
+import com.movtery.zalithlauncher.path.DISCORD_USER
 import com.movtery.zalithlauncher.path.URL_SUPPORT
 import com.movtery.zalithlauncher.setting.LauncherSettings
 import com.movtery.zalithlauncher.setting.MiscSettings
@@ -662,8 +663,8 @@ class MainActivity : BaseAppCompatActivity() {
             val builder = MaterialAlertDialogBuilder(this@MainActivity)
                 .setTitle(R.string.plugin_download_title)
                 .setMessage(R.string.plugin_download_summary)
-                .setPositiveButton("Github") { dialog, _ ->
-                    openLinkInternal(link.github)
+                .setPositiveButton("Discord: $DISCORD_USER") { dialog, _ ->
+                    copyText("Discord", DISCORD_USER, this@MainActivity)
                     dialog.dismiss()
                 }
 

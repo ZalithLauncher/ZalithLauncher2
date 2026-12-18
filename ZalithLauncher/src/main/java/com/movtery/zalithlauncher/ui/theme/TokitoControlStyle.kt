@@ -38,7 +38,7 @@ import com.movtery.zalithlauncher.setting.AllSettings
  *
  * The colors, borders and corners come from the current launcher style and color theme. The control layout
  * itself is not changed: the new look is only applied when the buttons are drawn, so turning the setting off
- * brings the layout back exactly as it was saved. The Zalith style keeps the original Zalith look.
+ * brings the layout back exactly as it was saved.
  */
 @Composable
 fun ProvideTokitoControlStyle(content: @Composable () -> Unit) {
@@ -47,7 +47,7 @@ fun ProvideTokitoControlStyle(content: @Composable () -> Unit) {
     val mode = AllSettings.liquidGlassMode.state
     val colors = MaterialTheme.colorScheme
 
-    val enabled = follow && style != LauncherStyle.ZALITH
+    val enabled = follow
 
     val buttonTransform = remember(enabled, style, mode, colors) {
         if (enabled) {
@@ -219,18 +219,6 @@ private fun buttonLook(style: LauncherStyle, mode: GlassMode, c: ColorScheme): B
             pressedBorder = Color.Black,
             corner = corner
         )
-
-        //Tokito (and Zalith, which never gets here): the plum surface with the pink accent
-        else -> ButtonLook(
-            background = c.surfaceContainerHigh.copy(alpha = 0.78f),
-            pressedBackground = c.primary.copy(alpha = 0.85f),
-            content = c.onSurface,
-            pressedContent = c.onPrimary,
-            borderWidth = 1,
-            border = c.outlineVariant,
-            pressedBorder = c.primary,
-            corner = corner
-        )
     }
 }
 
@@ -312,15 +300,5 @@ private fun joystickLook(
         borderColor = Color.Black.copy(alpha = 0.85f),
         backgroundShape = 10,
         joystickShape = 10
-    )
-
-    else -> original.copy(
-        backgroundColor = c.surfaceContainerHigh.copy(alpha = 0.60f),
-        joystickColor = c.primary.copy(alpha = 0.80f),
-        joystickCanLockColor = c.tertiary.copy(alpha = 0.85f),
-        joystickLockedColor = c.secondary.copy(alpha = 0.85f),
-        lockMarkColor = c.onSurface,
-        borderWidthRatio = 2,
-        borderColor = c.outlineVariant
     )
 }

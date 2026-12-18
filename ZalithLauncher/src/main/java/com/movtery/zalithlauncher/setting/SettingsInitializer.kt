@@ -19,7 +19,9 @@
 package com.movtery.zalithlauncher.setting
 
 import android.content.Context
+import com.movtery.zalithlauncher.setting.enums.BackgroundBlur
 import com.movtery.zalithlauncher.setting.enums.OptimizationMode
+import com.movtery.zalithlauncher.ui.theme.LauncherStyle
 import com.movtery.zalithlauncher.utils.device.Architecture
 import com.movtery.zalithlauncher.utils.platform.bytesToMB
 import com.movtery.zalithlauncher.utils.platform.getTotalMemory
@@ -44,8 +46,24 @@ fun loadAllSettings(context: Context, reloadAll: Boolean = false) {
         AllSettings.jvmArgs.save(jvmArgs.replace(arg, ""))
     }
     migrateTokitoPvpSwitch()
+    migrateRemovedLauncherStyles()
     migrateStrongOptimization()
     enforceLiveLogin()
+}
+
+/**
+ * Plag Launcher r0.1.7: the styles Tokito and Zalith are gone and Transparent is the default style. Whoever still had
+ * one of the two saved goes to Transparent, with the translucency of that style. A wallpaper that the player picked
+ * is never touched. Runs once: after it the saved style is a valid one.
+ */
+private fun migrateRemovedLauncherStyles() {
+    val saved = launcherMMKV().getString("launcherStyle", null)
+    if (saved == "TOKITO" || saved == "ZALITH") {
+        AllSettings.launcherStyle.save(LauncherStyle.TRANSPARENT)
+        AllSettings.launcherBackgroundOpacity.save(25)
+        AllSettings.backgroundBlur.save(0)
+        AllSettings.backgroundBlurType.save(BackgroundBlur.Background)
+    }
 }
 
 /**

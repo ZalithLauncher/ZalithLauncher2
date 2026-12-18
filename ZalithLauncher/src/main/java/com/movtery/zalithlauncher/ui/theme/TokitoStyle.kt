@@ -119,14 +119,12 @@ enum class LauncherStyle(
     val buttonCornerDp: Int,
     val wallpaper: LauncherWallpaper?
 ) {
-    TOKITO(R.string.tokito_style_tokito, 12, 10, null),
     LIQUID_GLASS(R.string.tokito_style_liquid_glass, 14, 12, LauncherWallpaper.GLASS),
     TRANSPARENT(R.string.tokito_style_transparent, 12, 10, LauncherWallpaper.SAKURA),
     NEON(R.string.tokito_style_neon, 8, 6, LauncherWallpaper.NEON),
-    MINECRAFT(R.string.tokito_style_minecraft, 0, 0, LauncherWallpaper.BLOCKS),
-    ZALITH(R.string.tokito_style_zalith, 12, 10, null);
+    MINECRAFT(R.string.tokito_style_minecraft, 0, 0, LauncherWallpaper.BLOCKS);
 
-    /** Styles whose side menu and top bar float as separate panels (Tokito and Zalith keep the flat layout) */
+    /** Styles whose side menu and top bar float as separate panels (every style now; the flat Tokito and Zalith layouts were removed) */
     val isFloating: Boolean
         get() = this == LIQUID_GLASS || this == TRANSPARENT || this == NEON || this == MINECRAFT
 
@@ -325,11 +323,10 @@ private val BlockShapes = Shapes(
 
 /** Shapes (corner sizes) of every component for the style */
 internal fun LauncherStyle.shapes(): Shapes = when (this) {
-    LauncherStyle.TOKITO, LauncherStyle.TRANSPARENT -> PolyJavShapes
+    LauncherStyle.TRANSPARENT -> PolyJavShapes
     LauncherStyle.LIQUID_GLASS -> GlassShapes
     LauncherStyle.NEON -> NeonShapes
     LauncherStyle.MINECRAFT -> BlockShapes
-    LauncherStyle.ZALITH -> PolyJavShapes
 }
 
 /**
@@ -452,7 +449,7 @@ private fun glassLook(mode: GlassMode): GlassLook = when (mode) {
  * flat plum (Tokito), frosted glass, almost transparent, neon outline, Minecraft bevel or plain Zalith.
  *
  * @param tint base color of the panel
- * @param bordered Tokito style only: draw the thin outline
+ * @param bordered no longer used (it belonged to the removed Tokito style)
  */
 @Composable
 fun Modifier.tokitoPanel(
@@ -512,13 +509,6 @@ internal fun Modifier.tokitoPanelFor(
     fun flat(color: Color): Modifier = if (glassActive) Modifier else Modifier.background(color)
 
     return when (style) {
-        LauncherStyle.TOKITO -> {
-            val base = panel.then(flat(fill))
-            if (bordered) base.border(1.dp * borderScale, colors.outlineVariant, shape) else base
-        }
-
-        LauncherStyle.ZALITH -> panel.then(flat(fill))
-
         LauncherStyle.LIQUID_GLASS -> {
             val look = glassLook(glassMode)
             panel
@@ -657,7 +647,6 @@ suspend fun applyLauncherStylePreset(
         LauncherStyle.TRANSPARENT -> setBackgroundLook(opacity = 25, blur = 0, type = BackgroundBlur.Background)
         LauncherStyle.NEON -> setBackgroundLook(opacity = 80, blur = 0, type = BackgroundBlur.Background)
         LauncherStyle.MINECRAFT -> setBackgroundLook(opacity = 88, blur = 0, type = BackgroundBlur.Background)
-        LauncherStyle.TOKITO, LauncherStyle.ZALITH -> setBackgroundLook(opacity = 80, blur = 0, type = BackgroundBlur.Background)
     }
 
     val vm = backgroundViewModel ?: return

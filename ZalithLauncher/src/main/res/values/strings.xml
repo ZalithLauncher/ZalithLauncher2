@@ -3102,12 +3102,10 @@
     <!-- Tokito Launcher: styles, Liquid Glass modes, mini wallpapers, ZIP packs, PVP mode and controls -->
     <string name="tokito_style_title">Launcher style</string>
     <string name="tokito_style_summary">Changes the panels, buttons and colors, and sets a matching wallpaper. A wallpaper that you picked yourself is never replaced.</string>
-    <string name="tokito_style_tokito">Tokito</string>
     <string name="tokito_style_liquid_glass">Liquid Glass</string>
     <string name="tokito_style_transparent">Transparent</string>
     <string name="tokito_style_neon">Neon</string>
     <string name="tokito_style_minecraft">Minecraft</string>
-    <string name="tokito_style_zalith">Zalith</string>
     <string name="tokito_glass_mode_title">Glass mode</string>
     <string name="tokito_glass_mode_summary">Normal uses your color theme. Light is pearl-white glass with a rose accent. Cold is dark glass lit in ice blue. Plag is black, white and gray glass over the video.</string>
     <string name="tokito_glass_normal">Normal</string>
@@ -3151,7 +3149,7 @@
     <string name="tokito_home_anim_title">Home screen animations</string>
     <string name="tokito_home_anim_summary">Turn off for a lighter, calmer home screen: the floor lines and the character stand still, and the battery lasts longer.</string>
     <string name="tokito_controls_style_title">Game controls in the launcher style</string>
-    <string name="tokito_controls_style_summary">The on-screen buttons and joysticks use the colors and corners of the style you chose. Your layout is not changed, and turning this off brings it back exactly as saved. The Zalith style keeps the original look.</string>
+    <string name="tokito_controls_style_summary">The on-screen buttons and joysticks use the colors and corners of the style you chose. Your layout is not changed, and turning this off brings it back exactly as saved.</string>
 
     <!-- Tokito Launcher 0.11.4 begin -->
     <string name="bd_family_all">All</string>

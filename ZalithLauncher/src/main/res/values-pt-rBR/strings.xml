@@ -1575,12 +1575,10 @@
     <!-- Tokito Launcher: styles, Liquid Glass modes, mini wallpapers, ZIP packs, PVP mode and controls -->
     <string name="tokito_style_title">Estilo do launcher</string>
     <string name="tokito_style_summary">Muda os painéis, os botões e as cores e coloca um wallpaper combinando. Um wallpaper que você escolheu nunca é trocado.</string>
-    <string name="tokito_style_tokito">Tokito</string>
     <string name="tokito_style_liquid_glass">Liquid Glass</string>
     <string name="tokito_style_transparent">Transparente</string>
     <string name="tokito_style_neon">Neon</string>
     <string name="tokito_style_minecraft">Minecraft</string>
-    <string name="tokito_style_zalith">Zalith</string>
     <string name="tokito_glass_mode_title">Modo do vidro</string>
     <string name="tokito_glass_mode_summary">Normal usa o seu tema de cores. Leve é vidro branco-pérola com destaque rosa. Frio é vidro escuro com luz azul-gelo. Plag é vidro preto, branco e cinza sobre o vídeo.</string>
     <string name="tokito_glass_normal">Normal</string>
@@ -1624,7 +1622,7 @@
     <string name="tokito_home_anim_title">Animações da tela inicial</string>
     <string name="tokito_home_anim_summary">Desligue para uma tela inicial mais leve e calma: as linhas do chão e o boneco ficam parados e a bateria dura mais.</string>
     <string name="tokito_controls_style_title">Controles do jogo no estilo do launcher</string>
-    <string name="tokito_controls_style_summary">Os botões e joysticks da tela usam as cores e os cantos do estilo escolhido. O seu layout não é alterado e, ao desligar, ele volta exatamente como foi salvo. O estilo Zalith mantém o visual original.</string>
+    <string name="tokito_controls_style_summary">Os botões e joysticks da tela usam as cores e os cantos do estilo escolhido. O seu layout não é alterado e, ao desligar, ele volta exatamente como foi salvo.</string>
 
     <!-- Tokito Launcher 0.11.4 begin -->
     <string name="bd_family_all">Todas</string>

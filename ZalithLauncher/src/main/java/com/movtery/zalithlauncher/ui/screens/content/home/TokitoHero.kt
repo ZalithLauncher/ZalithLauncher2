@@ -585,8 +585,8 @@ internal fun TokitoGridBackdrop(
         LauncherStyle.NEON -> 1.2f
         else -> 0.85f
     }
-    val glowAlpha = if (style == LauncherStyle.ZALITH) 0.12f else 0.24f
-    val hasGrid = style != LauncherStyle.ZALITH && style != LauncherStyle.MINECRAFT
+    val glowAlpha = 0.24f
+    val hasGrid = style != LauncherStyle.MINECRAFT
 
     Box(modifier = modifier.clipToBounds()) {
         //still layer
@@ -614,7 +614,6 @@ internal fun TokitoGridBackdrop(
             )
 
             when (style) {
-                LauncherStyle.ZALITH -> Unit
                 LauncherStyle.MINECRAFT -> drawBlockFloor(
                     grass = primary,
                     dirt = secondary,

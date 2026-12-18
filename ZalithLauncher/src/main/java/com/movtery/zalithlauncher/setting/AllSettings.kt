@@ -390,9 +390,9 @@ object AllSettings : SettingsRegistry() {
 
     /**
      * Tokito Launcher: visual style of the launcher
-     * (Tokito, Liquid Glass, Transparent, Neon, Minecraft or Zalith)
+     * (Liquid Glass, Transparent, Neon or Minecraft). Transparent is the default; the Tokito and Zalith styles were removed in r0.1.7.
      */
-    val launcherStyle = enumSetting("launcherStyle", if (Brand.isPlag) LauncherStyle.LIQUID_GLASS else LauncherStyle.TOKITO)
+    val launcherStyle = enumSetting("launcherStyle", LauncherStyle.TRANSPARENT)
 
     /**
      * Plag Launcher: the font of the launcher. "launcher" (the own look of the launcher; the Minecraft font comes by itself
@@ -774,7 +774,7 @@ object AllSettings : SettingsRegistry() {
     /**
      * 启动器背景元素不透明度
      */
-    val launcherBackgroundOpacity = intSetting("launcherBackgroundOpacity", if (Brand.isPlag) 34 else 80, 20..100)
+    val launcherBackgroundOpacity = intSetting("launcherBackgroundOpacity", 25, 20..100)
 
     /**
      * 启动器视频背景音量
@@ -784,12 +784,12 @@ object AllSettings : SettingsRegistry() {
     /**
      * 启动器背景模糊效果
      */
-    val backgroundBlur = intSetting("backgroundBlur", if (Brand.isPlag) 20 else 0, 0..40)
+    val backgroundBlur = intSetting("backgroundBlur", 0, 0..40)
 
     /**
      * 启动器背景模糊效果类型
      */
-    val backgroundBlurType = enumSetting("backgroundBlurType", if (Brand.isPlag) BackgroundBlur.Foreground else BackgroundBlur.Background)
+    val backgroundBlurType = enumSetting("backgroundBlurType", BackgroundBlur.Background)
 
     /**
      * 启动器上次检查更新时，用户选择忽略的版本号

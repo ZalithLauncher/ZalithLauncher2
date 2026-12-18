@@ -25,7 +25,14 @@ import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.border
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.layout.ContentScale
+import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
@@ -479,14 +486,20 @@ fun ResultProjectLayout(
             verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
             Box(
-                modifier = Modifier.fillMaxWidth().weight(0.42f)
-                    .clip(RoundedCornerShape(PlagCorners.of(7.dp))),
+                modifier = Modifier.fillMaxWidth().weight(0.46f)
+                    .clip(RoundedCornerShape(PlagCorners.of(7.dp)))
+                    //the background is always there: a project with no picture of its own gets this gradient
+                    .background(
+                        Brush.linearGradient(
+                            listOf(cardContent.copy(alpha = 0.22f), cardContent.copy(alpha = 0.07f))
+                        )
+                    ),
                 contentAlignment = Alignment.Center
             ) {
                 AddonPreviewImage(Modifier.fillMaxSize(), previewUrl)
-                if (!previewUrl.isNullOrBlank() && !iconUrl.isNullOrBlank()) {
-                    AddonIcon(Modifier.size(30.dp), size = 30.dp, iconUrl = iconUrl)
-                }
+                //the icon is always shown too (before it only showed when the project had a picture, so a mod
+                //with no picture looked empty), a little bigger than before
+                CardIcon(iconUrl = iconUrl, size = 44.dp)
             }
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
@@ -516,6 +529,50 @@ fun ResultProjectLayout(
             Text(title, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(description, style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
                 color = cardContent.copy(alpha = 0.78f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+/**
+ * Plag Launcher: the icon of the project in its card. A still square: while the picture loads there is no shimmer
+ * running (the old icon kept one animation per card, which weighed on the scroll), and it is loaded at the size it
+ * is shown. It has a thin light frame and a dark base, so it is read over any picture.
+ */
+@Composable
+private fun CardIcon(iconUrl: String?, size: Dp) {
+    val context = LocalContext.current
+    val pxSize = with(LocalDensity.current) { size.roundToPx() }
+    val request = remember(iconUrl, pxSize) {
+        iconUrl?.takeIf { it.isNotBlank() }?.let {
+            ImageRequest.Builder(context)
+                .data(it)
+                .size(pxSize)
+                .build()
+        }
+    }
+    val shape = RoundedCornerShape(PlagCorners.of(10.dp))
+    Box(
+        modifier = Modifier
+            .size(size)
+            .clip(shape)
+            .background(Color.Black.copy(alpha = 0.38f))
+            .border(1.5.dp, Color.White.copy(alpha = 0.85f), shape)
+    ) {
+        if (request != null) {
+            AsyncImage(
+                modifier = Modifier.fillMaxSize(),
+                model = request,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                error = painterResource(R.drawable.ic_unknown_icon)
+            )
+        } else {
+            Image(
+                modifier = Modifier.fillMaxSize(),
+                painter = painterResource(R.drawable.ic_unknown_icon),
+                contentDescription = null,
+                contentScale = ContentScale.Crop
+            )
         }
     }
 }

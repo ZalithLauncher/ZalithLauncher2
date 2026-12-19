@@ -25,15 +25,10 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RectF
-import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -58,7 +53,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
@@ -109,8 +103,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.graphics.createBitmap
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.movtery.petlib.ArmModel
-import com.movtery.petlib.PetAnimation
 import com.movtery.zalithlauncher.BuildKeys
 import com.movtery.zalithlauncher.R
 import com.movtery.zalithlauncher.game.account.Account
@@ -118,24 +110,15 @@ import com.movtery.zalithlauncher.game.account.AccountType
 import com.movtery.zalithlauncher.game.account.AccountsManager
 import com.movtery.zalithlauncher.game.account.accountErrorText
 import com.movtery.zalithlauncher.game.account.accountUUID
+import com.movtery.zalithlauncher.game.account.authServerName
 import com.movtery.zalithlauncher.game.account.auth_server.data.AuthServer
 import com.movtery.zalithlauncher.game.account.auth_server.models.AuthResult
 import com.movtery.zalithlauncher.game.account.getAccountTypeName
 import com.movtery.zalithlauncher.game.account.getUUIDFromUserName
-import com.movtery.zalithlauncher.game.account.isLocalAccount
-import com.movtery.zalithlauncher.game.account.isMicrosoftAccount
 import com.movtery.zalithlauncher.game.account.isSkinChangeAllowed
-import com.movtery.zalithlauncher.game.account.wardrobe.EmptyCape
-import com.movtery.zalithlauncher.game.account.wardrobe.SkinModelType
-import com.movtery.zalithlauncher.game.account.wardrobe.capeLocalRes
-import com.movtery.zalithlauncher.game.account.wardrobe.toArmModel
-import com.movtery.zalithlauncher.game.account.yggdrasil.PlayerProfile
-import com.movtery.zalithlauncher.game.account.yggdrasil.findUsing
-import com.movtery.zalithlauncher.game.account.yggdrasil.getFile
-import com.movtery.zalithlauncher.path.PathManager
+import com.movtery.zalithlauncher.game.account.wardrobe.skin.AccountSkinStore
 import com.movtery.zalithlauncher.path.URL_MINECRAFT_PURCHASE
 import com.movtery.zalithlauncher.ui.AndroidStringText
-import com.movtery.zalithlauncher.ui.androidText
 import com.movtery.zalithlauncher.ui.components.AppDialog
 import com.movtery.zalithlauncher.ui.components.BaseIconTextButton
 import com.movtery.zalithlauncher.ui.components.ButtonPosition
@@ -143,17 +126,13 @@ import com.movtery.zalithlauncher.ui.components.IconTextButton
 import com.movtery.zalithlauncher.ui.components.ImePanContainer
 import com.movtery.zalithlauncher.ui.components.MarqueeText
 import com.movtery.zalithlauncher.ui.components.OwnOutlinedTextField
-import com.movtery.zalithlauncher.ui.components.PetModelView
 import com.movtery.zalithlauncher.ui.components.PositionButton
 import com.movtery.zalithlauncher.ui.components.PositionFilledTonalButton
-import com.movtery.zalithlauncher.ui.components.RadioCard
 import com.movtery.zalithlauncher.ui.components.SimpleAlertDialog
-import com.movtery.zalithlauncher.ui.components.SimpleListDialog
 import com.movtery.zalithlauncher.ui.components.SingleLineTextCheck
 import com.movtery.zalithlauncher.ui.components.fadeEdge
 import com.movtery.zalithlauncher.ui.components.rememberDialogMaxHeight
 import com.movtery.zalithlauncher.ui.components.verticalScrollWithBar
-import com.movtery.zalithlauncher.ui.screens.content.elements.ChangeSkin.SkinModel
 import com.movtery.zalithlauncher.ui.screens.main.control_editor.InfoLayoutTextItem
 import com.movtery.zalithlauncher.ui.theme.cardColor
 import com.movtery.zalithlauncher.ui.theme.itemColor
@@ -161,13 +140,11 @@ import com.movtery.zalithlauncher.ui.theme.onCardColor
 import com.movtery.zalithlauncher.ui.theme.onItemColor
 import com.movtery.zalithlauncher.utils.animation.getAnimateTween
 import com.movtery.zalithlauncher.utils.logging.Logger
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import java.io.File
 import java.io.IOException
-import java.nio.file.Files
 import java.util.regex.Pattern
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 private const val TAG = "AccountElements"
 
@@ -237,16 +214,6 @@ sealed interface AccountOperation {
 }
 
 /**
- * 更换账号皮肤的状态
- */
-sealed interface AccountSkinOperation {
-    data object None : AccountSkinOperation
-
-    /** 修改皮肤主对话框 */
-    data class ChangeSkin(val account: Account) : AccountSkinOperation
-}
-
-/**
  * 认证服务器登陆时的状态
  */
 sealed interface OtherLoginOperation {
@@ -309,7 +276,7 @@ fun AccountItem(
     enabled: Boolean = true,
     refreshKey: Any? = null,
     onSelected: (Account) -> Unit = {},
-    openChangeSkinDialog: () -> Unit = {},
+    onOpenWardrobe: () -> Unit = {},
     onRefreshClick: () -> Unit = {},
     onCopyUUID: () -> Unit = {},
     onDeleteClick: () -> Unit = {}
@@ -366,7 +333,7 @@ fun AccountItem(
                 //刷新
                 IconButton(
                     onClick = onRefreshClick,
-                    enabled = account.accountType != AccountType.LOCAL.tag
+                    enabled = account.accountType != AccountType.Local
                 ) {
                     Icon(
                         modifier = Modifier.size(24.dp),
@@ -401,7 +368,7 @@ fun AccountItem(
                             enabled = account.isSkinChangeAllowed(),
                             onClick = {
                                 menuExpanded = false
-                                openChangeSkinDialog()
+                                onOpenWardrobe()
                             }
                         )
                         DropdownMenuItem(
@@ -1266,7 +1233,7 @@ fun OtherAccountReloginDialog(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
-                        text = account.accountType ?: stringResource(R.string.account_relogin_title),
+                        text = account.authServerName ?: stringResource(R.string.account_relogin_title),
                         style = MaterialTheme.typography.titleMedium
                     )
                     Spacer(modifier = Modifier.size(16.dp))
@@ -1356,549 +1323,7 @@ fun OtherAccountReloginDialog(
     }
 }
 
-/**
- * 更改皮肤流程需要让 uri 与皮肤模型深度绑定
- * 重置或者确认更改时，能更方便的处理数据
- */
-sealed interface ChangeSkin {
-    data object None : ChangeSkin
-
-    data class ChangeSkinData(
-        val cacheFile: File,
-        val data: SkinModel
-    ) : ChangeSkin
-
-    /**
-     * 重置离线皮肤
-     */
-    data object ResetSkin : ChangeSkin
-
-    sealed interface SkinModel {
-        /** 拒绝选择皮肤模型 */
-        data object Rejected : SkinModel
-        data class Model(val model: SkinModelType): SkinModel
-        /** @return 获取模型类型 */
-        fun getModelType(): SkinModelType = when (this) {
-            is Rejected -> SkinModelType.STEVE
-            is Model -> model
-        }
-
-        /** @return 获取模型类型 */
-        fun getModelTypeNullable(): SkinModelType? = when (this) {
-            is Rejected -> null
-            is Model -> model
-        }
-    }
-}
-
-/**
- * 更改披风流程
- */
-sealed interface ChangeCape {
-    data object None : ChangeCape
-    data class ChangeCapeData(
-        val cape: PlayerProfile.Cape
-    ) : ChangeCape
-}
-
-@Composable
-fun ChangeSkinDialog(
-    account: Account,
-    availableCapes: List<PlayerProfile.Cape>? = null,
-    skinState: ChangeSkin,
-    onSkinStateChange: (ChangeSkin) -> Unit,
-    capeState: ChangeCape,
-    onCapeStateChange: (ChangeCape) -> Unit,
-    isImportingSkin: Boolean,
-    onSkinPicked: (Uri) -> Unit,
-    onDismissRequest: () -> Unit,
-    onResetSkin: () -> Unit,
-    onApplySkin: (File, SkinModelType) -> Unit,
-    onApplyCape: (PlayerProfile.Cape) -> Unit,
-    onFetchCapes: () -> Unit
-) {
-    var showCapeSelector by remember { mutableStateOf(false) }
-
-    var isFetchingCapes by remember { mutableStateOf(false) }
-
-    var currentCapeToLoad by remember { mutableStateOf(EmptyCape) }
-    var currentUsingCape by remember { mutableStateOf(EmptyCape) }
-
-    LaunchedEffect(availableCapes) {
-        if (account.isMicrosoftAccount()) {
-            if (availableCapes != null) {
-                isFetchingCapes = false
-                val currentUsingCape0 = availableCapes.findUsing() ?: EmptyCape
-                currentUsingCape = currentUsingCape0
-                currentCapeToLoad = currentUsingCape0
-            } else {
-                isFetchingCapes = true
-                onFetchCapes()
-            }
-        }
-    }
-
-    // 加载披风
-    val previewCape by produceState<ByteArray?>(null, currentCapeToLoad, availableCapes) {
-        if (!account.isMicrosoftAccount()) return@produceState
-
-        value = withContext(Dispatchers.IO) {
-            if (currentCapeToLoad != EmptyCape) {
-                // 列表已加载完成才会走到这里
-                runCatching {
-                    currentCapeToLoad
-                        .getFile(PathManager.DIR_ACCOUNT_CAPE)
-                        .inputStream()
-                        .use { it.readBytes() }
-                }.getOrNull()
-            } else if (availableCapes == null && account.getCapeFile().exists()) {
-                // 列表就绪前若本地有缓存披风则优先显示，列表加载完或切换时更新 ↑
-                runCatching {
-                    account.getCapeFile()
-                        .inputStream()
-                        .use { it.readBytes() }
-                }.getOrNull()
-            } else {
-                null
-            }
-        }
-    }
-
-    val skinPicker =
-        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
-            uri?.let(onSkinPicked)
-        }
-
-    // 皮肤状态变化时重载预览皮肤
-    val previewSkin by produceState<ByteArray?>(null, skinState) {
-        value = withContext(Dispatchers.IO) {
-            when (skinState) {
-                ChangeSkin.None -> account.getSkinFile()
-                    .takeIf { it.exists() }
-                    ?.inputStream()
-                    ?.use { it.readBytes() }
-                is ChangeSkin.ChangeSkinData -> runCatching {
-                    skinState.cacheFile
-                        .inputStream()
-                        .use { it.readBytes() }
-                }.getOrNull()
-                ChangeSkin.ResetSkin -> null
-            }
-        }
-    }
-    val previewArm = when (skinState) {
-        ChangeSkin.None -> account.skinModelType.toArmModel()
-        is ChangeSkin.ChangeSkinData -> skinState.data.getModelType().toArmModel()
-        ChangeSkin.ResetSkin -> ArmModel.Classic
-    }
-
-    AppDialog(
-        onDismissRequest = onDismissRequest,
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false
-        )
-    ) {
-        BoxWithConstraints(
-            modifier = Modifier
-                .padding(all = 16.dp)
-                .heightIn(max = rememberDialogMaxHeight())
-                .fillMaxHeight()
-                .fillMaxWidth(0.6f),
-            contentAlignment = Alignment.Center
-        ) {
-            Surface(
-                modifier = Modifier
-                    .padding(all = 6.dp)
-                    .heightIn(max = (maxHeight - 12.dp).coerceAtMost(rememberDialogMaxHeight())),
-                shape = MaterialTheme.shapes.extraLarge,
-                color = cardColor(false),
-                contentColor = onCardColor(),
-                shadowElevation = 6.dp
-            ) {
-                Column(
-                    modifier = Modifier
-                        .padding(16.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.weight(1f),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxHeight()
-                                .weight(1f)
-                                .clip(MaterialTheme.shapes.large)
-                                .background(itemColor(false)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            PetModelView(
-                                modifier = Modifier.fillMaxSize(),
-                                skin = previewSkin,
-                                cape = previewCape,
-                                arm = previewArm,
-                                animation = PetAnimation.Walking,
-                                animationSpeed = 0.8f,
-                                gazeEnabled = false
-                            )
-                        }
-
-                        Column(
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight()
-                                .verticalScroll(rememberScrollState()),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            //更换皮肤：选择皮肤图片文件
-                            when (skinState) {
-                                ChangeSkin.None, ChangeSkin.ResetSkin -> {
-                                    InfoLayoutTextItem(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        title = stringResource(R.string.account_change_skin),
-                                        icon = {
-                                            if (isImportingSkin) {
-                                                CircularProgressIndicator(
-                                                    modifier = Modifier.size(22.dp),
-                                                    strokeWidth = 2.dp
-                                                )
-                                            } else {
-                                                Icon(
-                                                    modifier = Modifier.size(22.dp),
-                                                    painter = painterResource(R.drawable.ic_upload),
-                                                    contentDescription = null
-                                                )
-                                            }
-                                        },
-                                        onClick = {
-                                            skinPicker.launch(arrayOf("image/png"))
-                                        },
-                                        enabled = !isImportingSkin
-                                    )
-                                }
-
-                                is ChangeSkin.ChangeSkinData -> {
-                                    val model = skinState.data.getModelTypeNullable()
-
-                                    Column(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        Text(
-                                            text = stringResource(R.string.account_change_skin_arm_style),
-                                            style = MaterialTheme.typography.bodyMedium
-                                        )
-                                        //选择样式
-                                        Column(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            verticalArrangement = Arrangement.spacedBy(12.dp)
-                                        ) {
-                                            //粗臂
-                                            RadioCard(
-                                                selected = model == SkinModelType.STEVE,
-                                                enabled = skinState.data !is SkinModel.Rejected,
-                                                text = stringResource(R.string.account_change_skin_arm_wide),
-                                                onClick = {
-                                                    onSkinStateChange(
-                                                        skinState.copy(
-                                                            data = SkinModel.Model(SkinModelType.STEVE)
-                                                        )
-                                                    )
-                                                }
-                                            )
-                                            //细臂
-                                            RadioCard(
-                                                selected = model == SkinModelType.ALEX,
-                                                enabled = skinState.data !is SkinModel.Rejected,
-                                                text = stringResource(R.string.account_change_skin_arm_slim),
-                                                onClick = {
-                                                    onSkinStateChange(
-                                                        skinState.copy(
-                                                            data = SkinModel.Model(SkinModelType.ALEX)
-                                                        )
-                                                    )
-                                                }
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-
-                            //仅微软账号支持更改披风
-                            if (account.isMicrosoftAccount()) {
-                                InfoLayoutTextItem(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    title = if (isFetchingCapes) {
-                                        stringResource(R.string.account_change_cape_fetch_all)
-                                    } else {
-                                        stringResource(R.string.account_change_cape)
-                                    },
-                                    icon = {
-                                        if (isFetchingCapes) {
-                                            CircularProgressIndicator(
-                                                modifier = Modifier.size(22.dp),
-                                                strokeWidth = 2.dp
-                                            )
-                                        } else {
-                                            Icon(
-                                                modifier = Modifier.size(22.dp),
-                                                painter = painterResource(R.drawable.ic_styler),
-                                                contentDescription = null
-                                            )
-                                        }
-                                    },
-                                    onClick = {
-                                        showCapeSelector = true
-                                    },
-                                    enabled = !isFetchingCapes
-                                )
-                            }
-
-                            //离线账号重置皮肤
-                            if (account.isLocalAccount() && account.hasSkinFile && skinState != ChangeSkin.ResetSkin) {
-                                InfoLayoutTextItem(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    title = stringResource(R.string.generic_reset),
-                                    icon = {
-                                        Icon(
-                                            modifier = Modifier.size(22.dp),
-                                            painter = painterResource(R.drawable.ic_restart_alt),
-                                            contentDescription = null
-                                        )
-                                    },
-                                    onClick = {
-                                        onSkinStateChange(ChangeSkin.ResetSkin)
-                                    }
-                                )
-                            }
-                        }
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        FilledTonalButton(
-                            modifier = Modifier.weight(1f),
-                            onClick = onDismissRequest
-                        ) {
-                            Text(text = stringResource(R.string.generic_cancel))
-                        }
-
-                        Button(
-                            modifier = Modifier.weight(1f),
-                            enabled = skinState != ChangeSkin.None || capeState != ChangeCape.None,
-                            onClick = {
-                                when (skinState) {
-                                    is ChangeSkin.ChangeSkinData -> {
-                                        onApplySkin(skinState.cacheFile, skinState.data.getModelType())
-                                    }
-
-                                    is ChangeSkin.ResetSkin -> {
-                                        onResetSkin()
-                                    }
-
-                                    ChangeSkin.None -> {}
-                                }
-
-                                if (capeState is ChangeCape.ChangeCapeData) {
-                                    onApplyCape(capeState.cape)
-                                }
-
-                                onDismissRequest()
-                            }
-                        ) {
-                            Text(text = stringResource(R.string.generic_confirm))
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    if (showCapeSelector) {
-        //若当前未更改披风，则使用使用中的披风
-        val cape = if (capeState is ChangeCape.ChangeCapeData) {
-            capeState.cape
-        } else {
-            currentUsingCape
-        }
-
-        SelectCapeDialog(
-            capes = buildList {
-                add(EmptyCape)
-                addAll(availableCapes ?: emptyList())
-            },
-            selectedCape = cape,
-            onSelected = { cape ->
-                //检查是否已经为正在使用的披风
-                val state = if (cape != currentUsingCape) {
-                    ChangeCape.ChangeCapeData(cape)
-                } else {
-                    ChangeCape.None
-                }
-                onCapeStateChange(state)
-                currentCapeToLoad = cape
-                showCapeSelector = false
-            },
-            onDismiss = {
-                showCapeSelector = false
-            }
-        )
-    }
-}
-
-@Composable
-fun SelectCapeDialog(
-    capes: List<PlayerProfile.Cape>,
-    selectedCape: PlayerProfile.Cape?,
-    onSelected: (PlayerProfile.Cape) -> Unit,
-    onDismiss: () -> Unit,
-    capeSize: Dp = 32.dp,
-) {
-    val density = LocalDensity.current
-
-    val capeLocals = remember(capes) {
-        buildMap {
-            capes.forEach { cape ->
-                cape.capeLocalRes()?.let { local ->
-                    put(cape, androidText(local))
-                }
-            }
-        }
-    }
-
-    SimpleListDialog(
-        title = stringResource(R.string.account_change_cape_select_cape),
-        items = capes,
-        onItemSelected = { cape ->
-            onSelected(cape)
-        },
-        current = selectedCape,
-        itemLayout = { cape, isCurrent, onClick ->
-            val name = capeLocals[cape] ?: androidText(cape.alias)
-            CapeListItem(
-                modifier = Modifier.fillMaxWidth(),
-                selected = isCurrent,
-                cape = cape,
-                name = name,
-                size = capeSize,
-                density = density,
-                onClick = onClick,
-            )
-        },
-        onDismissRequest = { selected ->
-            if (!selected) {
-                onDismiss()
-            }
-        }
-    )
-}
-
-@Composable
-fun CapeListItem(
-    modifier: Modifier = Modifier,
-    selected: Boolean,
-    cape: PlayerProfile.Cape,
-    name: AndroidStringText,
-    size: Dp,
-    density: Density,
-    onClick: () -> Unit,
-) {
-    val avatar by produceState<ImageBitmap?>(null, cape, density) {
-        value = withContext(Dispatchers.IO) {
-            if (cape != EmptyCape) {
-                getCapeAvatar(
-                    cape = cape,
-                    size = size,
-                    density = density
-                )?.asImageBitmap()
-            } else null
-        }
-    }
-
-    Row(
-        modifier = modifier
-            .clip(shape = MaterialTheme.shapes.large)
-            .clickable(onClick = onClick),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        RadioButton(
-            selected = selected,
-            onClick = onClick
-        )
-
-        val avatarBitmap = avatar
-        if (avatarBitmap != null) {
-            val displayWidth = with(density) { avatarBitmap.width.toDp() }
-            val displayHeight = with(density) { avatarBitmap.height.toDp() }
-            Image(
-                modifier = Modifier
-                    .width(displayWidth)
-                    .height(displayHeight),
-                bitmap = avatarBitmap,
-                contentDescription = null
-            )
-
-            Spacer(Modifier.width(12.dp))
-        }
-
-        Column(
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            AndroidStringText(
-                text = name,
-                style = MaterialTheme.typography.labelMedium
-            )
-        }
-    }
-}
-
 private val avatarPaint = Paint().apply { isFilterBitmap = false }
-
-private fun getCapeAvatar(
-    cape: PlayerProfile.Cape,
-    size: Dp,
-    density: Density
-): Bitmap? {
-    val capeFile = cape.getFile(PathManager.DIR_ACCOUNT_CAPE)
-    if (capeFile.exists()) {
-        runCatching {
-            Files.newInputStream(capeFile.toPath()).use { stream ->
-                val bitmap = BitmapFactory.decodeStream(stream)
-                    ?: throw IOException("Failed to read the cape picture and try to parse it to a bitmap")
-                return getCapeAvatar(bitmap, size, density)
-            }
-        }.onFailure { e ->
-            Logger.error(TAG, "Failed to load cape avatar from locally!", e)
-        }
-    }
-    return null
-}
-
-private fun getCapeAvatar(
-    cape: Bitmap,
-    size: Dp,
-    density: Density
-): Bitmap {
-    val pixelSize = with(density) { size.roundToPx() }
-    val scaleFactor = cape.width / 64.0f
-    val start = scaleFactor.roundToInt()
-    val capeWidth = (10 * scaleFactor).roundToInt()
-    val capeHeight = (16 * scaleFactor).roundToInt()
-    val targetWidth = (pixelSize.toFloat() * capeWidth / capeHeight).roundToInt()
-    val avatar = createBitmap(targetWidth, pixelSize)
-    val canvas = Canvas(avatar)
-
-    canvas.drawBitmap(
-        cape,
-        Rect(start, start, start + capeWidth, start + capeHeight),
-        RectF(0f, 0f, targetWidth.toFloat(), pixelSize.toFloat()),
-        avatarPaint
-    )
-    return avatar
-}
 
 private fun getSkinAvatarFromAccount(
     context: Context,
@@ -1906,14 +1331,14 @@ private fun getSkinAvatarFromAccount(
     size: Dp,
     density: Density
 ): Bitmap {
-    val skin = account.getSkinFile()
-    if (skin.exists()) {
+    val skin = runCatching { AccountSkinStore.currentSkin(account) }
+        .onFailure { Logger.error(TAG, "Failed to resolve the account skin!", it) }
+        .getOrNull()
+    if (skin != null) {
         runCatching {
-            Files.newInputStream(skin.toPath()).use { stream ->
-                val bitmap = BitmapFactory.decodeStream(stream)
-                    ?: throw IOException("Failed to read the skin picture and try to parse it to a bitmap")
-                return getSkinAvatar(bitmap, size, density)
-            }
+            val bitmap = BitmapFactory.decodeByteArray(skin.bytes, 0, skin.bytes.size)
+                ?: throw IOException("Failed to read the skin picture and try to parse it to a bitmap")
+            return getSkinAvatar(bitmap, size, density)
         }.onFailure { e ->
             Logger.error(TAG, "Failed to load skin avatar from locally!", e)
         }
@@ -1929,7 +1354,7 @@ private fun getDefaultAvatar(
 ): Bitmap {
     return getSkinAvatar(
         skin = BitmapFactory.decodeStream(
-            context.assets.open("skin/steve.png")
+            context.assets.open("wardrobe/wide/steve.png")
         ),
         size = size,
         density = density

@@ -977,12 +977,11 @@ mod tests {
     }
 
     #[test]
-    fn vendored_player_images_are_external() {
-        // Modrinth 玩家模型引用外部贴图（steve.png/cape），
-        // 运行时由皮肤/披风替换，解析层保留为外部引用。
-        let doc = classic_gltf();
-        assert_eq!(doc.images.len(), 2);
-        assert!(doc.images.iter().all(|i| matches!(i, ImageSource::External)));
-        assert_eq!(doc.textures, vec![0, 1]);
+    fn vendored_player_omits_default_texture_declarations() {
+        for doc in [classic_gltf(), classic_glb()] {
+            assert!(doc.images.is_empty());
+            assert!(doc.textures.is_empty());
+            assert!(doc.materials.iter().all(|m| m.base_color_texture.is_none()));
+        }
     }
 }

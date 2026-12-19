@@ -1,9 +1,7 @@
 //! 软件光栅化：glTF 网格 → 节点树姿态合成 → 投影 → 三角形覆盖 →
 //! z-buffer 逐像素混合，末端经盒式降采样输出预乘 RGBA（Android Bitmap 原生格式）。
 
-use glam::{Mat4, Vec2, Vec3};
-#[cfg(target_os = "android")]
-use glam::Vec4;
+use glam::{Mat4, Vec2, Vec3, Vec4};
 use std::sync::{Arc, OnceLock};
 
 use crate::lighting::Lighting;
@@ -114,6 +112,18 @@ impl ViewBasis {
         self.perspective
     }
 
+    pub(crate) fn right(&self) -> Vec3 {
+        self.right
+    }
+
+    pub(crate) fn up(&self) -> Vec3 {
+        self.up
+    }
+
+    pub(crate) fn size(&self) -> Vec2 {
+        Vec2::new(self.width, self.height)
+    }
+
     /// 视深 w（沿视线到相机的距离，顶点像素单位，未夹取）。
     pub(crate) fn raw_depth(&self, v: Vec3) -> f32 {
         self.distance - (v - self.origin).dot(self.dir)
@@ -163,15 +173,41 @@ pub(crate) fn legacy_basis(view: Vec2) -> ViewBasis {
 /// 旧固定机位的相对距离缩放：1 保持原取景，值越大模型越小。
 /// 正交投影不改变视角，仅按距离比例调整取景系数。
 pub(crate) fn legacy_basis_with_distance(view: Vec2, distance: f32) -> ViewBasis {
+    legacy_basis_with_camera(view, distance, 0.)
+}
+
+/// 旧固定机位叠加竖直注视点偏移；零偏移沿用原始基，保证逐位一致。
+pub(crate) fn legacy_basis_with_camera(
+    view: Vec2,
+    distance: f32,
+    target_y_offset: f32,
+) -> ViewBasis {
     let mut basis = legacy_basis(view);
+    // 眼位与 lookAt 同步竖直移动，只改变构图中心，不改变视图基或缩放。
+    if target_y_offset.is_finite() {
+        basis.origin.y += target_y_offset;
+    }
+    // 距离只控制正交缩放，不改变视线方向。
     basis.scale /= distance.max(1e-3);
     basis
 }
 
 /// legacy 正交投影矩阵，深度保持 CPU 光栅的“越小越近”约定。
-#[cfg(target_os = "android")]
 pub(crate) fn legacy_view_projection(width: f32, height: f32, distance: f32) -> Mat4 {
-    let basis = legacy_basis_with_distance(Vec2::new(width, height), distance);
+    legacy_view_projection_with_camera(width, height, distance, 0.)
+}
+
+pub(crate) fn legacy_view_projection_with_camera(
+    width: f32,
+    height: f32,
+    distance: f32,
+    target_y_offset: f32,
+) -> Mat4 {
+    let basis = legacy_basis_with_camera(
+        Vec2::new(width, height),
+        distance,
+        target_y_offset,
+    );
     let sx = 2. * basis.scale / width;
     let sy = 2. * basis.scale / height;
     // 模型范围远小于 256 个顶点单位，线性映射不会触碰近远裁剪面。
@@ -221,6 +257,8 @@ pub(crate) struct Tri {
     pub(crate) tex: u32,
     /// 所属实例 id（拾取缓冲写入；0 = 无拾取）
     pub(crate) instance: u32,
+    /// 跳过光照 LUT，片段颜色按 alpha 预乘一次。
+    pub(crate) unlit: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -294,11 +332,16 @@ pub(crate) fn collect_tris(
     width: usize,
     height: usize,
     camera_distance: f32,
+    camera_target_y_offset: f32,
     scratch: &mut CollectScratch,
     table: &mut Vec<Arc<Texture>>,
     out: &mut Vec<Tri>,
 ) {
-    let view = legacy_basis_with_distance(Vec2::new(width as f32, height as f32), camera_distance);
+    let view = legacy_basis_with_camera(
+        Vec2::new(width as f32, height as f32),
+        camera_distance,
+        camera_target_y_offset,
+    );
     collect_tris_view(
         skeleton,
         scene,
@@ -347,11 +390,16 @@ pub(crate) fn collect_tris_with_duplicate_layers(
     width: usize,
     height: usize,
     camera_distance: f32,
+    camera_target_y_offset: f32,
     scratch: &mut CollectScratch,
     table: &mut Vec<Arc<Texture>>,
     out: &mut Vec<Tri>,
 ) {
-    let view = legacy_basis_with_distance(Vec2::new(width as f32, height as f32), camera_distance);
+    let view = legacy_basis_with_camera(
+        Vec2::new(width as f32, height as f32),
+        camera_distance,
+        camera_target_y_offset,
+    );
     collect_tris_view_impl::<true>(
         skeleton,
         scene,
@@ -509,6 +557,7 @@ fn emit_item(
                 shade,
                 tex: slot,
                 instance: instance_id,
+                unlit: false,
             });
             continue;
         }
@@ -596,6 +645,7 @@ fn push_perspective_tri(
         shade,
         tex: slot,
         instance: instance_id,
+        unlit: false,
     });
 }
 
@@ -691,6 +741,7 @@ impl Frame {
         scene: &SceneParams,
         light: &Lighting,
         camera_distance: f32,
+        camera_target_y_offset: f32,
     ) {
         let mut tris = std::mem::take(&mut self.tris);
         let mut scratch = std::mem::take(&mut self.scratch);
@@ -704,14 +755,36 @@ impl Frame {
             self.width,
             self.height,
             camera_distance,
+            camera_target_y_offset,
             &mut scratch,
             &mut table,
             &mut tris,
         );
-        self.draw(&tris, &table, light, false);
+        self.draw(&tris, &table, light, false, true);
         self.tris = tris;
         self.scratch = scratch;
         self.table = table;
+    }
+
+    /// 在已绘制的人物上叠加 NameTag，不清空颜色、深度或上一帧清理范围。
+    pub(crate) fn draw_name_tag(
+        &mut self,
+        skeleton: &Skeleton,
+        texture: &Arc<Texture>,
+        outer_layer: bool,
+        light: &Lighting,
+        camera_distance: f32,
+        camera_target_y_offset: f32,
+    ) {
+        let view = legacy_basis_with_camera(
+            Vec2::new(self.width as f32, self.height as f32),
+            camera_distance,
+            camera_target_y_offset,
+        );
+        let mut table = Vec::with_capacity(1);
+        let mut tris = Vec::with_capacity(2);
+        crate::name_tag::collect(skeleton, texture, outer_layer, &view, &mut table, &mut tris);
+        self.draw(&tris, &table, light, false, false);
     }
 
     /// 多模型共用入口（场景路径）：tris 已含全部实例、table 为共享纹理表，
@@ -723,28 +796,37 @@ impl Frame {
         light: &Lighting,
         pick: bool,
     ) {
-        self.draw(tris, table, light, pick);
+        self.draw(tris, table, light, pick, true);
     }
 
-    fn draw(&mut self, tris: &[Tri], textures: &[Arc<Texture>], light: &Lighting, pick: bool) {
-        // 只清上一帧写入过的矩形：每帧写入都落在当帧 bounds 内，
-        // 逐帧接力清除即覆盖全部历史写入，区域外像素从未被触碰、保持为零。
-        let left = self.bounds[0].clamp(0, self.width as i32) as usize;
-        let right = self.bounds[2].clamp(0, self.width as i32) as usize;
-        let top = self.bounds[1].clamp(0, self.height as i32) as usize;
-        let bottom = self.bounds[3].clamp(0, self.height as i32) as usize;
-        if left < right && top < bottom {
-            for y in top..bottom {
-                let row = y * self.width;
-                self.pixels[(row + left) * 4..(row + right) * 4].fill(0);
-                self.depth[row + left..row + right].fill(f32::INFINITY);
-                if !self.instances.is_empty() {
-                    self.instances[row + left..row + right].fill(0);
+    fn draw(
+        &mut self,
+        tris: &[Tri],
+        textures: &[Arc<Texture>],
+        light: &Lighting,
+        pick: bool,
+        clear: bool,
+    ) {
+        let empty = [self.width as i32, self.height as i32, 0, 0];
+        if clear {
+            // 只清上一帧写入过的矩形：每帧写入都落在当帧 bounds 内，
+            // 逐帧接力清除即覆盖全部历史写入，区域外像素从未被触碰、保持为零。
+            let left = self.bounds[0].clamp(0, self.width as i32) as usize;
+            let right = self.bounds[2].clamp(0, self.width as i32) as usize;
+            let top = self.bounds[1].clamp(0, self.height as i32) as usize;
+            let bottom = self.bounds[3].clamp(0, self.height as i32) as usize;
+            if left < right && top < bottom {
+                for y in top..bottom {
+                    let row = y * self.width;
+                    self.pixels[(row + left) * 4..(row + right) * 4].fill(0);
+                    self.depth[row + left..row + right].fill(f32::INFINITY);
+                    if !self.instances.is_empty() {
+                        self.instances[row + left..row + right].fill(0);
+                    }
                 }
             }
+            self.bounds = empty;
         }
-        let empty = [self.width as i32, self.height as i32, 0, 0];
-        self.bounds = empty;
 
         let mut prepared = std::mem::take(&mut self.prepared);
         prepared.clear();
@@ -775,7 +857,7 @@ impl Frame {
                 let tex = textures[tri.tex as usize].as_ref();
                 triangle(&mut band, tri, tex, light.lut(tri.shade));
             }
-            self.bounds = band.bounds;
+            self.bounds = merge_bounds(self.bounds, band.bounds);
             self.prepared = prepared;
             return;
         }
@@ -835,11 +917,12 @@ impl Frame {
             arg: (job as *mut RasterJob).cast(),
         }));
         pool::run_jobs(&jobs, threads - 1);
-        self.bounds = raster_jobs
+        let drawn_bounds = raster_jobs
             .iter()
             .map(|job| job.bounds)
             .reduce(merge_bounds)
             .unwrap_or(empty);
+        self.bounds = merge_bounds(self.bounds, drawn_bounds);
         self.prepared = prepared;
         self.band_tris = band_tris;
         self.raster_jobs = raster_jobs;
@@ -1002,6 +1085,7 @@ struct PreparedTri {
     shade: f32,
     tex: u32,
     instance: u32,
+    unlit: bool,
     min_x: usize,
     max_x: usize,
     min_y: usize,
@@ -1107,6 +1191,7 @@ impl PreparedTri {
             shade: tri.shade,
             tex: tri.tex,
             instance: tri.instance,
+            unlit: tri.unlit,
             min_x,
             max_x,
             min_y,
@@ -1211,22 +1296,24 @@ fn triangle(
             if base[3] < 16 {
                 continue;
             }
-            let alpha = base[3];
-            if alpha == 255 {
-                px.copy_from_slice(&[
+            let color = if prepared.unlit {
+                [base[0], base[1], base[2]]
+            } else {
+                [
                     lut[0][base[0] as usize],
                     lut[1][base[1] as usize],
                     lut[2][base[2] as usize],
-                    255,
-                ]);
+                ]
+            };
+            let alpha = base[3];
+            if alpha == 255 {
+                px.copy_from_slice(&[color[0], color[1], color[2], 255]);
             } else {
                 let aa = alpha as u32;
                 let inv = 255 - aa;
                 for ch in 0..3 {
-                    px[ch] = ((u32::from(lut[ch][base[ch] as usize]) * aa
-                        + u32::from(px[ch]) * inv
-                        + 127)
-                        / 255) as u8;
+                    px[ch] =
+                        ((u32::from(color[ch]) * aa + u32::from(px[ch]) * inv + 127) / 255) as u8;
                 }
                 px[3] = (aa + (u32::from(px[3]) * inv + 127) / 255) as u8;
             }
@@ -1450,6 +1537,120 @@ struct Resample {
 mod tests {
     use super::*;
     use std::io::Cursor;
+
+    #[test]
+    fn legacy_zero_or_nan_target_y_offset_preserves_basis_and_matrix_bits() {
+        let view = Vec2::new(225., 262.);
+        for distance in [1., 2.25] {
+            let original = legacy_basis_with_distance(view, distance);
+            for target_y_offset in [0., f32::NAN] {
+                let shifted =
+                    legacy_basis_with_camera(view, distance, target_y_offset);
+                assert_eq!(
+                    original.right.to_array().map(f32::to_bits),
+                    shifted.right.to_array().map(f32::to_bits)
+                );
+                assert_eq!(
+                    original.up.to_array().map(f32::to_bits),
+                    shifted.up.to_array().map(f32::to_bits)
+                );
+                assert_eq!(
+                    original.dir.to_array().map(f32::to_bits),
+                    shifted.dir.to_array().map(f32::to_bits)
+                );
+                assert_eq!(original.scale.to_bits(), shifted.scale.to_bits());
+                assert_eq!(
+                    original.origin.to_array().map(f32::to_bits),
+                    shifted.origin.to_array().map(f32::to_bits)
+                );
+                for point in [Vec3::ZERO, Vec3::new(8., 32., -4.), Vec3::new(-6., 18., 3.)] {
+                    let a = original.project_view(point);
+                    let b = shifted.project_view(point);
+                    assert_eq!(
+                        a.0.to_array().map(f32::to_bits),
+                        b.0.to_array().map(f32::to_bits)
+                    );
+                    assert_eq!(a.1.to_bits(), b.1.to_bits());
+                }
+                assert_eq!(
+                    legacy_view_projection(view.x, view.y, distance)
+                        .to_cols_array()
+                        .map(f32::to_bits),
+                    legacy_view_projection_with_camera(
+                        view.x,
+                        view.y,
+                        distance,
+                        target_y_offset,
+                    )
+                    .to_cols_array()
+                    .map(f32::to_bits)
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn legacy_target_y_offset_shifts_image_down_with_matching_gpu_and_gaze() {
+        let view = Vec2::new(225., 262.);
+        let distance = 1.7;
+        let target_y_offset = 6.5;
+        let original = legacy_basis_with_camera(view, distance, 0.);
+        let shifted = legacy_basis_with_camera(view, distance, target_y_offset);
+        let gaze = crate::pose::GazeRig::legacy_with_camera(
+            view,
+            distance,
+            target_y_offset,
+        );
+        assert_eq!(
+            original.right.to_array().map(f32::to_bits),
+            shifted.right.to_array().map(f32::to_bits)
+        );
+        assert_eq!(
+            original.up.to_array().map(f32::to_bits),
+            shifted.up.to_array().map(f32::to_bits)
+        );
+        assert_eq!(
+            original.dir.to_array().map(f32::to_bits),
+            shifted.dir.to_array().map(f32::to_bits)
+        );
+        assert_eq!(original.scale.to_bits(), shifted.scale.to_bits());
+        assert_eq!(shifted.origin, Vec3::new(0., 15. + target_y_offset, 0.));
+
+        let horizontal = (30f32 * 30. + 70f32 * 70.).sqrt();
+        let base_elevation = 23f32.atan2(horizontal);
+        let expected_dy = target_y_offset * base_elevation.cos() * original.scale;
+        let gpu = legacy_view_projection_with_camera(
+            view.x,
+            view.y,
+            distance,
+            target_y_offset,
+        );
+        for point in [Vec3::ZERO, Vec3::new(8., 32., -4.), Vec3::new(-6., 18., 3.)] {
+            let before = original.project_view(point).0;
+            let expected = shifted.project_view(point).0;
+            assert!((expected.x - before.x).abs() < 1e-4);
+            assert!(
+                (expected.y - before.y - expected_dy).abs() < 1e-4,
+                "screenY delta: {} != {expected_dy}",
+                expected.y - before.y
+            );
+            let gaze_point = gaze.basis.project_view(point);
+            assert_eq!(
+                expected.to_array().map(f32::to_bits),
+                gaze_point.0.to_array().map(f32::to_bits)
+            );
+
+            let clip = gpu * point.extend(1.);
+            let actual = Vec3::new(
+                (clip.x / clip.w + 1.) * view.x * 0.5,
+                (1. - clip.y / clip.w) * view.y * 0.5,
+                clip.z / clip.w,
+            );
+            assert!((actual.x - expected.x).abs() < 1e-4, "x: {actual:?} != {expected:?}");
+            assert!((actual.y - expected.y).abs() < 1e-4, "y: {actual:?} != {expected:?}");
+            assert!((actual.z - expected.z / 256.).abs() < 1e-6);
+        }
+    }
 
     #[test]
     fn box_filter_tiles_the_source_exactly_once() {

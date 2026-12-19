@@ -83,7 +83,10 @@ import com.movtery.petlib.PetTapReaction
 import com.movtery.zalithlauncher.R
 import com.movtery.zalithlauncher.game.account.AccountsManager
 import com.movtery.zalithlauncher.game.account.getAccountTypeName
-import com.movtery.zalithlauncher.game.account.wardrobe.toArmModel
+import com.movtery.zalithlauncher.game.account.wardrobe.cape.AccountCapeStore
+import com.movtery.zalithlauncher.game.account.wardrobe.skin.AccountSkinStore
+import com.movtery.zalithlauncher.game.account.wardrobe.skin.ResolvedAccountSkin
+import com.movtery.zalithlauncher.game.account.wardrobe.skin.toArmModel
 import com.movtery.zalithlauncher.game.version.installed.Version
 import com.movtery.zalithlauncher.game.version.installed.VersionsManager
 import com.movtery.zalithlauncher.setting.LauncherSettings
@@ -113,11 +116,13 @@ import com.movtery.zalithlauncher.ui.screens.content.home.version.LocalHomeCardL
 import com.movtery.zalithlauncher.ui.screens.content.home.version.LocalHomeCardVersionSettings
 import com.movtery.zalithlauncher.ui.screens.content.settings.layouts.CardPosition
 import com.movtery.zalithlauncher.ui.screens.content.settings.layouts.rememberSettingsCardShape
+import com.movtery.zalithlauncher.utils.logging.Logger
 import com.movtery.zalithlauncher.viewmodel.ScreenBackStackViewModel
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlin.math.roundToInt
 
+private const val TAG = "LauncherScreen"
 private const val ContentWeight = 7f
 private const val ActionMenuWeight = 3f
 
@@ -178,7 +183,8 @@ fun LauncherScreen(
 
             val toAccountManageScreen: () -> Unit = {
                 backStackViewModel.mainScreen.navigateTo(
-                    screenKey = NormalNavKey.AccountManager(FirstLoginMenu.NONE)
+                    screenKey = NestedNavKey.AccountManager(FirstLoginMenu.NONE),
+                    useClassEquality = true
                 )
             }
             val toVersionManageScreen: () -> Unit = {
@@ -512,6 +518,7 @@ private fun PetModelContent(
 ) {
     val account by AccountsManager.currentAccountFlow.collectAsStateWithLifecycle()
     val refreshWardrobe by AccountsManager.refreshWardrobe.collectAsStateWithLifecycle()
+    val skinRevision by AccountSkinStore.revision.collectAsStateWithLifecycle()
 
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     // 偏航角符号与停泊侧相反，让模型面向屏幕内容一侧
@@ -522,25 +529,27 @@ private fun PetModelContent(
         Math.toRadians(sum(35f).toDouble()).toFloat() to sum(20f)
     }
 
-    val armModel = account?.skinModelType?.toArmModel()
-    val skinStamp = account?.getSkinFile()?.lastModified()
-    val capeStamp = account?.getCapeFile()?.lastModified()
-    val skinBytes by produceState<ByteArray?>(null, account, refreshWardrobe, skinStamp) {
+    val skin by produceState<ResolvedAccountSkin?>(null, account, skinRevision) {
         value = withContext(Dispatchers.IO) {
-            account?.getSkinFile()?.takeIf { it.exists() }
-                ?.inputStream()?.use { it.readBytes() }
+            runCatching { account?.let(AccountSkinStore::currentSkin) }
+                .onFailure { Logger.error(TAG, "Failed to resolve the account skin", it) }
+                .getOrNull()
         }
     }
-    val capeBytes by produceState<ByteArray?>(null, account, refreshWardrobe, capeStamp) {
+    val armModel = skin?.model?.toArmModel()
+    val capeBytes by produceState<ByteArray?>(null, account, refreshWardrobe) {
         value = withContext(Dispatchers.IO) {
-            account?.getCapeFile()?.takeIf { it.exists() }
-                ?.inputStream()?.use { it.readBytes() }
+            account?.let {
+                runCatching { AccountCapeStore.currentCape(it)?.bytes }
+                    .onFailure { Logger.error(TAG, "Failed to resolve the account cape", it) }
+                    .getOrNull()
+            }
         }
     }
 
     PetModelView(
         modifier = modifier,
-        skin = skinBytes,
+        skin = skin?.bytes,
         cape = capeBytes,
         arm = armModel,
         yaw = yaw,

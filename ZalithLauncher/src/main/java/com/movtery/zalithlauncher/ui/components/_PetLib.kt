@@ -60,9 +60,9 @@ fun PetController.setSkinDefaultable(
 }
 
 private fun Context.loadDefaultSkin(arm: ArmModel?): ByteArray = if (arm == ArmModel.Slim) {
-    assets.open("skin/alex.png")
+    assets.open("wardrobe/slim/alex.png")
 } else {
-    assets.open("skin/steve.png")
+    assets.open("wardrobe/wide/steve.png")
 }.use { it.readBytes() }
 
 /** 原生默认取景的参考框（模型像素），用于换算相对摄像机距离。 */
@@ -130,6 +130,8 @@ internal fun calculatePetCameraDistance(width: Int, height: Int, safeAreaPx: Flo
  * 独立窗口中的预览与事件泵不同坐标系，应传 false
  * @param safeArea 人物四周预留的安全距离
  * @param useGpu 是否启用 GPU 直出原型，初始化或渲染失败时回退 CPU
+ * @param nameTag 头顶名称，null 时不显示
+ * @param nameTagClearance 是否为 NameTag 让位（画面整体平滑下移）
  */
 @Composable
 fun PetModelView(
@@ -149,6 +151,8 @@ fun PetModelView(
     gazeEnabled: Boolean = true,
     safeArea: Dp = 8.dp,
     useGpu: Boolean = true,
+    nameTag: String? = null,
+    nameTagClearance: Boolean = false,
 ) {
     val context = LocalContext.current
     val petController = remember(useGpu) {
@@ -172,6 +176,9 @@ fun PetModelView(
     LaunchedEffect(petController, cape) {
         petController.setCape(cape)
     }
+    LaunchedEffect(petController, nameTag) {
+        petController.setNameTag(nameTag)
+    }
     LaunchedEffect(petController, animation, animationSpeed) {
         if (animation != null) {
             petController.playAnimation(animation, animationSpeed)
@@ -179,6 +186,9 @@ fun PetModelView(
     }
     LaunchedEffect(petController, yaw) {
         petController.setModelYaw(yaw)
+    }
+    LaunchedEffect(petController, nameTagClearance) {
+        petController.setNameTagClearance(nameTagClearance)
     }
     LaunchedEffect(petController, lightAzimuth, lightElevation, lightBrightness, lightSoftness, lightSoftness) {
         petController.setLighting(lightAzimuth, lightElevation, lightBrightness, lightSoftness,)
@@ -189,7 +199,11 @@ fun PetModelView(
     val safeAreaPx = with(LocalDensity.current) { safeArea.toPx() }
     LaunchedEffect(petController, previewSize, safeAreaPx) {
         petController.setCameraDistance(
-            calculatePetCameraDistance(previewSize.width, previewSize.height, safeAreaPx)
+            calculatePetCameraDistance(
+                previewSize.width,
+                previewSize.height,
+                safeAreaPx
+            )
         )
     }
     DisposableEffect(petController, gazeEnabled) {

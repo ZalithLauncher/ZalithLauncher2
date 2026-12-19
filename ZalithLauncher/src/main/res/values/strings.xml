@@ -77,6 +77,7 @@
     <string name="generic_no_matching_items">No matching items</string>
     <string name="generic_follow_system">Follow System</string>
     <string name="generic_edit">Edit</string>
+    <string name="generic_apply">Apply</string>
     <string name="generic_view">View</string>
     <string name="generic_plugin">Plugin</string>
     <string name="generic_help">Help</string>
@@ -86,6 +87,8 @@
     <string name="page_title_version_manage">Manage Versions</string>
     <!-- Title of the account list page -->
     <string name="page_title_account_list">Account List</string>
+    <!-- Title of the account manage page -->
+    <string name="page_title_account_manage">Account Management</string>
     <!-- Title of the file and folder picker screen -->
     <string name="page_title_select_files">Select Path</string>
     <!-- Header of the in-app file browser shown when opening a game folder -->
@@ -1022,6 +1025,48 @@
     <string name="account_change_skin">Change Skin</string>
     <!-- Menu item on the account card that opens the skin and cape wardrobe -->
     <string name="account_wardrobe">Wardrobe</string>
+    <!-- Title of the shared skin library group in the account wardrobe -->
+    <string name="wardrobe_skin_library">Skin Library</string>
+    <!-- Title of the built-in default skins group in the account wardrobe -->
+    <string name="wardrobe_default_library">Default Skins</string>
+    <!-- Title of the online skin snapshots group in the account wardrobe -->
+    <string name="wardrobe_online_library">Online Skins</string>
+    <!-- Tooltip shown below the selected HD skin slot for Microsoft accounts -->
+    <string name="wardrobe_hd_requires_offline">Microsoft accounts cannot use HD skins, this is an official requirement.</string>
+    <!-- Title of the warning dialog shown before applying an HD skin or cape to an offline account -->
+    <string name="wardrobe_hd_warning_title">HD Warning</string>
+    <!-- Message explaining that vanilla Minecraft cannot render HD skins or capes without a supporting mod -->
+    <string name="wardrobe_hd_warning_message">Vanilla Minecraft cannot display HD skins or capes properly, so they may look broken in game. To use them in game, install an HD support mod for the target game version, such as CustomSkinLoader (OptiFine also works for some versions).</string>
+    <!-- Label above the Modrinth and CurseForge links that open the CustomSkinLoader project pages -->
+    <string name="wardrobe_hd_warning_get_mod">Get CustomSkinLoader:</string>
+    <!-- Label of the skin cabinet tab in the account wardrobe -->
+    <string name="wardrobe_cabinet_skins">Skins</string>
+    <!-- Label of the cape cabinet tab in the account wardrobe -->
+    <string name="wardrobe_cabinet_capes">Capes</string>
+    <!-- Title of the Microsoft capes group in the account wardrobe -->
+    <string name="wardrobe_cape_library">Microsoft Capes</string>
+    <!-- Title of the auth-server capes group in the account wardrobe -->
+    <string name="wardrobe_auth_cape_library">Auth Server Capes</string>
+    <!-- Tooltip shown below the selected cape slot that the current Microsoft account does not own -->
+    <string name="wardrobe_cape_not_owned">The current Microsoft account does not own this cape.</string>
+    <!-- Toast shown after switching the active cape of a Microsoft account -->
+    <string name="wardrobe_cape_update_toast">Cape updated. If there are no changes, please refresh your account after some time</string>
+    <!-- Task message shown while synchronizing capes for a Microsoft account: username, index, total -->
+    <string name="account_cape_sync_account">Synchronizing skins and capes for %1$s (%2$d/%3$d)</string>
+    <!-- Label of the card in the skin library that opens the skin file picker -->
+    <string name="wardrobe_add_skin">Add Skin</string>
+    <!-- Title of the wardrobe skin deletion confirmation dialog -->
+    <string name="wardrobe_delete_title">Delete skin?</string>
+    <!-- Message in the wardrobe skin deletion confirmation dialog -->
+    <string name="wardrobe_delete_message">This skin will be removed from the shared skin library.</string>
+    <!-- Notice listing the offline accounts that a skin deletion resets to Unspecified -->
+    <string name="wardrobe_delete_offline_accounts">These offline accounts will also be reset to Unspecified: </string>
+    <!-- Toast shown when an imported skin matches content already in the wardrobe -->
+    <string name="wardrobe_duplicate">This skin already exists in the wardrobe.</string>
+    <!-- Title of the error shown when applying or resetting a skin fails -->
+    <string name="wardrobe_apply_failed">Failed to apply skin</string>
+    <!-- Message when the remote skin changed but the local snapshot could not be synchronized -->
+    <string name="wardrobe_remote_applied_mirror_failed">The remote skin was updated, but the local mirror could not be synchronized. Refresh to reconcile it.</string>
     <!-- Heading above the arm style options in the wardrobe dialog -->
     <string name="account_change_skin_arm_style">Arm Style</string>
     <!-- Option in the wardrobe dialog for the wide arm skin model -->
@@ -1030,8 +1075,8 @@
     <string name="account_change_skin_arm_slim">Slim Arms</string>
     <!-- Title of the error shown when an imported skin file cannot be cached -->
     <string name="account_change_skin_failed_to_import">Failed to cache the target file</string>
-    <!-- Warning shown when the selected skin file has an invalid pixel size -->
-    <string name="account_change_skin_invalid">Invalid skin pixel size, should be 64x32 pixels or 64x64 pixels</string>
+    <!-- Warning shown when the selected skin file is not a supported PNG -->
+    <string name="account_change_skin_invalid">Invalid skin image. Use a PNG with a 1:1 or 2:1 aspect ratio, at least 64 pixels wide; proportional HD resolutions are supported</string>
     <!-- Progress message while the skin file is being uploaded to Mojang -->
     <string name="account_change_skin_uploading">Uploading skin file</string>
     <!-- Title of the error shown when uploading the skin fails; %d is the HTTP status code -->

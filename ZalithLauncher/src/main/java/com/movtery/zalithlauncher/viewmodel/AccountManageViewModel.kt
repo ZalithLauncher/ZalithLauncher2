@@ -19,74 +19,42 @@
 package com.movtery.zalithlauncher.viewmodel
 
 import android.content.Context
-import android.net.Uri
 import android.widget.Toast
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.movtery.zalithlauncher.R
-import com.movtery.zalithlauncher.context.copyLocalFile
-import com.movtery.zalithlauncher.coroutine.Task
 import com.movtery.zalithlauncher.coroutine.TaskSystem
 import com.movtery.zalithlauncher.game.account.Account
 import com.movtery.zalithlauncher.game.account.AccountsManager
 import com.movtery.zalithlauncher.game.account.accountErrorText
 import com.movtery.zalithlauncher.game.account.addOtherServer
+import com.movtery.zalithlauncher.game.account.authServerName
 import com.movtery.zalithlauncher.game.account.auth_server.AuthServerHelper
 import com.movtery.zalithlauncher.game.account.auth_server.data.AuthServer
-import com.movtery.zalithlauncher.game.account.isLocalAccount
-import com.movtery.zalithlauncher.game.account.isMicrosoftAccount
 import com.movtery.zalithlauncher.game.account.isReloginRequired
 import com.movtery.zalithlauncher.game.account.localLogin
-import com.movtery.zalithlauncher.game.account.microsoft.MINECRAFT_SERVICES_URL
 import com.movtery.zalithlauncher.game.account.microsoftLogin
-import com.movtery.zalithlauncher.game.account.refreshMicrosoft
-import com.movtery.zalithlauncher.game.account.wardrobe.EmptyCape
-import com.movtery.zalithlauncher.game.account.wardrobe.SkinModelType
-import com.movtery.zalithlauncher.game.account.wardrobe.SkinType
-import com.movtery.zalithlauncher.game.account.wardrobe.capeLocalRes
-import com.movtery.zalithlauncher.game.account.wardrobe.isSlimModel
-import com.movtery.zalithlauncher.game.account.wardrobe.isValid
-import com.movtery.zalithlauncher.game.account.wardrobe.validateSkinFile
-import com.movtery.zalithlauncher.game.account.yggdrasil.PlayerProfile
-import com.movtery.zalithlauncher.game.account.yggdrasil.cacheAllCapes
-import com.movtery.zalithlauncher.game.account.yggdrasil.changeCape
-import com.movtery.zalithlauncher.game.account.yggdrasil.executeWithAuthorization
-import com.movtery.zalithlauncher.game.account.yggdrasil.findUsing
-import com.movtery.zalithlauncher.game.account.yggdrasil.getFile
-import com.movtery.zalithlauncher.game.account.yggdrasil.getPlayerProfile
-import com.movtery.zalithlauncher.game.account.yggdrasil.uploadSkin
-import com.movtery.zalithlauncher.path.PathManager
+import com.movtery.zalithlauncher.game.account.wardrobe.sync.WardrobeSyncCoordinator
 import com.movtery.zalithlauncher.ui.AndroidStringText
 import com.movtery.zalithlauncher.ui.androidText
 import com.movtery.zalithlauncher.ui.screens.content.elements.AccountOperation
-import com.movtery.zalithlauncher.ui.screens.content.elements.AccountSkinOperation
-import com.movtery.zalithlauncher.ui.screens.content.elements.ChangeCape
-import com.movtery.zalithlauncher.ui.screens.content.elements.ChangeSkin
 import com.movtery.zalithlauncher.ui.screens.content.elements.LocalLoginOperation
 import com.movtery.zalithlauncher.ui.screens.content.elements.LoginMenuOperation
 import com.movtery.zalithlauncher.ui.screens.content.elements.MicrosoftLoginOperation
 import com.movtery.zalithlauncher.ui.screens.content.elements.OtherLoginOperation
 import com.movtery.zalithlauncher.ui.screens.content.elements.ServerOperation
-import com.movtery.zalithlauncher.utils.network.toLocal
-import com.movtery.zalithlauncher.utils.string.getMessageOrToString
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
-import org.apache.commons.io.FileUtils
-import java.io.File
-import java.util.*
-import io.ktor.client.plugins.ResponseException as KtorResponseException
 import kotlinx.coroutines.flow.combine as kotlinxCombine
+import kotlinx.coroutines.flow.stateIn
+
+private const val TAG = "AccountManageViewModel"
 
 /**
  * 账号管理界面用户意图 (MVI Intent)
@@ -103,15 +71,6 @@ sealed interface AccountManageIntent {
     data class UpdateOtherLoginOp(val operation: OtherLoginOperation) : AccountManageIntent
     data class UpdateServerOp(val operation: ServerOperation) : AccountManageIntent
     data class UpdateAccountOp(val operation: AccountOperation) : AccountManageIntent
-    data class UpdateAccountSkinOp(val operation: AccountSkinOperation) :
-        AccountManageIntent
-    data class UpdatePendingSkinData(val skinState: ChangeSkin) :
-        AccountManageIntent
-    data class UpdatePendingCapeData(val capeState: ChangeCape) :
-        AccountManageIntent
-    data class OnSkinPicked(val uri: Uri) : AccountManageIntent
-    data object ResetAccountSkinDialogState : AccountManageIntent
-
 
     /** 执行微软登录流程 */
     data class PerformMicrosoftLogin(
@@ -120,27 +79,6 @@ sealed interface AccountManageIntent {
         val toSystemBrowser: (url: String) -> Unit,
         val backToMain: () -> Unit,
         val checkIfInWebScreen: () -> Boolean
-    ) : AccountManageIntent
-
-    /** 应用选中的皮肤 */
-    data class ApplySkin(val account: Account, val file: File, val model: SkinModelType) : AccountManageIntent
-
-    /** 内部使用的 Intent，用于在文件导入后上传皮肤 */
-    data class UploadMicrosoftSkin(
-        val account: Account,
-        val skinFile: File,
-        val skinModel: SkinModelType
-    ) : AccountManageIntent
-
-    /** 抓取该账号可用的微软披风列表 */
-    data class FetchMicrosoftCapes(
-        val account: Account,
-    ) : AccountManageIntent
-
-    /** 应用选中的微软披风 */
-    data class ApplyMicrosoftCape(
-        val account: Account,
-        val cape: PlayerProfile.Cape
     ) : AccountManageIntent
 
     /** 创建新的离线账号 */
@@ -171,9 +109,6 @@ sealed interface AccountManageIntent {
         val account: Account,
         val password: String
     ) : AccountManageIntent
-
-    /** 将账号皮肤重置为默认状态 */
-    data class ResetSkin(val account: Account) : AccountManageIntent
 }
 
 /**
@@ -205,9 +140,6 @@ class AccountManageViewModel @AssistedInject constructor(
     private val _otherLoginOp = MutableStateFlow<OtherLoginOperation>(OtherLoginOperation.None)
     private val _serverOp = MutableStateFlow<ServerOperation>(ServerOperation.None)
     private val _accountOp = MutableStateFlow<AccountOperation>(AccountOperation.None)
-    private val _accountSkinOp = MutableStateFlow<AccountSkinOperation>(AccountSkinOperation.None)
-    private val _accountSkinDialogState = MutableStateFlow(AccountSkinDialogState())
-    private val _accountCapeOpMap = MutableStateFlow<Map<String, List<PlayerProfile.Cape>>>(emptyMap())
 
     /**
      * 登录相关操作状态流统一管理
@@ -243,14 +175,12 @@ class AccountManageViewModel @AssistedInject constructor(
     val profileUiState: StateFlow<ProfileUiState> = kotlinxCombine(
         AccountsManager.accountsFlow,
         AccountsManager.currentAccountFlow,
-        AccountsManager.authServersFlow,
-        _accountCapeOpMap,
-    ) { accounts, currentAccount, authServers, accountCapeOpMap ->
+        AccountsManager.authServersFlow
+    ) { accounts, currentAccount, authServers ->
         ProfileUiState(
             accounts = accounts,
             currentAccount = currentAccount,
-            authServers = authServers,
-            accountCapeOpMap = accountCapeOpMap,
+            authServers = authServers
         )
     }.stateIn(
         scope = viewModelScope,
@@ -261,20 +191,7 @@ class AccountManageViewModel @AssistedInject constructor(
     data class ProfileUiState(
         val accounts: List<Account> = emptyList(),
         val currentAccount: Account? = null,
-        val authServers: List<AuthServer> = emptyList(),
-        val accountCapeOpMap: Map<String, List<PlayerProfile.Cape>> = emptyMap(),
-    )
-
-    /**
-     * 更改账号皮肤状态流
-     * @param pendingSkinData 将要更改的皮肤
-     * @param pendingCapeData 将要更改的披风
-     * @param importingSkin 是否正在导入皮肤文件，不交给onIntent处理
-     */
-    data class AccountSkinDialogState(
-        val pendingSkinData: ChangeSkin = ChangeSkin.None,
-        val pendingCapeData: ChangeCape = ChangeCape.None,
-        val importingSkin: Boolean = false
+        val authServers: List<AuthServer> = emptyList()
     )
 
     /**
@@ -282,11 +199,9 @@ class AccountManageViewModel @AssistedInject constructor(
      */
     val operationUiState: StateFlow<OperationUiState> = kotlinxCombine(
         _serverOp,
-        _accountOp,
-        _accountSkinOp,
-        _accountSkinDialogState
-    ) { serverOp, accountOp, accountSkinOp, accountSkinDialogState ->
-        OperationUiState(serverOp, accountOp, accountSkinOp, accountSkinDialogState)
+        _accountOp
+    ) { serverOp, accountOp ->
+        OperationUiState(serverOp, accountOp)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
@@ -295,10 +210,9 @@ class AccountManageViewModel @AssistedInject constructor(
 
     data class OperationUiState(
         val serverOp: ServerOperation = ServerOperation.None,
-        val accountOp: AccountOperation = AccountOperation.None,
-        val accountSkinOp: AccountSkinOperation = AccountSkinOperation.None,
-        val accountSkinDialogState: AccountSkinDialogState = AccountSkinDialogState()
+        val accountOp: AccountOperation = AccountOperation.None
     )
+
 
     /**
      * 处理来自 UI 层的所有 Intent
@@ -315,38 +229,8 @@ class AccountManageViewModel @AssistedInject constructor(
             is AccountManageIntent.UpdateOtherLoginOp -> _otherLoginOp.value = intent.operation
             is AccountManageIntent.UpdateServerOp -> _serverOp.value = intent.operation
             is AccountManageIntent.UpdateAccountOp -> _accountOp.value = intent.operation
-            is AccountManageIntent.UpdateAccountSkinOp -> {
-                _accountSkinOp.value = intent.operation
-            }
-
-            is AccountManageIntent.UpdatePendingSkinData -> {
-                _accountSkinDialogState.update {
-                    it.copy(
-                        pendingSkinData = intent.skinState
-                    )
-                }
-            }
-
-            is AccountManageIntent.UpdatePendingCapeData -> {
-                _accountSkinDialogState.update {
-                    it.copy(
-                        pendingCapeData = intent.capeState
-                    )
-                }
-            }
-
-            is AccountManageIntent.OnSkinPicked -> onSkinPicked(intent)
-            is AccountManageIntent.ResetAccountSkinDialogState -> {
-                _accountSkinDialogState.update { AccountSkinDialogState() }
-            }
 
             is AccountManageIntent.PerformMicrosoftLogin -> performMicrosoftLogin(intent)
-            is AccountManageIntent.ApplySkin ->
-                applySkin(intent.account, intent.file, intent.model)
-
-            is AccountManageIntent.UploadMicrosoftSkin -> uploadMicrosoftSkin(intent)
-            is AccountManageIntent.FetchMicrosoftCapes -> fetchMicrosoftCapes(intent.account)
-            is AccountManageIntent.ApplyMicrosoftCape -> applyMicrosoftCape(intent)
             is AccountManageIntent.CreateLocalAccount -> createLocalAccount(
                 intent.userName,
                 intent.userUUID
@@ -358,71 +242,6 @@ class AccountManageViewModel @AssistedInject constructor(
             is AccountManageIntent.DeleteAccount -> deleteAccount(intent.account)
             is AccountManageIntent.RefreshAccount -> refreshAccount(intent.account)
             is AccountManageIntent.ReloginOtherAccount -> reloginOtherAccount(intent)
-            is AccountManageIntent.ResetSkin -> resetSkin(intent.account)
-        }
-    }
-
-    /**
-     * 选中皮肤后，先在 VM 层做文件合法性校验，再推进后续 Dialog 流程状态
-     */
-    private fun onSkinPicked(intent: AccountManageIntent.OnSkinPicked) {
-        viewModelScope.launch(Dispatchers.IO) {
-            _accountSkinDialogState.update {
-                it.copy(importingSkin = true)
-            }
-
-            val cacheFile = File(
-                PathManager.DIR_IMAGE_CACHE,
-                "skin_pick_${UUID.randomUUID()}"
-            )
-
-            runCatching {
-                context.copyLocalFile(intent.uri, cacheFile)
-                validateSkinFile(cacheFile)
-            }.onSuccess { skinType ->
-                val data = when (skinType) {
-                    SkinType.DualLayer -> {
-                        val type = if (cacheFile.isSlimModel()) {
-                            SkinModelType.ALEX
-                        } else {
-                            SkinModelType.STEVE
-                        }
-                        ChangeSkin.SkinModel.Model(type)
-                    }
-                    SkinType.Classic -> ChangeSkin.SkinModel.Rejected
-                    SkinType.Invalid -> {
-                        emitError(
-                            androidText(R.string.generic_warning),
-                            androidText(R.string.account_change_skin_invalid)
-                        )
-                        return@onSuccess
-                    }
-                }
-
-                _accountSkinDialogState.update {
-                    it.copy(
-                        pendingSkinData = ChangeSkin.ChangeSkinData(
-                            cacheFile = cacheFile,
-                            data = data
-                        )
-                    )
-                }
-            }.onFailure { th ->
-                if (th is CancellationException) {
-                    _accountSkinDialogState.update {
-                        it.copy(importingSkin = false)
-                    }
-                    throw th
-                }
-                emitError(
-                    androidText(R.string.account_change_skin_failed_to_import),
-                    androidText(th.getMessageOrToString())
-                )
-            }
-
-            _accountSkinDialogState.update {
-                it.copy(importingSkin = false)
-            }
         }
     }
 
@@ -455,268 +274,6 @@ class AccountManageViewModel @AssistedInject constructor(
         onIntent(AccountManageIntent.UpdateMicrosoftLoginOp(MicrosoftLoginOperation.None))
     }
 
-    /** 应用选中的皮肤 */
-    private fun applySkin(account: Account, file: File, model: SkinModelType) {
-        when {
-            account.isLocalAccount() -> saveLocalSkin(account, file, model)
-            account.isMicrosoftAccount() -> importSkinFile(account, file, model)
-        }
-    }
-
-    /** 处理皮肤文件导入 */
-    private fun importSkinFile(account: Account, file: File, model: SkinModelType) {
-        TaskSystem.submitTask(
-            Task.runTask(
-                id = account.uniqueUUID,
-                dispatcher = Dispatchers.IO,
-                task = {
-                    if (validateSkinFile(file).isValid()) {
-                        onIntent(
-                            AccountManageIntent.UploadMicrosoftSkin(
-                                account = account,
-                                skinFile = file,
-                                skinModel = model
-                            )
-                        )
-                    } else {
-                        FileUtils.deleteQuietly(file)
-                        emitError(
-                            androidText(R.string.generic_warning),
-                            androidText(R.string.account_change_skin_invalid)
-                        )
-                    }
-                },
-                onError = { th ->
-                    FileUtils.deleteQuietly(file)
-                    emitError(
-                        androidText(R.string.account_change_skin_failed_to_import),
-                        androidText(th.getMessageOrToString())
-                    )
-                }
-            )
-        )
-    }
-
-    /** 上传微软皮肤 */
-    private fun uploadMicrosoftSkin(intent: AccountManageIntent.UploadMicrosoftSkin) {
-        val account = intent.account
-        val skinFile = intent.skinFile
-        val skinModel = intent.skinModel
-
-        TaskSystem.submitTask(
-            Task.runTask(
-                dispatcher = Dispatchers.IO,
-                task = { task ->
-                    executeWithAuthorization(block = {
-                        task.updateProgress(-1f)
-                        task.updateMessage(androidText(R.string.account_change_skin_uploading))
-                        uploadSkin(MINECRAFT_SERVICES_URL, account.accessToken, skinFile, skinModel)
-                    }, onRefreshRequest = {
-                        account.refreshMicrosoft(task)
-                        AccountsManager.suspendSaveAccount(account)
-                    })
-
-                    task.updateMessage(androidText(R.string.account_change_skin_update_local))
-                    runCatching {
-                        account.downloadYggdrasil()
-                    }.onFailure { th ->
-                        emitError(
-                            androidText(R.string.account_logging_in_failed),
-                            formatAccountError(th)
-                        )
-                    }
-
-                    emitToast(
-                        androidText(R.string.account_change_skin_update_toast),
-                        duration = Toast.LENGTH_LONG
-                    )
-                },
-                onError = { th ->
-                    when {
-                        th.isReloginRequired() -> {
-                            onIntent(
-                                AccountManageIntent.UpdateAccountOp(
-                                    AccountOperation.OnRelogin(account)
-                                )
-                            )
-                        }
-                        th is KtorResponseException -> {
-                            emitError(
-                                androidText(
-                                    R.string.account_change_skin_failed_to_upload,
-                                    th.response.status.value
-                                ),
-                                th.toLocal()
-                            )
-                        }
-                        else -> {
-                            emitError(
-                                androidText(R.string.generic_error),
-                                formatAccountError(th)
-                            )
-                        }
-                    }
-                }
-            )
-        )
-    }
-
-    /** 获取微软披风列表 */
-    private fun fetchMicrosoftCapes(account: Account) {
-        TaskSystem.submitTask(
-            Task.runTask(
-                id = account.uniqueUUID,
-                dispatcher = Dispatchers.IO,
-                task = { task ->
-                    executeWithAuthorization(block = {
-                        task.updateProgress(-1f)
-                        task.updateMessage(androidText(R.string.account_change_cape_fetch_all))
-                        val profile = getPlayerProfile(MINECRAFT_SERVICES_URL, account.accessToken)
-                        task.updateProgress(-1f)
-                        task.updateMessage(androidText(R.string.account_change_cape_cache_all))
-                        cacheAllCapes(profile)
-                        //同时更新本地的皮肤/披风
-                        runCatching {
-                            account.downloadYggdrasil(refresh = false)
-                        }.onFailure { e ->
-                            if (e is CancellationException) throw e
-                        }
-
-                        val activeCape = profile.capes.findUsing()
-                        val targetCape = account.getCapeFile()
-                        if (activeCape != null) {
-                            val activeCapeFile = activeCape.getFile(PathManager.DIR_ACCOUNT_CAPE)
-                            if (activeCapeFile.exists()) {
-                                runCatching {
-                                    activeCapeFile.copyTo(targetCape, overwrite = true)
-                                }
-                            }
-                        } else {
-                            FileUtils.deleteQuietly(targetCape)
-                        }
-
-                        _accountCapeOpMap.update { it + (account.uniqueUUID to profile.capes) }
-                        AccountsManager.refreshWardrobe()
-                    }, onRefreshRequest = {
-                        account.refreshMicrosoft(task)
-                        AccountsManager.suspendSaveAccount(account)
-                    })
-                },
-                onError = { th ->
-                    if (th.isReloginRequired()) {
-                        onIntent(
-                            AccountManageIntent.UpdateAccountOp(
-                                AccountOperation.OnRelogin(account)
-                            )
-                        )
-                    } else {
-                        emitError(
-                            androidText(R.string.account_change_cape_fetch_all_failed),
-                            androidText(th.getMessageOrToString())
-                        )
-                    }
-                }
-            )
-        )
-    }
-
-    /** 更改微软账号披风 */
-    private fun applyMicrosoftCape(intent: AccountManageIntent.ApplyMicrosoftCape) {
-        val account = intent.account
-        val cape = intent.cape
-        val capeId = cape.id
-        val isReset = cape == EmptyCape
-
-        TaskSystem.submitTask(
-            Task.runTask(
-                id = account.uniqueUUID + "_cape",
-                dispatcher = Dispatchers.IO,
-                task = { task ->
-                    executeWithAuthorization(block = {
-                        task.updateMessage(androidText(R.string.account_change_cape_apply))
-                        changeCape(
-                            MINECRAFT_SERVICES_URL,
-                            account.accessToken,
-                            capeId
-                        )
-                    }, onRefreshRequest = {
-                        account.refreshMicrosoft(task)
-                        AccountsManager.suspendSaveAccount(account)
-                    })
-
-                    val capeFile = cape.getFile(PathManager.DIR_ACCOUNT_CAPE)
-                    val targetCape = account.getCapeFile()
-                    FileUtils.deleteQuietly(targetCape)
-                    if (!isReset && capeFile.exists()) {
-                        runCatching {
-                            capeFile.copyTo(targetCape)
-                        }
-                    }
-
-                    AccountsManager.refreshWardrobe()
-
-                    _accountCapeOpMap.update { capesMap ->
-                        if (!capesMap.containsKey(account.uniqueUUID)) return@update capesMap
-                        buildMap {
-                            capesMap.forEach { (accountId, capes) ->
-                                if (accountId == account.uniqueUUID) {
-                                    val newList = capes.map { cape ->
-                                        when {
-                                            cape.id == capeId -> cape.copy(state = "ACTIVE")
-                                            cape.state == "ACTIVE" -> cape.copy(state = "INACTIVE")
-                                            else -> cape
-                                        }
-                                    }
-                                    put(accountId, newList)
-                                } else put(accountId, capes)
-                            }
-                        }
-                    }
-
-                    if (isReset) {
-                        emitToast(androidText(R.string.account_change_cape_apply_reset))
-                    } else {
-                        val capeName = cape.capeLocalRes()?.let { localRes ->
-                            androidText(localRes)
-                        } ?: androidText(cape.alias)
-                        emitToast(
-                            androidText(
-                                R.string.account_change_cape_apply_success,
-                                capeName
-                            )
-                        )
-                    }
-                },
-                onError = { th ->
-                    when {
-                        th.isReloginRequired() -> {
-                            onIntent(
-                                AccountManageIntent.UpdateAccountOp(
-                                    AccountOperation.OnRelogin(account)
-                                )
-                            )
-                        }
-                        th is KtorResponseException -> {
-                            emitError(
-                                androidText(
-                                    R.string.account_change_cape_apply_failed,
-                                    th.response.status.value
-                                ),
-                                th.toLocal()
-                            )
-                        }
-                        else -> {
-                            emitError(
-                                androidText(R.string.generic_error),
-                                formatAccountError(th)
-                            )
-                        }
-                    }
-                }
-            )
-        )
-    }
-
     /** 创建离线账号 */
     private fun createLocalAccount(userName: String, userUUID: String?) {
         localLogin(userName, userUUID)
@@ -727,7 +284,7 @@ class AccountManageViewModel @AssistedInject constructor(
     private fun loginWithOtherServer(intent: AccountManageIntent.LoginWithOtherServer) {
         AuthServerHelper(intent.server, intent.email, intent.pass, onSuccess = { account, task ->
             task.updateMessage(androidText(R.string.account_logging_in_saving))
-            account.downloadYggdrasil()
+            WardrobeSyncCoordinator.syncAccount(account, force = true)
             AccountsManager.suspendSaveAccount(account)
         }, onFailed = {
             onIntent(AccountManageIntent.UpdateOtherLoginOp(OtherLoginOperation.OnFailed(it)))
@@ -778,12 +335,12 @@ class AccountManageViewModel @AssistedInject constructor(
         val account = intent.account
         AuthServerHelper(
             baseUrl = account.otherBaseUrl!!,
-            serverName = account.accountType!!,
+            serverName = account.authServerName!!,
             email = account.otherAccount!!,
             password = intent.password,
             onSuccess = { acc, task ->
                 task.updateMessage(androidText(R.string.account_logging_in_saving))
-                acc.downloadYggdrasil()
+                WardrobeSyncCoordinator.syncAccount(acc, force = true)
                 AccountsManager.markSessionValidated(acc)
                 AccountsManager.suspendSaveAccount(acc)
                 onIntent(AccountManageIntent.UpdateAccountOp(AccountOperation.None))
@@ -798,62 +355,6 @@ class AccountManageViewModel @AssistedInject constructor(
         ).let { helper ->
             TaskSystem.submitTask(helper.justLogin(context, account))
         }
-    }
-
-    /** 保存离线账号皮肤到本地存储 */
-    private fun saveLocalSkin(account: Account, file: File, model: SkinModelType) {
-        val skinFile = account.getSkinFile()
-
-        TaskSystem.submitTask(Task.runTask(dispatcher = Dispatchers.IO, task = {
-            if (validateSkinFile(file).isValid()) {
-                account.skinModelType = model
-                file.copyTo(skinFile, true)
-                FileUtils.deleteQuietly(file)
-                AccountsManager.suspendSaveAccount(account)
-                AccountsManager.refreshWardrobe()
-                onIntent(
-                    AccountManageIntent.UpdateAccountSkinOp(
-                        AccountSkinOperation.None
-                    )
-                )
-            } else {
-                emitError(
-                    androidText(R.string.generic_warning),
-                    androidText(R.string.account_change_skin_invalid)
-                )
-                onIntent(
-                    AccountManageIntent.UpdateAccountSkinOp(
-                        AccountSkinOperation.None
-                    )
-                )
-            }
-        }, onError = { th ->
-            FileUtils.deleteQuietly(file)
-            emitError(androidText(R.string.error_import_image), androidText(th.getMessageOrToString()))
-            AccountsManager.refreshWardrobe()
-            onIntent(
-                AccountManageIntent.UpdateAccountSkinOp(
-                    AccountSkinOperation.None
-                )
-            )
-        }))
-    }
-
-    /** 重置皮肤数据 */
-    private fun resetSkin(account: Account) {
-        TaskSystem.submitTask(Task.runTask(dispatcher = Dispatchers.IO, task = {
-            account.apply {
-                FileUtils.deleteQuietly(getSkinFile())
-                skinModelType = SkinModelType.NONE
-                AccountsManager.suspendSaveAccount(this)
-                AccountsManager.refreshWardrobe()
-            }
-        }))
-        onIntent(
-            AccountManageIntent.UpdateAccountSkinOp(
-                AccountSkinOperation.None
-            )
-        )
     }
 
     /**

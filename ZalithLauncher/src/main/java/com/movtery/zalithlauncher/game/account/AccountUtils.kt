@@ -34,6 +34,7 @@ import com.movtery.zalithlauncher.game.account.microsoft.AuthType
 import com.movtery.zalithlauncher.game.account.microsoft.fetchDeviceCodeResponse
 import com.movtery.zalithlauncher.game.account.microsoft.getTokenResponse
 import com.movtery.zalithlauncher.game.account.microsoft.microsoftAuthAsync
+import com.movtery.zalithlauncher.game.account.wardrobe.sync.WardrobeSyncCoordinator
 import com.movtery.zalithlauncher.path.DOWNLOAD_OKHTTP_CLIENT
 import com.movtery.zalithlauncher.path.URL_USER_AGENT
 import com.movtery.zalithlauncher.ui.AndroidStringText
@@ -42,6 +43,8 @@ import com.movtery.zalithlauncher.ui.screens.content.elements.MicrosoftLoginOper
 import com.movtery.zalithlauncher.utils.copyText
 import com.movtery.zalithlauncher.utils.logging.Logger
 import com.movtery.zalithlauncher.viewmodel.ErrorViewModel
+import java.util.Locale
+import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
@@ -49,21 +52,23 @@ import kotlinx.coroutines.withContext
 import okhttp3.Request
 import okhttp3.Response
 import org.json.JSONObject
-import java.util.*
 
 private const val TAG = "AccountUtils"
 
 fun Account.isAuthServerAccount(): Boolean {
-    return !isLocalAccount() && !Objects.isNull(otherBaseUrl) && otherBaseUrl != "0"
+    return accountType is AccountType.Auth
 }
 
 fun Account.isMicrosoftAccount(): Boolean {
-    return accountType == AccountType.MICROSOFT.tag
+    return accountType == AccountType.Microsoft
 }
 
 fun Account.isLocalAccount(): Boolean {
-    return accountType == AccountType.LOCAL.tag
+    return accountType == AccountType.Local
 }
+
+val Account.authServerName: String?
+    get() = (accountType as? AccountType.Auth)?.serverName
 
 fun Account?.isNoLoginRequired(): Boolean {
     return this == null || isLocalAccount()
@@ -75,7 +80,7 @@ fun Account.isSkinChangeAllowed(): Boolean {
 
 fun Account.accountTypePriority(): Int {
     return when (this.accountType) {
-        AccountType.MICROSOFT.tag -> 0 //微软账号优先
+        AccountType.Microsoft -> 0 //微软账号优先
         null -> Int.MAX_VALUE
         else -> 1
     }
@@ -152,7 +157,7 @@ fun microsoftLogin(
                 updateMessage = task::updateMessage,
             )
             task.updateMessage(androidText(R.string.account_logging_in_saving))
-            account.downloadYggdrasil()
+            WardrobeSyncCoordinator.syncAccount(account, force = true)
             AccountsManager.saveAccount(account)
             AccountsManager.markSessionValidated(account)
             Logger.info(TAG, "Microsoft account login successful: ${account.username}")
@@ -237,13 +242,13 @@ fun microsoftRefresh(
     )
 }
 
-suspend fun Account.refreshMicrosoft(task: Task) {
+suspend fun Account.refreshMicrosoft(task: Task? = null) {
     val newAcc = microsoftAuth(
         AuthType.Refresh,
         refreshToken,
         accessToken,
-        updateProgress = task::updateProgress,
-        updateMessage = task::updateMessage,
+        updateProgress = { task?.updateProgress(it) },
+        updateMessage = { task?.updateMessage(it) },
     )
     apply {
         this.accessToken = newAcc.accessToken
@@ -266,7 +271,7 @@ fun otherLogin(
 
     return AuthServerHelper(
         baseUrl = account.otherBaseUrl!!,
-        serverName = account.accountType!!,
+        serverName = account.authServerName!!,
         email = account.otherAccount!!,
         password = account.otherPassword!!,
         onSuccess = onSuccess,
@@ -294,13 +299,13 @@ fun localLogin(userName: String, userUUID: String?) {
         Account(
             username = userName,
             profileId = userUUID,
-            accountType = AccountType.LOCAL.tag
+            accountType = AccountType.Local
         )
     } else {
         //如果不填，则使用默认生成的 uuid
         Account(
             username = userName,
-            accountType = AccountType.LOCAL.tag
+            accountType = AccountType.Local
         )
     }
     AccountsManager.saveAccount(account)
@@ -388,12 +393,18 @@ fun addOtherServer(
  */
 @Composable
 fun getAccountTypeName(account: Account): String {
-    return if (account.isMicrosoftAccount()) {
-        stringResource(R.string.account_type_microsoft)
-    } else if (account.isAuthServerAccount()) {
-        account.accountType ?: "Unknown"
-    } else {
-        stringResource(R.string.account_type_local)
+    return getAccountTypeName(account.accountType)
+}
+
+/**
+ * 获取账号类型名称
+ */
+@Composable
+fun getAccountTypeName(accountType: AccountType?): String {
+    return when (accountType) {
+        AccountType.Microsoft -> stringResource(R.string.account_type_microsoft)
+        is AccountType.Auth -> accountType.serverName
+        else -> stringResource(R.string.account_type_local)
     }
 }
 

@@ -2029,7 +2029,7 @@
     <!-- Tooltip on the physical mouse item in the Controls tab about mouse buttons acting as Back or Home -->
     <string name="settings_control_mouse_physical_mouse_warning">If your device interprets a physical mouse right-click as "Back" or middle-click as "Home", go to System Settings &gt; Developer Options and enable "Disable Permission Monitoring"; this will likely resolve the issue.</string>
     <string name="settings_control_mouse_right_click_compat_title">Mouse Right-Click Compatibility</string>
-    <string name="settings_control_mouse_right_click_compat_summary">Enable if right-clicking triggers Mouse 4. A mouse Back button reported only as Back will also act as a right-click.</string>
+    <string name="settings_control_mouse_right_click_compat_summary">Treat an ambiguous mouse Back event as a right-click by default. Turn this off if your side button triggers a right-click instead of Mouse 4.</string>
     <!-- Switch title in the Controls tab and in-game menu to hide the virtual mouse pointer -->
     <string name="settings_control_mouse_hide_title">Hide Virtual Mouse</string>
     <!-- Summary of the hide virtual mouse switch in the Controls settings tab -->

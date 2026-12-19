@@ -33,7 +33,7 @@ object ControlSettings : SettingsRegistry() {
      */
     val physicalMouseMode = boolSetting("physicalMouseMode", true)
 
-    /** 兼容将鼠标右键上报为返回键的设备。 */
+    /** 鼠标右键兼容模式 */
     val mouseRightClickCompatibility = boolSetting("mouseRightClickCompatibility", true)
 
     /**

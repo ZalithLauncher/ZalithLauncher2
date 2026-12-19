@@ -710,7 +710,7 @@ void noncritical_send_screen_size(__attribute__((unused)) JNIEnv* env, __attribu
 void critical_send_scroll(jdouble xoffset, jdouble yoffset) {
     if (pojav_environ->GLFW_invoke_Scroll && pojav_environ->isInputReady) {
         if (pojav_environ->isUseStackQueueCall) {
-            // MotionEvent can report fractional wheel steps, especially for high-resolution wheels.
+            // High-resolution wheels report fractional steps, so the offsets are queued as floats.
             enqueueEvent((GLFWInputEvent){
                 .type = EVENT_TYPE_SCROLL, .scrollX = (float)xoffset, .scrollY = (float)yoffset
             });

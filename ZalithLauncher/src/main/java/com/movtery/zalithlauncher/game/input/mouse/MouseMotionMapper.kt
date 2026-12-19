@@ -23,7 +23,14 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.IntSize
 
 internal object MouseMotionMapper {
-    /** 相对轴的零值是有效采样。按设备支持的轴累计每个历史样本和当前值。 */
+    /**
+     * 累加一个事件内全部采样的位移，历史样本也在内
+     * 相对轴上每个采样都是一段增量，只取当前值会丢掉同一事件里批处理的移动
+     * @param historySize 历史采样数
+     * @param hasRelativeX 为 true 时取相对 X 轴，否则取 AXIS_X
+     * @param hasRelativeY 为 true 时取相对 Y 轴，否则取 AXIS_Y
+     * @param sample 取第 index 个采样在 axis 上的值，index 等于历史采样数时取当前值
+     */
     inline fun relativeDelta(
         historySize: Int,
         hasRelativeX: Boolean,

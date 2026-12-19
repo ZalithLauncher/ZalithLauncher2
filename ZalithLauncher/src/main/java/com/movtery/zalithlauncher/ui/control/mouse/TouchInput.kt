@@ -119,7 +119,7 @@ private val SCROLL_GESTURE_SCROLL_DISTANCE = 6.dp
 /**
  * 原始触摸控制模拟层
  * @param capture                   当前窗口的鼠标捕获控制器
- * @param physicalButtons           游戏会话的实体按键状态，预览和 JAR 窗口使用局部状态
+ * @param physicalButtons           实体鼠标的按键状态，为 null 时本层自建一份
  * @param controlMode               控制模式：SLIDE（滑动控制）、CLICK（点击控制）
  * @param touchBlockMode            半屏触摸阻止模式，被阻止半屏内开始的触摸不参与虚拟鼠标处理（仅指针被游戏抓取时生效）
  * @param cursorMode                当前指针抓取模式
@@ -133,7 +133,7 @@ private val SCROLL_GESTURE_SCROLL_DISTANCE = 6.dp
  * @param onLongPress               长按开始回调
  * @param onLongPressEnd            长按结束回调
  * @param onPointerMove             指针移动回调，参数在 SLIDE 模式下是指针位置，CLICK 模式下是手指当前位置
- * @param onMouseMove               实体鼠标移动，第二个参数表示是否为相对位移
+ * @param onMouseMove               实体鼠标移动；第二个参数为 true 时是位移量，否则是层内坐标
  * @param onMouseScroll             实体鼠标指针滚轮滑动
  * @param onMouseButton             实体鼠标指针按钮按下反馈
  * @param isMoveOnlyPointer         指针是否被父级标记为仅可滑动指针
@@ -186,6 +186,7 @@ internal fun TouchpadLayout(
             buttons = buttons,
             onMouse = { currentMouse() },
             positionForPress = { x, y ->
+                // 已捕获时不拦截，让事件继续走到捕获监听器；未捕获时只接受落在本层内的按下，并先把指针移过去
                 val layer = mouseLayer
                 if (view.hasPointerCapture() || layer == null || !layer.isAttached) {
                     false
@@ -517,7 +518,7 @@ internal fun TouchpadLayout(
                 if (!event.isFromSource(InputDevice.SOURCE_MOUSE) && !stylus) return@pointerInteropFilter false
 
                 onMouse()
-                // MOVE 可能是首个带按键状态的事件，先更新游戏坐标再派发按键。
+                // 先同步光标位置再派发按键，让点击落在指针所在的位置
                 when (event.actionMasked) {
                     MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE, MotionEvent.ACTION_HOVER_MOVE ->
                         onMouseMove(Offset(event.x, event.y), false)
@@ -558,7 +559,7 @@ internal fun TouchpadLayout(
         var touchpadLeftSuppressed = false
 
         fun handleTouchpad(event: MotionEvent): Boolean {
-            // 手指落下、抬起时更新触控板位移基准。
+            // 手指落下、抬起时板面坐标会跳变，位移的基准要跟着重建
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN,
                 MotionEvent.ACTION_POINTER_DOWN,
@@ -569,7 +570,7 @@ internal fun TouchpadLayout(
                 MotionEvent.ACTION_HOVER_EXIT -> touchpadLastPos = null
             }
 
-            // 固件没有合成双指手势时，用原始触摸流识别滚轮和右键。
+            // 固件没有合成滚轮和右键时，从原始的双指触摸流里识别
             when (event.actionMasked) {
                 MotionEvent.ACTION_POINTER_DOWN ->
                     if (event.pointerCount >= 2 && !twoFingerGesture.isActive()) {

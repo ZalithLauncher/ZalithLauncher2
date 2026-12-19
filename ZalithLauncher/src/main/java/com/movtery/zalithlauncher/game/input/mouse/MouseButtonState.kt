@@ -20,16 +20,23 @@ package com.movtery.zalithlauncher.game.input.mouse
 
 import android.view.MotionEvent
 
-/** 按键来源能提供的信息。部分设备把右键和后侧键都报告为没有扫描码的 BACK。 */
+/**
+ * 以按键事件上报的鼠标键
+ * @property button 在 MotionEvent 中对应的按键位
+ */
 internal enum class MouseKey(val button: Int) {
     PRIMARY(MotionEvent.BUTTON_PRIMARY),
     SECONDARY(MotionEvent.BUTTON_SECONDARY),
     BACK(MotionEvent.BUTTON_BACK),
     FORWARD(MotionEvent.BUTTON_FORWARD),
+    /** 没有扫描码的 BACK，可能是右键也可能是后侧键，映射交给兼容模式 */
     BACK_OR_RIGHT(MotionEvent.BUTTON_BACK)
 }
 
-/** 一个物理键位的持有槽位；BACK 在事件里只有一个状态位，按键事件却按扫描码分成两种。 */
+/**
+ * 设备内按物理键位划分的槽位，BACK 按按键事件带不带扫描码分成两个
+ * @property position 槽位在 MotionEvent 中对应的按键位
+ */
 private enum class HoldSlot(val position: Int) {
     PRIMARY(MotionEvent.BUTTON_PRIMARY),
     SECONDARY(MotionEvent.BUTTON_SECONDARY),
@@ -39,16 +46,25 @@ private enum class HoldSlot(val position: Int) {
     BACK_UNSCANNED(MotionEvent.BUTTON_BACK)
 }
 
-/** 按下事件的三条来源通道；显式通道的持有不参与快照增减的裁决。 */
-private enum class HoldOwner { SNAPSHOT, PRESS, KEY }
+/** 持有由哪一路事件建立：移动事件自带的按键状态、显式的按下事件、按键事件 */
+private enum class HoldOwner {
+    SNAPSHOT, PRESS, KEY
+}
 
 /**
- * 所有入口在主线程共用的实体鼠标按键状态。每个设备独立维护按键，
- * 游戏只收到第一个设备按下和最后一个设备松开的通知。
+ * 实体鼠标的按键状态
+ * 按设备分别记录按住的键，合并后再发给游戏：任一设备首次按下时发按下，所有设备都松开后才发松开
+ * 同一个键可能既以 MotionEvent 又以 KeyEvent 上报，在这里合并成一条持有
+ *
+ * @param send 按键状态变化时的回调，参数为 MotionEvent 按键位与当前是否按下
  */
 internal class MouseButtonState(private val send: (button: Int, pressed: Boolean) -> Unit) {
     private class Device {
-        /** 游戏侧正按住的一个键位：已发送的映射按键与它的来源通道。 */
+        /**
+         * 一条按住的键
+         * @property button 已经发给游戏的按键，兼容模式下可能与物理键位不同
+         * @property owner 建立这条持有的事件路径
+         */
         private class Hold(val button: Int, val owner: HoldOwner)
 
         private val holds = mutableMapOf<HoldSlot, Hold>()
@@ -63,7 +79,7 @@ internal class MouseButtonState(private val send: (button: Int, pressed: Boolean
         fun applyKey(key: MouseKey, pressed: Boolean, fallback: Int) {
             if (key.button == MotionEvent.BUTTON_BACK) {
                 val slot = if (key == MouseKey.BACK) HoldSlot.BACK_SCANNED else HoldSlot.BACK_UNSCANNED
-                // 扫描码确认是侧键时固定映射；无扫描码的 BACK 由兼容模式决定。
+                // 带扫描码的 BACK 只可能是侧键，固定发 BACK；不带扫描码的用兼容模式的映射
                 if (pressed) {
                     pressAsKey(slot, if (key == MouseKey.BACK) MotionEvent.BUTTON_BACK else fallback)
                 } else {
@@ -77,7 +93,7 @@ internal class MouseButtonState(private val send: (button: Int, pressed: Boolean
         }
 
         fun applyMotion(snapshot: Int, pressed: Int, released: Int, fallback: Int) {
-            // 两个按键来源的 BACK 同时按住时，RELEASE 无法裁决是哪一侧抬起，等各自的 KeyUp。
+            // 两个 BACK 槽都由按键事件持有时，MotionEvent 的松开分不清是哪一个，留给各自的按键抬起去清
             val bothBackKeys = holds[HoldSlot.BACK_SCANNED]?.owner == HoldOwner.KEY &&
                 holds[HoldSlot.BACK_UNSCANNED]?.owner == HoldOwner.KEY
             val explicitRelease = if (bothBackKeys) {
@@ -87,8 +103,10 @@ internal class MouseButtonState(private val send: (button: Int, pressed: Boolean
             }
             forEachBit(explicitRelease) { position -> removePosition(position) }
             forEachBit(pressed) { position -> ensureHold(position, fallback, HoldOwner.PRESS) }
+            // 松开事件可能还带着旧的状态位，刚松开的键不再由快照建回来
             forEachBit(snapshot and released.inv()) { position -> ensureHold(position, fallback, HoldOwner.SNAPSHOT) }
-            // 部分设备拖动时不回显按住的键：快照只裁决快照通道，显式通道等各自的释放事件。
+            // 不带显式按下、松开的移动事件里，快照缺哪个键就释放哪个快照持有
+            // 显式按下和按键事件建立的持有等各自的释放事件，有些设备拖动时不会回显按住的键
             if (pressed == 0 && released == 0) {
                 for (slot in HoldSlot.entries) {
                     if (snapshot and slot.position == 0 && holds[slot]?.owner == HoldOwner.SNAPSHOT) {
@@ -98,8 +116,8 @@ internal class MouseButtonState(private val send: (button: Int, pressed: Boolean
             }
         }
 
-        /** 按键按下：同一键位上先到的快照持有沿用已发送的映射，并合并进按键槽位。 */
         private fun pressAsKey(slot: HoldSlot, mapped: Int) {
+            // 这个键位已有 MotionEvent 建立的持有时，接管它并沿用已发出的按键，不再另发一个键
             var button = mapped
             for (other in HoldSlot.entries) {
                 val hold = holds[other]
@@ -111,8 +129,8 @@ internal class MouseButtonState(private val send: (button: Int, pressed: Boolean
             holds[slot] = Hold(button, HoldOwner.KEY)
         }
 
-        /** 按键抬起：清除本槽位，同键位遗留的快照持有一并清除。 */
         private fun releaseAsKey(slot: HoldSlot) {
+            // 同键位上由 MotionEvent 建立的持有也一并清掉，一次按键抬起足以松开这个键
             holds.remove(slot)
             for (other in HoldSlot.entries) {
                 val hold = holds[other]
@@ -122,8 +140,10 @@ internal class MouseButtonState(private val send: (button: Int, pressed: Boolean
             }
         }
 
+        /** 为尚无持有的键位建立持有；已有的不动，映射在建立时确定 */
         private fun ensureHold(position: Int, fallback: Int, owner: HoldOwner) {
             if (position == MotionEvent.BUTTON_BACK) {
+                // MotionEvent 的 BACK 不带扫描码，两个 BACK 槽任一有持有都算已按住
                 if (holds.containsKey(HoldSlot.BACK_SCANNED) || holds.containsKey(HoldSlot.BACK_UNSCANNED)) return
                 holds[HoldSlot.BACK_UNSCANNED] = Hold(fallback, owner)
             } else {
@@ -159,12 +179,13 @@ internal class MouseButtonState(private val send: (button: Int, pressed: Boolean
     private val devices = mutableMapOf<Int, Device>()
     private var held = 0
 
-    /** 只影响下一次按压，切换设置不会打断正在进行的拖动。 */
+    /** 没有扫描码的 BACK 键按右键上报，关闭后按 BACK 上报 */
     var rightClickCompatibility = false
 
     private val fallbackBack: Int
         get() = if (rightClickCompatibility) MotionEvent.BUTTON_SECONDARY else MotionEvent.BUTTON_BACK
 
+    /** 处理 MotionEvent；ACTION_CANCEL 视为该设备的按键全部松开 */
     fun onEvent(action: Int, actionButton: Int, buttonState: Int, deviceId: Int = 0) {
         if (action == MotionEvent.ACTION_CANCEL) {
             removeDevice(deviceId)
@@ -179,7 +200,7 @@ internal class MouseButtonState(private val send: (button: Int, pressed: Boolean
         update(deviceId, canPress) { applyMotion(snapshot, pressed, released, fallbackBack) }
     }
 
-    /** 导航按键可以单独出现，移动事件的 buttonState 可能一直为零。 */
+    /** 处理 KeyEvent 上报的鼠标键 */
     fun onKey(deviceId: Int, key: MouseKey, pressed: Boolean) {
         update(deviceId, canPress = pressed) { applyKey(key, pressed, fallbackBack) }
     }
@@ -189,6 +210,7 @@ internal class MouseButtonState(private val send: (button: Int, pressed: Boolean
         canPress: Boolean,
         change: Device.() -> Unit
     ) {
+        // 只有可能产生按住的事件才为设备建档，陌生设备的松开直接忽略
         val device = devices[deviceId] ?: run {
             if (!canPress) return
             Device().also { devices[deviceId] = it }

@@ -14,6 +14,7 @@
 
 typedef struct {
     int type;
+    /* i1 and i2 double as float scroll offsets for scroll events */
     union { int i1; float scrollX; };
     union { int i2; float scrollY; };
     int i3;

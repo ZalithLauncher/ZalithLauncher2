@@ -70,8 +70,8 @@ typealias CursorMode = Int
  * @param onPointerMove             指针移动回调，参数在 SLIDE 模式下是指针位置，CLICK 模式下是手指当前位置
  * @param onCapturedMove            抓取模式指针移动回调，返回滑动偏移量
  * @param onMouseScroll             实体鼠标指针滚轮滑动
- * @param onMouseButton             单个鼠标按键的输出回调，供触控板和预览使用
- * @param physicalButtons           实体鼠标与窗口导航键共用的按键状态
+ * @param onMouseButton             实体鼠标按键状态变化的回调
+ * @param physicalButtons           实体鼠标的按键状态，为 null 时使用局部状态
  * @param isMoveOnlyPointer         指针是否被父级标记为仅可滑动指针
  * @param onOccupiedPointer         占用指针回调
  * @param onReleasePointer          释放指针回调
@@ -289,7 +289,7 @@ internal fun SwitchableMouseLayout(
             },
             onMouseMove = { offset, relative ->
                 if (gameGrabbing) {
-                    // 捕获是异步的，切换期间不会把屏幕绝对坐标当成视角增量。
+                    // 抓取期间只转发相对位移，捕获完成前到达的绝对坐标不是视角增量
                     if (relative) onCapturedMove(offset)
                 } else {
                     updateMousePointer(relative)

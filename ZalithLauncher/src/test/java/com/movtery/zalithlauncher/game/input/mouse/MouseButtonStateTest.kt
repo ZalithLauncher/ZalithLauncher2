@@ -29,7 +29,7 @@ class MouseButtonStateTest {
         MouseButtonState { button, pressed -> sent.add(button to pressed) }
             .also { it.rightClickCompatibility = compat }
 
-    /** 断言自上一条用例以来游戏侧收到的事件序列，并清空。 */
+    /** 断言自上次断言以来发出的按键事件，然后清空记录。 */
     private fun assertSent(vararg events: Pair<Int, Boolean>) {
         assertEquals(events.toList(), sent)
         sent.clear()
@@ -87,7 +87,6 @@ class MouseButtonStateTest {
         assertSent(MotionEvent.BUTTON_BACK to false)
     }
 
-    /** 回归：显式按下通道的持有必须能被按键释放清除。 */
     @Test
     fun `按键释放清除显式按下通道的持有`() {
         val state = newState()
@@ -97,7 +96,6 @@ class MouseButtonStateTest {
         assertSent(MotionEvent.BUTTON_SECONDARY to false)
     }
 
-    /** 回归：快照通道按下 BACK 后，无扫描码的按键抬起必须清除持有。 */
     @Test
     fun `按键抬起清除快照通道的 BACK 持有`() {
         val state = newState(compat = true)

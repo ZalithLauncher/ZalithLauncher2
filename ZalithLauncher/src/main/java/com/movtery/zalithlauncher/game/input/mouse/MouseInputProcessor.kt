@@ -24,6 +24,7 @@ import com.movtery.inputmap.keycodes.LwjglGlfwKeycode
 import com.movtery.zalithlauncher.utils.GameDisplayLayout
 import org.lwjgl.glfw.CallbackBridge
 
+/** 游戏侧的鼠标输出 */
 internal interface GameMouseOutput {
     fun button(code: Int, pressed: Boolean)
     fun position(x: Float, y: Float)
@@ -38,7 +39,7 @@ internal object BridgeMouseOutput : GameMouseOutput {
     override fun scroll(horizontal: Double, vertical: Double) = CallbackBridge.sendScroll(horizontal, vertical)
 }
 
-/** 游戏会话持有输入状态，窗口和 Compose 只负责采集事件。 */
+/** 把 Android 的鼠标输入转成游戏侧的按键、光标与滚轮事件 */
 internal class MouseInputProcessor(private val output: GameMouseOutput) {
     val buttons = MouseButtonState(::sendButton)
 
@@ -55,6 +56,7 @@ internal class MouseInputProcessor(private val output: GameMouseOutput) {
     }
 
     fun moveTo(position: Offset, layout: GameDisplayLayout) {
+        // 显示尺寸未就绪时无法换算坐标
         if (layout.displaySize.width == 0 || layout.displaySize.height == 0) return
         val gamePosition = layout.mapToGame(position)
         output.position(gamePosition.x, gamePosition.y)

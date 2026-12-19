@@ -19,6 +19,7 @@
 package com.movtery.zalithlauncher.ui.control.mouse
 
 import android.hardware.input.InputManager
+import android.os.SystemClock
 import android.view.InputDevice
 import android.view.View
 import android.view.ViewTreeObserver
@@ -48,7 +49,10 @@ internal fun rememberMouseCapture(): MouseCaptureController {
 }
 
 /** 每个窗口管理自己的捕获请求。只有收到系统确认后才切换到相对坐标。 */
-internal class MouseCaptureController(private val view: View) :
+internal class MouseCaptureController(
+    private val view: View,
+    private val uptimeMillis: () -> Long = SystemClock::uptimeMillis
+) :
     InputManager.InputDeviceListener, ViewTreeObserver.OnWindowFocusChangeListener {
     private val manager = view.context.getSystemService(InputManager::class.java)
     private val devices = mutableSetOf<Int>()
@@ -61,6 +65,24 @@ internal class MouseCaptureController(private val view: View) :
     private var resumed = false
     private var wantsCapture = false
     private var requestPending = false
+    private var attempts = 0
+    private var retryScheduled = false
+    private var capturedAt = 0L
+
+    private val retryCapture = Runnable {
+        retryScheduled = false
+        syncCapture()
+    }
+    private val captureTimeout = Runnable {
+        if (requestPending) {
+            if (view.hasPointerCapture()) {
+                onCaptureChanged(true)
+            } else {
+                requestPending = false
+                scheduleRetry()
+            }
+        }
+    }
 
     val enabled: Boolean
         get() = resumed && view.hasWindowFocus() && (!gameInput || gameEnabled)
@@ -100,6 +122,7 @@ internal class MouseCaptureController(private val view: View) :
 
     fun setCaptureRequested(request: Boolean) {
         if (wantsCapture != request) {
+            releaseCapture()
             adapter?.reset()
             wantsCapture = request
         }
@@ -118,12 +141,20 @@ internal class MouseCaptureController(private val view: View) :
     fun onCaptureChanged(captured: Boolean) {
         if (adapter == null) return
         val lostCapture = !captured && _state.value.captured
+        val failedRequest = !captured && requestPending
+        // 持续捕获成功后才恢复重试额度，避免系统立即释放捕获造成无限循环。
+        if (lostCapture && uptimeMillis() - capturedAt >= STABLE_CAPTURE_MILLIS) attempts = 0
         requestPending = false
+        view.removeCallbacks(captureTimeout)
+        if (captured) {
+            view.removeCallbacks(retryCapture)
+            retryScheduled = false
+        }
         updateCapture(captured)
         if (captured && (!enabled || !wantsCapture)) {
             releaseCapture()
-        } else if (lostCapture && enabled && wantsCapture) {
-            view.post { syncCapture() }
+        } else if ((lostCapture || failedRequest) && enabled && wantsCapture) {
+            scheduleRetry()
         }
     }
 
@@ -134,21 +165,37 @@ internal class MouseCaptureController(private val view: View) :
         if (!enabled) adapter?.reset()
         if (!enabled || !wantsCapture) {
             releaseCapture()
-        } else if (!captured && !requestPending) {
+        } else if (!captured && !requestPending && !retryScheduled && attempts < MAX_CAPTURE_ATTEMPTS) {
+            attempts++
             requestPending = true
+            // 系统也可能完全不回复请求。超时后按同一重试额度处理。
+            view.postDelayed(captureTimeout, CAPTURE_TIMEOUT_MILLIS)
             view.requestPointerCapture()
         }
     }
 
+    private fun scheduleRetry() {
+        if (adapter == null || !enabled || !wantsCapture || retryScheduled ||
+            attempts >= MAX_CAPTURE_ATTEMPTS
+        ) return
+        retryScheduled = true
+        view.postDelayed(retryCapture, RETRY_DELAY_MILLIS shl (attempts - 1).coerceAtLeast(0))
+    }
+
     private fun releaseCapture() {
-        if (view.hasPointerCapture() || requestPending) view.releasePointerCapture()
+        val release = view.hasPointerCapture() || requestPending
         requestPending = false
+        retryScheduled = false
+        attempts = 0
+        view.removeCallbacks(captureTimeout)
+        view.removeCallbacks(retryCapture)
+        if (release) view.releasePointerCapture()
     }
 
     private fun updateCapture(captured: Boolean) {
         if (captured) requestPending = false
         if (_state.value.captured == captured) return
-        if (!captured) adapter?.reset()
+        if (captured) capturedAt = uptimeMillis() else adapter?.reset()
         _state.value = _state.value.copy(captured = captured)
     }
 
@@ -177,5 +224,12 @@ internal class MouseCaptureController(private val view: View) :
         devices.remove(deviceId)
         adapter?.removeDevice(deviceId)
         _state.value = _state.value.copy(connected = devices.isNotEmpty())
+    }
+
+    private companion object {
+        const val MAX_CAPTURE_ATTEMPTS = 4 // 初始请求与最多三次退避重试
+        const val RETRY_DELAY_MILLIS = 100L
+        const val CAPTURE_TIMEOUT_MILLIS = 1_000L
+        const val STABLE_CAPTURE_MILLIS = 2_000L
     }
 }

@@ -28,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalView
 import com.movtery.zalithlauncher.setting.enums.MouseControlMode
+import com.movtery.zalithlauncher.utils.logging.Logger
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
@@ -66,6 +67,7 @@ internal class MouseCaptureController(
     private var wantsCapture = false
     private var requestPending = false
     private var attempts = 0
+    private var loggedExhaustion = false
     private var retryScheduled = false
     private var capturedAt = 0L
 
@@ -143,7 +145,10 @@ internal class MouseCaptureController(
         val lostCapture = !captured && _state.value.captured
         val failedRequest = !captured && requestPending
         // 持续捕获成功后才恢复重试额度，避免系统立即释放捕获造成无限循环。
-        if (lostCapture && uptimeMillis() - capturedAt >= STABLE_CAPTURE_MILLIS) attempts = 0
+        if (lostCapture && uptimeMillis() - capturedAt >= STABLE_CAPTURE_MILLIS) {
+            attempts = 0
+            loggedExhaustion = false
+        }
         requestPending = false
         view.removeCallbacks(captureTimeout)
         if (captured) {
@@ -175,9 +180,15 @@ internal class MouseCaptureController(
     }
 
     private fun scheduleRetry() {
-        if (adapter == null || !enabled || !wantsCapture || retryScheduled ||
-            attempts >= MAX_CAPTURE_ATTEMPTS
-        ) return
+        if (adapter == null || !enabled || !wantsCapture || retryScheduled) return
+        if (attempts >= MAX_CAPTURE_ATTEMPTS) {
+            // 额度耗尽即静默放弃，这里至少留一条日志，方便排查“捕获后视角不动”类反馈
+            if (!loggedExhaustion) {
+                loggedExhaustion = true
+                Logger.warning(TAG, "Pointer capture failed $MAX_CAPTURE_ATTEMPTS times, retries suspended")
+            }
+            return
+        }
         retryScheduled = true
         view.postDelayed(retryCapture, RETRY_DELAY_MILLIS shl (attempts - 1).coerceAtLeast(0))
     }
@@ -187,6 +198,7 @@ internal class MouseCaptureController(
         requestPending = false
         retryScheduled = false
         attempts = 0
+        loggedExhaustion = false
         view.removeCallbacks(captureTimeout)
         view.removeCallbacks(retryCapture)
         if (release) view.releasePointerCapture()
@@ -227,6 +239,7 @@ internal class MouseCaptureController(
     }
 
     private companion object {
+        private const val TAG = "MouseCaptureController"
         const val MAX_CAPTURE_ATTEMPTS = 4 // 初始请求与最多三次退避重试
         const val RETRY_DELAY_MILLIS = 100L
         const val CAPTURE_TIMEOUT_MILLIS = 1_000L

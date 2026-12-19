@@ -957,7 +957,7 @@
     <string name="settings_control_mouse_physical_mouse_mode_summary">連接實體滑鼠時，是否停用虛擬滑鼠指標，直接使用系統滑鼠指標進行操控</string>
     <string name="settings_control_mouse_physical_mouse_warning">若您的裝置將實體滑鼠右鍵辨識為「返回」，或中鍵辨識為「回到桌面」，可進入系統設定 &gt; 開發人員選項，開啟「停用權限監控」，應能解決。</string>
     <string name="settings_control_mouse_right_click_compat_title">滑鼠右鍵相容模式</string>
-    <string name="settings_control_mouse_right_click_compat_summary">預設將無法區分的滑鼠「返回」事件視為右鍵。如果後側鍵觸發了右鍵，請關閉此選項以使用滑鼠 4。</string>
+    <string name="settings_control_mouse_right_click_compat_summary">部分裝置會將滑鼠右鍵或後側鍵統一上報為「系統返回」鍵。開啟時按「滑鼠右鍵」處理，關閉時作為「滑鼠側鍵 4」使用。</string>
     <string name="settings_control_mouse_hide_title">隱藏虛擬滑鼠</string>
     <string name="settings_control_mouse_hide_summary">在某些情況下，您可能會希望隱藏虛擬滑鼠；此設定不會影響實體滑鼠控制或滑動控制</string>
     <string name="settings_control_mouse_size_title">虛擬滑鼠大小</string>

@@ -130,7 +130,7 @@ class JVMHandler(
         return true
     }
 
-    override fun sendMouseRight(isPressed: Boolean) {
+    fun sendMouseRight(isPressed: Boolean) {
         ZLBridge.sendMousePress(AWTInputEvent.BUTTON3_DOWN_MASK, isPressed)
     }
 

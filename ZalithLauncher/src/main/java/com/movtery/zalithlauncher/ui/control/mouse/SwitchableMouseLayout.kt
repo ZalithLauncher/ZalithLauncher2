@@ -36,11 +36,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.movtery.zalithlauncher.bridge.CURSOR_DISABLED
 import com.movtery.zalithlauncher.bridge.CURSOR_ENABLED
 import com.movtery.zalithlauncher.bridge.ZLBridgeStates
+import com.movtery.zalithlauncher.game.input.mouse.MouseButtonState
+import com.movtery.zalithlauncher.game.input.mouse.MouseMotionMapper
 import com.movtery.zalithlauncher.setting.ControlSettings
 import com.movtery.zalithlauncher.setting.enums.MouseControlMode
 import com.movtery.zalithlauncher.setting.enums.MouseTouchBlockMode
 import com.movtery.zalithlauncher.ui.control.gamepad.GamepadStickCameraListener
-import com.movtery.zalithlauncher.utils.device.PhysicalMouseChecker
 import com.movtery.zalithlauncher.viewmodel.GamepadViewModel
 
 /**
@@ -69,7 +70,8 @@ typealias CursorMode = Int
  * @param onPointerMove             指针移动回调，参数在 SLIDE 模式下是指针位置，CLICK 模式下是手指当前位置
  * @param onCapturedMove            抓取模式指针移动回调，返回滑动偏移量
  * @param onMouseScroll             实体鼠标指针滚轮滑动
- * @param onMouseButton             实体鼠标指针按钮按下反馈
+ * @param onMouseButton             实体鼠标按键状态变化的回调
+ * @param physicalButtons           实体鼠标的按键状态，为 null 时使用局部状态
  * @param isMoveOnlyPointer         指针是否被父级标记为仅可滑动指针
  * @param onOccupiedPointer         占用指针回调
  * @param onReleasePointer          释放指针回调
@@ -79,7 +81,7 @@ typealias CursorMode = Int
  * @param cursorSensitivity         指针灵敏度（滑动模式生效）
  */
 @Composable
-fun SwitchableMouseLayout(
+internal fun SwitchableMouseLayout(
     modifier: Modifier = Modifier,
     screenSize: IntSize,
     cursorMode: CursorMode,
@@ -102,6 +104,7 @@ fun SwitchableMouseLayout(
     onCapturedMove: (Offset) -> Unit = {},
     onMouseScroll: (Offset) -> Unit = {},
     onMouseButton: (button: Int, pressed: Boolean) -> Unit = { _, _ -> },
+    physicalButtons: MouseButtonState? = null,
     isMoveOnlyPointer: (PointerId) -> Boolean = { false },
     onOccupiedPointer: (PointerId) -> Unit = {},
     onReleasePointer: (PointerId) -> Unit = {},
@@ -122,59 +125,23 @@ fun SwitchableMouseLayout(
 
     val lastVirtualMousePos = remember { object { var value: Offset? = null } }
 
-    //判断鼠标是否正在被抓取
-    val isCaptured by remember(cursorMode) {
-        mutableStateOf(
-            value = cursorMode == CURSOR_DISABLED
-        )
-    }
+    val capture = rememberMouseCapture()
+    val mouseState by capture.state.collectAsStateWithLifecycle()
+    val gameGrabbing = cursorMode == CURSOR_DISABLED
+    val textInputActive = rememberTextInputActive()
+    val capturePointer = gameGrabbing || (requestPointerCapture && !textInputActive)
 
-    //当前是否为物理鼠标模式
-    var isPhysicalMouseMode by remember {
-        mutableStateOf(
-            if (PhysicalMouseChecker.physicalMouseConnected) { //物理鼠标已连接
-                !requestPointerCapture //根据是否是抓取模式（虚拟鼠标控制模式）判断物理鼠标是否显示
-            } else {
-                false
-            }
-        )
+    var isPhysicalMouseMode by remember(mouseState.connected, requestPointerCapture) {
+        mutableStateOf(mouseState.connected && !requestPointerCapture)
     }
-    //检查并应用当前物理鼠标模式
-    //若未捕获的情况下，正在使用，则标记为物理鼠标模式
-    fun checkPhysicalMouseMode(using: Boolean) {
-        isPhysicalMouseMode = !requestPointerCapture && using
-    }
-
-    var showMousePointer by remember {
-        mutableStateOf(requestPointerCapture)
-    }
+    var showMousePointer by remember { mutableStateOf(false) }
     fun updateMousePointer(show: Boolean) {
         showMousePointer = show
     }
-    LaunchedEffect(cursorMode, hideMouseInClickMode) {
-        updateMousePointer(
-            show = if (cursorMode == CURSOR_ENABLED) {
-                when {
-                    //物理鼠标已连接 && 当前为物理鼠标模式：是否为抓获控制模式
-                    PhysicalMouseChecker.physicalMouseConnected && isPhysicalMouseMode -> requestPointerCapture
-                    //点击控制模式：由隐藏虚拟鼠标设置决定
-                    controlMode == MouseControlMode.CLICK -> !hideMouseInClickMode
-                    //滑动控制始终显示
-                    else -> controlMode == MouseControlMode.SLIDE
-                }
-            } else false
-        )
+    LaunchedEffect(cursorMode, controlMode, hideMouseInClickMode, mouseState, requestPointerCapture) {
+        val visible = mouseState.showVirtualPointer(isPhysicalMouseMode, controlMode, hideMouseInClickMode)
+        updateMousePointer(cursorMode == CURSOR_ENABLED && visible)
     }
-
-    val requestPointerCapture1 by remember(isCaptured) {
-        mutableStateOf(
-            value = if (isCaptured) true //被抓取时，开启实体鼠标指针抓取模式
-            else requestPointerCapture
-        )
-    }
-
-    val textInputActive = rememberTextInputActive()
-    val capturePointer = isCaptured || (requestPointerCapture1 && !textInputActive)
 
     fun updatePointerPos(pos: Offset) {
         lastVirtualMousePos.value = pos
@@ -183,23 +150,22 @@ fun SwitchableMouseLayout(
     var pointerPosition by remember {
         mutableStateOf(centerPos)
     }
-    LaunchedEffect(isCaptured) {
+    LaunchedEffect(gameGrabbing) {
         val pos = lastVirtualMousePos.value?.takeIf {
             //如果当前正在使用物理鼠标，则使用上次虚拟鼠标的位置
             //否则默认将鼠标放到屏幕正中心
             isPhysicalMouseMode
         } ?: centerPos
-        if (!isCaptured) updatePointerPos(pos)
+        if (!gameGrabbing) updatePointerPos(pos)
         pointerPosition = pos
     }
 
     gamepadViewModel?.let { viewModel ->
-        val isGrabbing = cursorMode == CURSOR_DISABLED
         GamepadStickCameraListener(
             gamepadViewModel = viewModel,
-            isGrabbing = isGrabbing,
+            isGrabbing = gameGrabbing,
             onOffsetEvent = { offset ->
-                if (isGrabbing) {
+                if (gameGrabbing) {
                     updateMousePointer(false)
                     onCapturedMove(
                         Offset(
@@ -237,6 +203,8 @@ fun SwitchableMouseLayout(
         }
 
         TouchpadLayout(
+            capture = capture,
+            physicalButtons = physicalButtons,
             modifier = Modifier.fillMaxSize(),
             controlMode = if (cursorMode == CURSOR_ENABLED) {
                 controlMode
@@ -252,11 +220,11 @@ fun SwitchableMouseLayout(
             pointerIcon = cursorShape.composeIcon,
             onTouch = {
                 onTouch()
-                checkPhysicalMouseMode(false)
+                isPhysicalMouseMode = false
             },
             onMouse = {
                 onMouse()
-                checkPhysicalMouseMode(true)
+                isPhysicalMouseMode = !requestPointerCapture
             },
             onTap = { fingerPos ->
                 when (cursorMode) {
@@ -266,7 +234,7 @@ fun SwitchableMouseLayout(
                     CURSOR_ENABLED -> {
                         onTap(
                             if (controlMode == MouseControlMode.CLICK) {
-                                updateMousePointer(!isCaptured && !hideMouseInClickMode)
+                                updateMousePointer(!gameGrabbing && !hideMouseInClickMode)
                                 //当前手指的绝对坐标
                                 pointerPosition = fingerPos
                                 fingerPos
@@ -319,27 +287,16 @@ fun SwitchableMouseLayout(
                     }
                 }
             },
-            onMouseMove = { offset ->
-                when (cursorMode) {
-                    CURSOR_DISABLED -> {
-                        updateMousePointer(false)
-                        onCapturedMove(offset)
-                    }
-                    CURSOR_ENABLED -> {
-                        if (capturePointer) {
-                            updateMousePointer(true)
-                            pointerPosition = Offset(
-                                x = (pointerPosition.x + offset.x * speedFactor).coerceIn(0f, screenWidth),
-                                y = (pointerPosition.y + offset.y * speedFactor).coerceIn(0f, screenHeight)
-                            )
-                            updatePointerPos(pointerPosition)
-                        } else {
-                            //非鼠标抓取模式
-                            updateMousePointer(false)
-                            pointerPosition = offset
-                            updatePointerPos(pointerPosition)
-                        }
-                    }
+            onMouseMove = { offset, relative ->
+                if (gameGrabbing) {
+                    // 抓取期间只转发相对位移，捕获完成前到达的绝对坐标不是视角增量
+                    if (relative) onCapturedMove(offset)
+                } else {
+                    updateMousePointer(relative)
+                    pointerPosition = if (relative) {
+                        MouseMotionMapper.movePointer(pointerPosition, offset, speedFactor, screenSize)
+                    } else offset
+                    updatePointerPos(pointerPosition)
                 }
             },
             onMouseScroll = onMouseScroll,

@@ -27,11 +27,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
-import com.movtery.inputmap.keycodes.LwjglGlfwKeycode
 import com.movtery.zalithlauncher.bridge.ZLBridge
 import com.movtery.zalithlauncher.game.control.ControlManager
 import com.movtery.zalithlauncher.game.input.EfficientAndroidLWJGLKeycode
 import com.movtery.zalithlauncher.game.input.LWJGLCharSender
+import com.movtery.zalithlauncher.game.input.mouse.BridgeMouseOutput
+import com.movtery.zalithlauncher.game.input.mouse.MouseInputProcessor
 import com.movtery.zalithlauncher.game.launch.GameLauncher
 import com.movtery.zalithlauncher.game.launch.LaunchConfig
 import com.movtery.zalithlauncher.game.launch.MCOptions
@@ -56,7 +57,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.libsdl.app.SDLActivity
-import org.lwjgl.glfw.CallbackBridge
 
 class GameHandler(
     val activity: Activity,
@@ -75,6 +75,7 @@ class GameHandler(
 ) {
     private val version = config.version
     private val account = config.account
+    internal val mouseInput = MouseInputProcessor(BridgeMouseOutput)
 
     private val _inputArea = MutableStateFlow<IntRect?>(null)
     override val inputArea = _inputArea.asStateFlow()
@@ -135,6 +136,7 @@ class GameHandler(
     }
 
     override fun onPause() {
+        mouseInput.buttons.reset()
     }
 
     override fun onResume() {
@@ -143,6 +145,7 @@ class GameHandler(
     }
 
     override fun onDestroy() {
+        mouseInput.buttons.reset()
         Terracotta.setWaiting(false)
     }
 
@@ -223,10 +226,6 @@ class GameHandler(
 
             else -> (event.flags and KeyEvent.FLAG_FALLBACK) != KeyEvent.FLAG_FALLBACK
         }
-    }
-
-    override fun sendMouseRight(isPressed: Boolean) {
-        CallbackBridge.sendMouseButton(LwjglGlfwKeycode.GLFW_MOUSE_BUTTON_RIGHT.toInt(), isPressed)
     }
 
     @Composable

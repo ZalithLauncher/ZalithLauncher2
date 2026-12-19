@@ -29,77 +29,129 @@ internal enum class MouseKey(val button: Int) {
     BACK_OR_RIGHT(MotionEvent.BUTTON_BACK)
 }
 
+/** 一个物理键位的持有槽位；BACK 在事件里只有一个状态位，按键事件却按扫描码分成两种。 */
+private enum class HoldSlot(val position: Int) {
+    PRIMARY(MotionEvent.BUTTON_PRIMARY),
+    SECONDARY(MotionEvent.BUTTON_SECONDARY),
+    TERTIARY(MotionEvent.BUTTON_TERTIARY),
+    FORWARD(MotionEvent.BUTTON_FORWARD),
+    BACK_SCANNED(MotionEvent.BUTTON_BACK),
+    BACK_UNSCANNED(MotionEvent.BUTTON_BACK)
+}
+
+/** 按下事件的三条来源通道；显式通道的持有不参与快照增减的裁决。 */
+private enum class HoldOwner { SNAPSHOT, PRESS, KEY }
+
 /**
  * 所有入口在主线程共用的实体鼠标按键状态。每个设备独立维护按键，
  * 游戏只收到第一个设备按下和最后一个设备松开的通知。
  */
 internal class MouseButtonState(private val send: (button: Int, pressed: Boolean) -> Unit) {
     private class Device {
-        private var motion = 0
-        private var keys = 0
+        /** 游戏侧正按住的一个键位：已发送的映射按键与它的来源通道。 */
+        private class Hold(val button: Int, val owner: HoldOwner)
 
-        // 同一设备可以同时报告带侧键扫描码的 BACK 和无扫描码的 BACK。
-        // 分开保存各自按下时的映射，最后才与真实右键合并。
-        private var sideKey = 0
-        private var backKey = 0
-        private var unpairedBack = 0
-        private var requireBackKeyUp = false
+        private val holds = mutableMapOf<HoldSlot, Hold>()
 
         val held: Int
-            get() = (motion and MotionEvent.BUTTON_BACK.inv()) or keys or sideKey or backKey or unpairedBack
+            get() {
+                var buttons = 0
+                for (hold in holds.values) buttons = buttons or hold.button
+                return buttons
+            }
 
         fun applyKey(key: MouseKey, pressed: Boolean, fallback: Int) {
-            val button = key.button
-            if (button == MotionEvent.BUTTON_BACK) {
-                onBackKey(key, pressed, fallback)
+            if (key.button == MotionEvent.BUTTON_BACK) {
+                val slot = if (key == MouseKey.BACK) HoldSlot.BACK_SCANNED else HoldSlot.BACK_UNSCANNED
+                // 扫描码确认是侧键时固定映射；无扫描码的 BACK 由兼容模式决定。
+                if (pressed) {
+                    pressAsKey(slot, if (key == MouseKey.BACK) MotionEvent.BUTTON_BACK else fallback)
+                } else {
+                    releaseAsKey(slot)
+                }
             } else if (pressed) {
-                keys = keys or button
+                pressAsKey(slotOf(key.button), key.button)
             } else {
-                // 同一次操作的另一条释放事件可能被系统拦截。
-                if (keys and button != 0) motion = motion and button.inv()
-                keys = keys and button.inv()
+                releaseAsKey(slotOf(key.button))
             }
-        }
-
-        private fun onBackKey(key: MouseKey, pressed: Boolean, fallback: Int) {
-            val scanned = key == MouseKey.BACK
-            val current = if (scanned) sideKey else backKey
-            if (pressed == (current != 0)) return
-
-            val mapped = when {
-                !pressed -> 0
-                // 同一次按压若先收到了 MotionEvent，沿用已经发出的按键。
-                unpairedBack != 0 -> unpairedBack
-                scanned -> MotionEvent.BUTTON_BACK
-                else -> fallback
-            }
-            if (scanned) sideKey = mapped else backKey = mapped
-            // 两个 BACK 重叠时，MotionEvent 只有一个状态位，直到两者都抬起前以各自的 KeyUp 为准。
-            if (sideKey != 0 && backKey != 0) requireBackKeyUp = true
-            if (sideKey == 0 && backKey == 0) requireBackKeyUp = false
-            unpairedBack = 0
-            if (!pressed) motion = motion and MotionEvent.BUTTON_BACK.inv()
         }
 
         fun applyMotion(snapshot: Int, pressed: Int, released: Int, fallback: Int) {
-            // 部分系统只在 actionButton 上指定变化的按键，其他键仍可能按住。
-            motion = when {
-                pressed != 0 -> motion or snapshot or pressed
-                released != 0 -> (motion or snapshot) and released.inv()
-                else -> snapshot
+            // 两个按键来源的 BACK 同时按住时，RELEASE 无法裁决是哪一侧抬起，等各自的 KeyUp。
+            val bothBackKeys = holds[HoldSlot.BACK_SCANNED]?.owner == HoldOwner.KEY &&
+                holds[HoldSlot.BACK_UNSCANNED]?.owner == HoldOwner.KEY
+            val explicitRelease = if (bothBackKeys) {
+                released and MotionEvent.BUTTON_BACK.inv()
+            } else {
+                released
             }
-            if (released != 0) {
-                keys = keys and released.inv()
-                // 即使没有收到配对的 BUTTON_PRESS，明确的 RELEASE 也可以代替丢失的 KeyUp。
-                if (released and MotionEvent.BUTTON_BACK != 0 && !requireBackKeyUp) {
-                    sideKey = 0
-                    backKey = 0
+            forEachBit(explicitRelease) { position -> removePosition(position) }
+            forEachBit(pressed) { position -> ensureHold(position, fallback, HoldOwner.PRESS) }
+            forEachBit(snapshot and released.inv()) { position -> ensureHold(position, fallback, HoldOwner.SNAPSHOT) }
+            // 部分设备拖动时不回显按住的键：快照只裁决快照通道，显式通道等各自的释放事件。
+            if (pressed == 0 && released == 0) {
+                for (slot in HoldSlot.entries) {
+                    if (snapshot and slot.position == 0 && holds[slot]?.owner == HoldOwner.SNAPSHOT) {
+                        holds.remove(slot)
+                    }
                 }
             }
-            if (motion and MotionEvent.BUTTON_BACK == 0) {
-                unpairedBack = 0
-            } else if (sideKey == 0 && backKey == 0 && unpairedBack == 0) {
-                unpairedBack = fallback
+        }
+
+        /** 按键按下：同一键位上先到的快照持有沿用已发送的映射，并合并进按键槽位。 */
+        private fun pressAsKey(slot: HoldSlot, mapped: Int) {
+            var button = mapped
+            for (other in HoldSlot.entries) {
+                val hold = holds[other]
+                if (other.position == slot.position && hold != null && hold.owner != HoldOwner.KEY) {
+                    button = hold.button
+                    holds.remove(other)
+                }
+            }
+            holds[slot] = Hold(button, HoldOwner.KEY)
+        }
+
+        /** 按键抬起：清除本槽位，同键位遗留的快照持有一并清除。 */
+        private fun releaseAsKey(slot: HoldSlot) {
+            holds.remove(slot)
+            for (other in HoldSlot.entries) {
+                val hold = holds[other]
+                if (other.position == slot.position && hold != null && hold.owner != HoldOwner.KEY) {
+                    holds.remove(other)
+                }
+            }
+        }
+
+        private fun ensureHold(position: Int, fallback: Int, owner: HoldOwner) {
+            if (position == MotionEvent.BUTTON_BACK) {
+                if (holds.containsKey(HoldSlot.BACK_SCANNED) || holds.containsKey(HoldSlot.BACK_UNSCANNED)) return
+                holds[HoldSlot.BACK_UNSCANNED] = Hold(fallback, owner)
+            } else {
+                val slot = slotOf(position)
+                if (!holds.containsKey(slot)) holds[slot] = Hold(position, owner)
+            }
+        }
+
+        private fun removePosition(position: Int) {
+            for (slot in HoldSlot.entries) {
+                if (slot.position == position) holds.remove(slot)
+            }
+        }
+
+        private fun slotOf(button: Int): HoldSlot = when (button) {
+            MotionEvent.BUTTON_PRIMARY -> HoldSlot.PRIMARY
+            MotionEvent.BUTTON_SECONDARY -> HoldSlot.SECONDARY
+            MotionEvent.BUTTON_TERTIARY -> HoldSlot.TERTIARY
+            MotionEvent.BUTTON_FORWARD -> HoldSlot.FORWARD
+            else -> HoldSlot.BACK_UNSCANNED
+        }
+
+        private inline fun forEachBit(bits: Int, action: (position: Int) -> Unit) {
+            var rest = bits and SUPPORTED_BUTTONS
+            while (rest != 0) {
+                val bit = rest.takeLowestOneBit()
+                action(bit)
+                rest -= bit
             }
         }
     }

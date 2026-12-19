@@ -28,6 +28,7 @@ import com.movtery.zalithlauncher.game.input.mouse.MouseMotionMapper
 
 internal typealias CapturedMouseButtons = MouseButtonState
 
+// Linux include/uapi/linux/input-event-codes.h 中的 BTN_*，对应 KeyEvent.scanCode。
 private const val BTN_RIGHT = 0x111
 private const val BTN_SIDE = 0x113
 private const val BTN_EXTRA = 0x114

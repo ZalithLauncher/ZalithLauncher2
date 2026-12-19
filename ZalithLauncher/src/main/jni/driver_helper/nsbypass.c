@@ -18,7 +18,8 @@
 #define OP_MS 0b11111100000000000000000000000000
 #define BL_OP 0b10010100000000000000000000000000
 #define BL_IM 0b00000011111111111111111111111111
-#define SEARCH_PATH "/system/lib64"
+#define SYSTEM_LIB_DIR "/system/lib64"
+#define DRIVER_SEARCH_PATH SYSTEM_LIB_DIR ":/system_ext/lib64"
 #define ELF_EHDR Elf64_Ehdr
 #define ELF_SHDR Elf64_Shdr
 #define ELF_HALF Elf64_Half
@@ -75,8 +76,8 @@ bool linker_ns_load(const char* lib_search_path) {
         return false;
     }
 
-    char full_path[strlen(SEARCH_PATH) + strlen(lib_search_path) + 2];
-    snprintf(full_path, sizeof(full_path), "%s:%s", SEARCH_PATH, lib_search_path);
+    char full_path[sizeof(DRIVER_SEARCH_PATH) + strlen(lib_search_path) + 1];
+    snprintf(full_path, sizeof(full_path), "%s:%s", DRIVER_SEARCH_PATH, lib_search_path);
 
     driver_namespace = create_namespace_local("driver_namespace", full_path, full_path, 3, 
                                               "/system/:/data/:/vendor/:/apex/:/system_ext", NULL);
@@ -112,7 +113,7 @@ void* linker_ns_dlopen_unique(const char* tmpdir, const char* name, int flags) {
     snprintf(pathbuf, PATH_MAX, "%s/%d_p.so", tmpdir, patch_id);
     patch_fd = open(pathbuf, O_CREAT | O_RDWR, S_IRUSR | S_IWUSR);
     if (patch_fd == -1) return NULL;
-    snprintf(pathbuf, PATH_MAX, "%s/%s", SEARCH_PATH, name);
+    snprintf(pathbuf, PATH_MAX, "%s/%s", SYSTEM_LIB_DIR, name);
     real_fd = open(pathbuf, O_RDONLY);
     if (real_fd == -1)
     {

@@ -25,6 +25,7 @@ import android.graphics.PorterDuffXfermode
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
+import android.os.Process
 import android.util.Log
 import android.view.Choreographer
 import android.view.Surface
@@ -32,6 +33,7 @@ import androidx.annotation.FloatRange
 import androidx.core.graphics.createBitmap
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.PI
 
@@ -74,7 +76,7 @@ class PetController(
     private val defaultYaw: Float = 0f,
     private val useGpu: Boolean = false
 ) : AutoCloseable {
-    private val thread = HandlerThread("PetLibRender").apply { start() }
+    private val thread = HandlerThread("PetLibRender", Process.THREAD_PRIORITY_URGENT_DISPLAY).apply { start() }
     private val handler = Handler(thread.looper)
     private val mainHandler = Handler(Looper.getMainLooper())
 
@@ -87,6 +89,11 @@ class PetController(
     // 偏航目标角的调用侧镜像，供增量旋转直接累加
     @Volatile
     private var yawTarget = 0f
+
+    @Volatile
+    private var nameTagText: String? = null
+
+    private val nameTagGeneration = AtomicLong(0)
 
     private var frameCallback: Choreographer.FrameCallback? = null
     // 双缓冲：光栅写后台缓冲，提交展示前台缓冲，锁画布的等待期不再把
@@ -151,6 +158,55 @@ class PetController(
     }
 
     /**
+     * 设置单行 NameTag
+     */
+    fun setNameTag(
+        text: String?,
+        onError: ((String) -> Unit)? = null
+    ) {
+        val normalized = text?.replace('\r', ' ')?.replace('\n', ' ')?.takeUnless { it.isBlank() }
+        updateNameTag(normalized, onError)
+    }
+
+    /** 清除 NameTag */
+    fun clearNameTag() {
+        updateNameTag(null, null)
+    }
+
+    @Synchronized
+    private fun updateNameTag(
+        text: String?,
+        onError: ((String) -> Unit)?
+    ) {
+        val previousText = nameTagText
+        if (previousText == text) return
+        nameTagText = text
+        val generation = nameTagGeneration.incrementAndGet()
+        post {
+            if (generation != nameTagGeneration.get()) return@post
+            try {
+                if (previousText != text) {
+                    PetLibNative.nativeSetNameTag(ptr, null)
+                }
+                val png = text?.let { PetNameTagBitmap.compose(it) }
+                if (generation != nameTagGeneration.get()) return@post
+                val error = PetLibNative.nativeSetNameTag(ptr, png)
+                if (error != null && generation == nameTagGeneration.get()) {
+                    nameTagText = if (previousText != text) null else previousText
+                    Log.w(TAG, "NameTag rejected: $error")
+                    onError?.invoke(error)
+                }
+            } catch (error: Exception) {
+                if (generation == nameTagGeneration.get()) {
+                    nameTagText = if (previousText != text) null else previousText
+                    Log.w(TAG, "NameTag composition failed", error)
+                    onError?.invoke(error.message ?: "NameTag composition failed.")
+                }
+            }
+        }
+    }
+
+    /**
      * 方向光照参数
      * @param azimuth 光源方位角（度）
      * @param elevation 光源仰角（度）
@@ -180,6 +236,11 @@ class PetController(
      */
     fun setCameraDistance(@FloatRange(from = 0.001) distance: Float) {
         post { PetLibNative.nativeSetCameraDistance(ptr, distance) }
+    }
+
+    /** 是否为 NameTag 让位（画面整体下移） */
+    fun setNameTagClearance(enabled: Boolean) {
+        post { PetLibNative.nativeSetNameTagClearance(ptr, enabled) }
     }
 
     /**

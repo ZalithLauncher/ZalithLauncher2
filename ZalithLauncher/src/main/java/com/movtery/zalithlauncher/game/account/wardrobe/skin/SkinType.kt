@@ -16,24 +16,13 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/gpl-3.0.txt>.
  */
 
-package com.movtery.zalithlauncher.game.account.wardrobe
+package com.movtery.zalithlauncher.game.account.wardrobe.skin
 
-import java.io.File
-
-class CapeFileDownloader: WardrobeDownloader() {
-    /**
-     * 尝试下载yggdrasil皮肤
-     */
-    @Throws(Exception::class)
-    suspend fun download(
-        url: String,
-        capeFile: File,
-        uuid: String,
-    ) {
-        val valueObject = yggdrasil(url, uuid)
-        val capeObject = valueObject.get("textures").asJsonObject.get("CAPE").asJsonObject
-        val skinUrl = capeObject.get("url").asString
-
-        download(skinUrl, capeFile)
-    }
+enum class SkinType {
+    /** 尺寸不合法 */
+    Invalid,
+    /** 双层皮肤 */
+    DualLayer,
+    /** 单层皮肤（旧版） */
+    Classic
 }

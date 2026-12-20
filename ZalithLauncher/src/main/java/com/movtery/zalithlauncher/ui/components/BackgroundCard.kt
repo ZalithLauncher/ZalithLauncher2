@@ -134,6 +134,7 @@ fun CardTitleLayout(
     ),
     contentColor: Color = onCardColor(),
     blur: Int = LauncherSettings.backgroundBlur.state,
+    showDivider: Boolean = true,
     content: @Composable @UiComposable ColumnScope.() -> Unit
 ) {
     Column(
@@ -149,6 +150,6 @@ fun CardTitleLayout(
                 content = content
             )
         }
-        HorizontalDivider(modifier = Modifier.fillMaxWidth())
+        if (showDivider) HorizontalDivider(modifier = Modifier.fillMaxWidth())
     }
 }

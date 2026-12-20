@@ -60,6 +60,7 @@ import com.movtery.zalithlauncher.coroutine.TaskSystem
 import com.movtery.zalithlauncher.game.account.Account
 import com.movtery.zalithlauncher.game.account.AccountsManager
 import com.movtery.zalithlauncher.game.account.accountErrorText
+import com.movtery.zalithlauncher.game.account.authServerName
 import com.movtery.zalithlauncher.game.account.auth_server.AuthServerHelper
 import com.movtery.zalithlauncher.game.account.isMicrosoftAccount
 import com.movtery.zalithlauncher.game.account.microsoftLogin
@@ -385,7 +386,7 @@ fun LaunchGameOperation(
                         launchGameViewModel.updateOperation(operation.copy(logging = true, error = null))
                         AuthServerHelper(
                             baseUrl = operation.account.otherBaseUrl!!,
-                            serverName = operation.account.accountType!!,
+                            serverName = operation.account.authServerName!!,
                             email = operation.account.otherAccount!!,
                             password = password,
                             onSuccess = { acc, _ ->

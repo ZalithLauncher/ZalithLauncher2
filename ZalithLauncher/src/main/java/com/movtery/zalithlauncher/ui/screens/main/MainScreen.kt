@@ -572,7 +572,7 @@ private fun NavigationUI(
                         backStackViewModel = screenBackStackModel
                     )
                 }
-                entry<NormalNavKey.AccountManager> { key ->
+                entry<NestedNavKey.AccountManager> { key ->
                     AccountManageScreen(
                         key = key,
                         backStackViewModel = screenBackStackModel,

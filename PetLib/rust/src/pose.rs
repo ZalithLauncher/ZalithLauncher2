@@ -197,11 +197,19 @@ impl GazeRig {
         }
     }
 
-    /// 旧固定机位的相对距离版本，注视换算与渲染共用同一缩放。
-    pub(crate) fn legacy_with_distance(view: Vec2, distance: f32) -> Self {
+    /// 带竖直注视点偏移的旧固定机位，注视反投影与渲染共用同一组基。
+    pub(crate) fn legacy_with_camera(
+        view: Vec2,
+        distance: f32,
+        target_y_offset: f32,
+    ) -> Self {
         let distance = distance.max(1e-3);
         Self {
-            basis: crate::render::legacy_basis_with_distance(view, distance),
+            basis: crate::render::legacy_basis_with_camera(
+                view,
+                distance,
+                target_y_offset,
+            ),
             distance_px: LEGACY_VIEW_DISTANCE * distance,
             yaw_offset: 0.,
         }

@@ -411,7 +411,6 @@
     <string name="account_label_password">비밀번호</string>
     <string name="account_change_skin">스킨 변경</string>
     <string name="account_change_skin_failed_to_import">파일 임시 저장 중 오류가 발생했습니다</string>
-    <string name="account_change_skin_invalid">스킨 픽셀 크기가 올바르지 않습니다, 64x32 또는 64x64 픽셀이어야 합니다</string>
     <string name="account_change_skin_uploading">스킨 파일 업로드 중</string>
     <string name="account_change_skin_failed_to_upload">(%d) 스킨 파일 업로드에 실패했습니다</string>
     <string name="account_change_skin_update_local">로컬 스킨 업데이트</string>

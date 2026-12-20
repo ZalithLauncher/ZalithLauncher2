@@ -59,15 +59,25 @@ final class PetLibNative {
 
     static native void nativeDestroy(long ptr);
 
+    /**  @return 返回错误消息，null 表示成功 */
     static native String nativeSetSkin(long ptr, byte[] skin, int arm);
 
+    /**  @return 返回错误消息，null 表示成功 */
     static native String nativeSetCape(long ptr, byte[] cape);
+
+    /**
+     * @param nameTag 预合成的非预乘 RGBA PNG；null 清除。
+     * @return 返回错误消息，null 表示成功
+     */
+    static native String nativeSetNameTag(long ptr, byte[] nameTag);
 
     static native void nativeSetLighting(long ptr, float azimuth, float elevation, float brightness, float softness);
 
     static native void nativeSetSuperSample(long ptr, float value);
 
     static native void nativeSetCameraDistance(long ptr, float value);
+
+    static native void nativeSetNameTagClearance(long ptr, boolean enabled);
 
     static native void nativeSetOuterLayer(long ptr, boolean enabled);
 
@@ -87,6 +97,28 @@ final class PetLibNative {
 
     static native void nativeStopAnimation(long ptr);
 
+    static native String[] nativeClipNames(long ptr);
+
+    /** @return 返回错误消息，null 表示成功 */
+    static native String nativePlayClip(long ptr, String name, float speed);
+
+    /** @return 返回错误消息，null 表示成功 */
+    static native String nativePauseClip(long ptr, String name);
+
+    /** @return 返回错误消息，null 表示成功 */
+    static native String nativeStopClip(long ptr, String name);
+
+    /** @return 返回错误消息，null 表示成功 */
+    static native String nativeSetClipSpeed(long ptr, String name, float speed);
+
+    /** @return 返回错误消息，null 表示成功 */
+    static native String nativeSetClipLoop(long ptr, String name, boolean loop);
+
+    /** @return 返回错误消息，null 表示成功 */
+    static native String nativeSetClipWeight(long ptr, String name, float weight);
+
+    static native boolean nativeClipIsPlaying(long ptr, String name);
+
     static native void nativeSquashTap(long ptr, float now);
 
     static native void nativePlaySwing(long ptr, float now);
@@ -97,6 +129,9 @@ final class PetLibNative {
      * 渲染一帧，结果直写 bitmap 的像素内存（RGBA_8888、行连续、尺寸匹配）
      */
     static native void nativeRender(long ptr, int width, int height, float now, float dt, Bitmap bitmap);
+
+    /** 固定 dt 离屏热身后直写末帧，不依赖 Surface 或帧回调。 */
+    static native void nativeRenderStill(long ptr, int width, int height, int warmupFrames, float frameDt, boolean includeNameTag, Bitmap bitmap);
 
     /** 在当前 EGL 上下文直出一帧；null 表示成功，否则返回错误。 */
     static native String nativeGlRender(long ptr, int width, int height, float dt);

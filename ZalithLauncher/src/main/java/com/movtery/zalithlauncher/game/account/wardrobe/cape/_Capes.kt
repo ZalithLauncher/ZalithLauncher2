@@ -16,24 +16,56 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/gpl-3.0.txt>.
  */
 
-package com.movtery.zalithlauncher.game.account.wardrobe
+package com.movtery.zalithlauncher.game.account.wardrobe.cape
 
 import androidx.annotation.StringRes
 import com.movtery.zalithlauncher.R
-import com.movtery.zalithlauncher.game.account.yggdrasil.PlayerProfile
 
 /**
- * 空披风，可用来表示不选择、重置披风
+ * 官方披风别名的展示顺序
+ *
+ * **未收录的别名按合并首见顺序排在最后**
  */
-val EmptyCape = PlayerProfile.Cape("", "", "", "")
+val DefaultCapeAliasOrder = listOf(
+    "Snow Golem",           // 2026-12-01
+    "Aurora",               // 2026-09-29
+    "Hero",                 // 2026-09-29
+    "Twisted",              // 2026-09-29
+    "Crafter",              // 2026-05-30
+    "Builder",              // 2026-05 TwitchCon，具体日期未知
+    "Moonlight Trail",      // 2026-05-27（JE）
+    "Zombie Horse",         // 2025-12-18
+    "Copper",               // 2025-10-15（JE）
+    "Founder's",            // 2025-05-08（JE）
+    "Pan",                  // 2025-05-08（JE）
+    "Common",               // 2025-05-06
+    "Yearn",                // 2025-04-02
+    "Home",                 // 2025-03-18
+    "Menace",               // 2025-03-18
+    "Mojang Office",        // 2024-12-13
+    "Minecraft Experience", // 2024-10-23（JE）
+    "MCC 15th Year",        // 2024-08-05（JE）
+    "Purple Heart",         // 2024-07-01（JE）
+    "Follower's",           // 2024-07-01（JE）
+    "15th Anniversary",     // 2024-05-17
+    "Cherry Blossom",       // 2023-10-26（JE）
+    "Vanilla",              // 2022-08-31
+    "Migrator",             // 2021-07-09
+    "Minecon2016",          // 2016-09-26
+    "Cobalt",               // 2016-02
+    "MapMaker",             // 2015-12-15
+    "Minecon2015",          // 2015-07-09
+    "Translator-Chinese",   // 2015-06-04
+    "Moderator",            // 2014-12-25
+    "Minecon2013",          // 2013-10-30
+    "Minecon2012",          // 2012-11-24
+    "Translator",           // 2012-05-16
+    "Minecon2011",          // 2011-10-10
+)
 
-/**
- * @return 披风名称字符串资源
- */
+/** 按官方别名查找披风名称字符串资源 */
 @StringRes
-fun PlayerProfile.Cape.capeLocalRes(): Int? {
-    if (this == EmptyCape || id.isEmpty()) return R.string.cape_name_none
-
+fun capeLocalResByAlias(alias: String): Int? {
     val localeRes = when (alias) {
         "Migrator" -> R.string.cape_name_migrator
         "MapMaker" -> R.string.cape_name_mapmaker

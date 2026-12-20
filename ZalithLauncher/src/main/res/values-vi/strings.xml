@@ -736,7 +736,6 @@
     <string name="microphone_check_no_permissions">Chưa cấp quyền mic</string>
     <string name="game_menu_option_replacement_control">Đổi layout</string>
     <string name="account_change_skin_failed_to_import">Không lưu được file</string>
-    <string name="account_change_skin_invalid">Skin phải 64x32 hoặc 64x64</string>
     <string name="account_change_skin_uploading">Đang gửi skin</string>
     <string name="account_change_skin_failed_to_upload">(%d) Gửi skin thất bại</string>
     <string name="account_change_skin_update_local">Cập nhật skin</string>

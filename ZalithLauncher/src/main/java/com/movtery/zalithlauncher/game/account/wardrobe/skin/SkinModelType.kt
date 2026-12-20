@@ -16,18 +16,26 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/gpl-3.0.txt>.
  */
 
-package com.movtery.zalithlauncher.game.account.wardrobe
+package com.movtery.zalithlauncher.game.account.wardrobe.skin
 
-enum class SkinType {
-    /** 尺寸不合法 */
-    Invalid,
-    /** 双层皮肤 */
-    DualLayer,
-    /** 单层皮肤（旧版） */
-    Classic
-}
+import android.os.Parcelable
+import androidx.annotation.Keep
+import kotlinx.parcelize.Parcelize
 
 /**
- * @return 当前皮肤是否合法
+ * 皮肤模型枚举
  */
-fun SkinType.isValid(): Boolean = this != SkinType.Invalid
+@Keep
+@Parcelize
+enum class SkinModelType(
+    val string: String,
+    val targetParity: Int,
+    val modelType: String
+): Parcelable {
+    /** 未设定 */
+    NONE("none", -1, ""),
+    /** 粗臂类型 */
+    STEVE("wide", 0, "classic"),
+    /** 细臂类型 */
+    ALEX("slim", 1, "slim")
+}

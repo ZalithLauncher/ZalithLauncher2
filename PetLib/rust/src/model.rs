@@ -434,6 +434,65 @@ mod tests {
     }
 
     #[test]
+    fn builtin_models_keep_legacy_clips_and_add_wardrobe_idle() {
+        for arm in [ArmModel::Classic, ArmModel::Slim] {
+            let data = builtin_data(arm).unwrap();
+            let names: Vec<&str> = data.clips.iter().map(|clip| clip.name.as_str()).collect();
+            assert_eq!(
+                names,
+                [
+                    "CINEMA_4D_Main",
+                    "idle",
+                    "idle_sub_1",
+                    "idle_sub_2",
+                    "idle_sub_3",
+                    "interact",
+                    "wardrobe_idle",
+                    "wardrobe_cape"
+                ]
+            );
+            let wardrobe = data.clip("wardrobe_idle").unwrap();
+            assert!(wardrobe.duration > 0.9);
+            assert_eq!(wardrobe.channels.len(), 8);
+        }
+    }
+
+    #[test]
+    fn builtin_models_carry_wardrobe_cape_pose() {
+        for arm in [ArmModel::Classic, ArmModel::Slim] {
+            let data = builtin_data(arm).unwrap();
+            let clip = data.clip("wardrobe_cape").unwrap();
+            assert_eq!(clip.channels.len(), 8);
+            assert!((clip.duration - 59. / 60.).abs() < 1e-3);
+            // 单帧姿势铺满整段：各通道首末键一致
+            for (node, channel) in &clip.channels {
+                let name = data.nodes[*node].name.as_deref().unwrap_or("");
+                let first = channel.rotation.first().unwrap();
+                let last = channel.rotation.last().unwrap();
+                assert!(first.abs_diff_eq(*last, 1e-6), "{name} rotation drifts");
+                assert_eq!(channel.translation.first(), channel.translation.last(), "{name}");
+            }
+            let rotation_of = |node: usize| {
+                &clip
+                    .channels
+                    .iter()
+                    .find(|(target, _)| *target == node)
+                    .unwrap()
+                    .1
+                    .rotation[0]
+            };
+            // 背身：Orbit 绕竖轴转过大半圈
+            let orbit = rotation_of(data.joint("Orbit").unwrap());
+            let yaw = orbit.to_euler(glam::EulerRot::YXZ).0.to_degrees();
+            assert!((150f32..=180f32).contains(&yaw.abs()), "orbit yaw = {yaw}");
+            // 披风剪辑值落在内置模型的 Cape 关节帧上，与静止旋转仅差摆姿角度
+            let cape = data.joint("Cape").unwrap();
+            let offset = rotation_of(cape).angle_between(data.nodes[cape].rest_rotation);
+            assert!(offset.to_degrees() < 10., "cape off its rest frame");
+        }
+    }
+
+    #[test]
     fn draw_list_walks_tree_with_material_mapping() {
         let data = builtin_data(ArmModel::Classic).unwrap();
         // 13 个 primitive（12 皮肤 + 1 披风）

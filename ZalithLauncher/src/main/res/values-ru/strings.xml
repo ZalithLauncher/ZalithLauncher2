@@ -605,7 +605,6 @@
     <string name="account_logging_frequent">Слишком частые попытки входа. Пожалуйста, повторите попытку позже.</string>
     <string name="account_logging_profile_not_exists">Сначала создайте профиль игрока Minecraft, а затем повторите попытку входа!</string>
     <string name="account_change_skin_failed_to_import">Не удалось сохранить файл для обработки</string>
-    <string name="account_change_skin_invalid">Неверный размер скина. Доступные размеры: 64x32 или 64x64 пкс.</string>
     <string name="account_change_skin_uploading">Загрузка файла скина</string>
     <string name="account_change_skin_failed_to_upload">(%d) Не удалось загрузить файл скина</string>
     <string name="account_change_skin_update_local">Обновить локальный скин</string>

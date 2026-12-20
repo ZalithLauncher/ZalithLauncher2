@@ -18,6 +18,24 @@
 
 package com.movtery.zalithlauncher.game.account
 
-enum class AccountType(val tag: String) {
-    MICROSOFT("Microsoft"), LOCAL("Local")
+import android.os.Parcelable
+import kotlinx.parcelize.Parcelize
+
+sealed interface AccountType : Parcelable {
+    val tag: String
+
+    @Parcelize
+    data object Microsoft: AccountType {
+        override val tag: String get() = "Microsoft"
+    }
+
+    @Parcelize
+    data object Local: AccountType {
+        override val tag: String get() = "Local"
+    }
+
+    @Parcelize
+    data class Auth(val serverName: String): AccountType {
+        override val tag: String get() = serverName
+    }
 }

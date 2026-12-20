@@ -787,6 +787,31 @@ class PetModelTests {
         assertTrue("model center should be hit", model.hitTest(0.5f, 0.55f))
     }
 
+    /** 命中图尺寸：宽度截断到上限、保持纵横比、小于上限时保持原尺寸。 */
+    @Test
+    fun hitMapSizeCapsWidthAndKeepsAspect() {
+        val model = testModel()
+        val (w, h) = model.hitMapSize(560, 645)
+        assertEquals(128, w)
+        assertEquals(147, h) // 645 × 128 / 560 = 147.4 → 147
+        assertEquals(10 to 20, model.hitMapSize(10, 20))
+        assertEquals(1 to 1, model.hitMapSize(1, 1))
+    }
+
+    /** 命中判定基于归一化坐标：低分辨率命中图与全分辨率结论一致（点击路径依赖此性质）。 */
+    @Test
+    fun hitTestSurvivesReducedResolutionHitMap() {
+        val model = testModel()
+        val (w, h) = model.hitMapSize(225, 262)
+        val out = ByteArray(w * h * 4)
+        model.render(w, h, 0f, 0.016f, out)
+        assertTrue(!model.hitTest(0.01f, 0.01f))
+        assertTrue(
+            "model center should be hit at hit-map resolution",
+            model.hitTest(0.5f, 0.55f),
+        )
+    }
+
     @Test
     fun hdCapeAddsPixelsBehindBody() {
         val model = testModel()

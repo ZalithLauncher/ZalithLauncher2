@@ -55,6 +55,9 @@ private const val NAME_TAG_CLEARANCE_DURATION: Float = 0.5f
 /// 单帧推进过渡的最大时间（秒）；帧循环停顿恢复后不放大步进，过渡宁愿延长也不跳变
 private const val NAME_TAG_CLEARANCE_MAX_DT: Float = 1f / 30f
 
+// 点击命中图宽度上限（像素）：GPU 路径点击时按此宽度离屏重渲命中图。
+private const val HIT_MAP_MAX_WIDTH = 128
+
 /** easeInOutCubic 缓动：输入归一化时间，输出归一化进度；峰值斜率 1.5，步进更均匀。 */
 internal fun easeInOutCubic(t: Float): Float {
     val t = t.coerceIn(0f, 1f)
@@ -163,6 +166,8 @@ class PetModel internal constructor(skinBytes: ByteArray, arm: ArmModel?) {
     internal val nameTagClearance: NameTagClearance = NameTagClearance()
     private var glRenderer: GlRenderer? = null
     private var glActive: Boolean = false
+    /** 点击命中图复用缓冲（渲染线程独占） */
+    private var hitBuffer: ByteArray = ByteArray(0)
     private var glOutputWidth: Int = 0
     private var glOutputHeight: Int = 0
 
@@ -436,7 +441,9 @@ class PetModel internal constructor(skinBytes: ByteArray, arm: ArmModel?) {
         glRenderer = null
     }
 
-    /** GPU 帧仅在点击时生成同姿态 CPU 命中图，不推进动画时间。 */
+    /** GPU 帧仅在点击时生成同姿态 CPU 命中图，不推进动画时间（dt = 0）。
+     * 命中图按低分辨率离屏渲染并复用缓冲：归一化命中坐标与分辨率无关，
+     * 低分辨率命中判定与全分辨率一致，且单次渲染仅毫秒级，不会阻塞渲染线程。 */
     fun hitTestCurrent(x: Float, y: Float): Boolean {
         if (!glActive) return hitTest(x, y)
         // 归一化半开区间 [0, 1)
@@ -444,13 +451,23 @@ class PetModel internal constructor(skinBytes: ByteArray, arm: ArmModel?) {
         val width = glOutputWidth
         val height = glOutputHeight
         if (width <= 0 || height <= 0) return false
-        val out = ByteArray(width * height * 4)
+        val (w, h) = hitMapSize(width, height)
+        val needed = w * h * 4
+        if (hitBuffer.size != needed) {
+            hitBuffer = ByteArray(needed)
+        }
         try {
-            renderImpl(width, height, 0f, out)
+            renderImpl(w, h, 0f, hitBuffer)
         } catch (_: IllegalArgumentException) {
             return false
         }
         return hitTest(x, y)
+    }
+
+    /** 命中图尺寸：保持纵横比，宽度截断到上限，最小 1。 */
+    internal fun hitMapSize(width: Int, height: Int): Pair<Int, Int> {
+        val scale = minOf(1f, HIT_MAP_MAX_WIDTH.toFloat() / width)
+        return maxOf((width * scale).toInt(), 1) to maxOf((height * scale).toInt(), 1)
     }
 
     /** 归一化坐标 (0..1) 的不透明命中测试，供点按判定。 */

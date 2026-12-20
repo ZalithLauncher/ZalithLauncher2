@@ -44,19 +44,18 @@ import com.movtery.petlib.PetPreview
 import com.movtery.petlib.PetTapReaction
 
 /**
- * 设置皮肤，若皮肤数据传 null，则在 assets 中加载默认皮肤
- * @param skin PNG 皮肤数据
+ * 应用皮肤
+ * @param skin PNG 皮肤数据，为 null 时加载臂型对应的默认皮肤（Steve/Alex）
  * @param arm 手臂模型类别，为 null 则自动检测类型
  * @param onError 失败时在渲染线程的回调
  */
-fun PetController.setSkinDefaultable(
+private fun PetController.setSkinOrDefault(
     context: Context,
     skin: ByteArray?,
     arm: ArmModel?,
     onError: ((String) -> Unit)? = null
 ) {
-    val nonNullSkin = skin ?: context.loadDefaultSkin(arm)
-    setSkin(nonNullSkin, arm, onError)
+    setSkin(skin ?: context.loadDefaultSkin(arm), arm, onError)
 }
 
 private fun Context.loadDefaultSkin(arm: ArmModel?): ByteArray = if (arm == ArmModel.Slim) {
@@ -114,7 +113,7 @@ internal fun calculatePetCameraDistance(width: Int, height: Int, safeAreaPx: Flo
  * 玩家模型预览的中介组件：内部组装控制器生命周期、皮肤与披风加载、
  * 全局鼠标视线跟随与手势交互，调用端只需提供渲染数据。
  *
- * @param skin 皮肤数据，null 时使用按臂型区分的默认皮肤
+ * @param skin 皮肤数据，null 表示加载臂型对应的默认皮肤（Steve/Alex）
  * @param cape 披风数据，null 时无披风
  * @param arm 手臂模型类别，null 按皮肤自动检测
  * @param yaw 整体偏航角（弧度），参数变化时模型转向该角度
@@ -170,8 +169,15 @@ fun PetModelView(
         onDispose { petController.close() }
     }
 
+    var appliedSkin by remember(petController) { mutableStateOf(skin) }
+    var appliedArm by remember(petController) { mutableStateOf(arm) }
     LaunchedEffect(petController, skin, arm) {
-        petController.setSkinDefaultable(context, skin, arm)
+        val skinUnchanged = skin === appliedSkin ||
+            (skin != null && appliedSkin != null && skin.contentEquals(appliedSkin))
+        if (skinUnchanged && arm == appliedArm) return@LaunchedEffect
+        petController.setSkinOrDefault(context, skin, arm)
+        appliedSkin = skin
+        appliedArm = arm
     }
     LaunchedEffect(petController, cape) {
         petController.setCape(cape)
@@ -190,8 +196,8 @@ fun PetModelView(
     LaunchedEffect(petController, nameTagClearance) {
         petController.setNameTagClearance(nameTagClearance)
     }
-    LaunchedEffect(petController, lightAzimuth, lightElevation, lightBrightness, lightSoftness, lightSoftness) {
-        petController.setLighting(lightAzimuth, lightElevation, lightBrightness, lightSoftness,)
+    LaunchedEffect(petController, lightAzimuth, lightElevation, lightBrightness, lightSoftness) {
+        petController.setLighting(lightAzimuth, lightElevation, lightBrightness, lightSoftness)
     }
 
     var previewBounds by remember { mutableStateOf<Rect?>(null) }

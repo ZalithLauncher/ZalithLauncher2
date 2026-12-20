@@ -30,19 +30,27 @@ import android.view.Choreographer
 import android.view.Surface
 import androidx.annotation.FloatRange
 import androidx.core.graphics.createBitmap
+import com.movtery.petlib.engine.CameraMode
+import com.movtery.petlib.engine.EngineModel
+import com.movtery.petlib.engine.LightingParams
+import com.movtery.petlib.engine.Scene
+import com.movtery.petlib.engine.SceneCamera
+import com.movtery.petlib.engine.Vec2
+import com.movtery.petlib.engine.Vec3
+import java.nio.ByteBuffer
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 
-private const val TAG = "PetLib"
+private const val SCENE_TAG = "PetLib"
 
 /** 连续锁画布失败达到该次数后，判定表面已失效并停止帧驱动 */
-private const val SURFACE_FAILURE_LIMIT = 10
+private const val SCENE_SURFACE_FAILURE_LIMIT = 10
 
 /**
  * 帧间隔下限
  */
-private const val MIN_FRAME_INTERVAL_NANOS = 1_000_000_000L / 60L * 9L / 10L
+private const val SCENE_MIN_FRAME_INTERVAL_NANOS = 1_000_000_000L / 60L * 9L / 10L
 
 /** 场景相机投影模式 */
 sealed interface PetCameraMode {
@@ -78,8 +86,7 @@ class PetSceneController : AutoCloseable {
     private val handler = Handler(thread.looper)
     private val mainHandler = Handler(Looper.getMainLooper())
 
-    @Volatile
-    private var ptr: Long = PetLibNative.nativeSceneCreate()
+    private val scene = Scene()
 
     @Volatile
     private var released = false
@@ -107,6 +114,10 @@ class PetSceneController : AutoCloseable {
     private val widthHint = AtomicInteger(0)
     private val heightHint = AtomicInteger(0)
 
+    init {
+        installEngineHooks(useGpu = false)
+    }
+
     /**
      * 添加内置 classic/slim 玩家模型实例。
      * 模型在调用线程同步创建（皮肤非法或解析失败时同步抛 [IllegalArgumentException]），
@@ -121,9 +132,7 @@ class PetSceneController : AutoCloseable {
         onAdded: ((Int) -> Unit)? = null,
         onError: ((String) -> Unit)? = null,
     ) {
-        val model = PetLibNative.nativeModelCreatePlayer(skin, ArmModel.codeOf(arm))
-        if (model == 0L) throw IllegalArgumentException("Failed to create player model.")
-        addModel(model, onAdded, onError)
+        addModel(EngineModel.builtinPlayer(skin, arm), onAdded, onError)
     }
 
     /**
@@ -138,9 +147,7 @@ class PetSceneController : AutoCloseable {
         onAdded: ((Int) -> Unit)? = null,
         onError: ((String) -> Unit)? = null,
     ) {
-        val model = PetLibNative.nativeModelCreateProp(glb)
-        if (model == 0L) throw IllegalArgumentException("Failed to create prop model.")
-        addModel(model, onAdded, onError)
+        addModel(EngineModel.fromGlb(glb), onAdded, onError)
     }
 
     /**
@@ -159,16 +166,14 @@ class PetSceneController : AutoCloseable {
         onAdded: ((Int) -> Unit)? = null,
         onError: ((String) -> Unit)? = null,
     ) {
-        val model = PetLibNative.nativeModelCreatePropWithSkin(glb, skin, ArmModel.codeOf(arm))
-        if (model == 0L) throw IllegalArgumentException("Failed to create prop model.")
-        addModel(model, onAdded, onError)
+        addModel(EngineModel.fromGlbWithSkin(glb, skin, arm), onAdded, onError)
     }
 
     /**
      * 移除实例
      */
     fun remove(instance: Int) {
-        post { PetLibNative.nativeSceneRemoveModel(ptr, instance) }
+        post { scene.remove(instance) }
     }
 
     /**
@@ -177,15 +182,18 @@ class PetSceneController : AutoCloseable {
     fun setCamera(camera: PetCamera) {
         cameraMirror = camera
         post {
-            val (mode, zoomOrFov) = when (val m = camera.mode) {
-                is PetCameraMode.Ortho -> 0 to m.zoom
-                is PetCameraMode.Perspective -> 1 to m.fov
+            val mode = when (val m = camera.mode) {
+                is PetCameraMode.Ortho -> CameraMode.Ortho(m.zoom)
+                is PetCameraMode.Perspective -> CameraMode.Perspective(m.fov)
             }
-            PetLibNative.nativeSceneSetCamera(
-                ptr,
-                camera.target.first, camera.target.second, camera.target.third,
-                camera.azimuth, camera.elevation, camera.distance,
-                mode, zoomOrFov,
+            scene.setCamera(
+                SceneCamera(
+                    target = Vec3(camera.target.first, camera.target.second, camera.target.third),
+                    azimuth = camera.azimuth,
+                    elevation = camera.elevation,
+                    distance = camera.distance,
+                    mode = mode,
+                )
             )
         }
     }
@@ -209,12 +217,12 @@ class PetSceneController : AutoCloseable {
         brightness: Float,
         softness: Float,
     ) {
-        post { PetLibNative.nativeSceneSetLighting(ptr, azimuth, elevation, brightness, softness) }
+        post { scene.setLighting(LightingParams(azimuth, elevation, brightness, softness)) }
     }
 
     /** 场景级超采样系数 */
     fun setSuperSample(@FloatRange(0.5, 2.0) value: Float) {
-        post { PetLibNative.nativeSceneSetSuperSample(ptr, value) }
+        post { scene.setSuperSample(value) }
     }
 
     /** 替换实例皮肤（玩家语义），失败经 [onError] 回调 */
@@ -225,9 +233,13 @@ class PetSceneController : AutoCloseable {
         onError: ((String) -> Unit)? = null,
     ) {
         post {
-            PetLibNative.nativeSceneSetSkin(ptr, instance, skin, ArmModel.codeOf(arm))?.let { error ->
-                Log.w(TAG, "Skin rejected: $error")
-                onError?.invoke(error)
+            withInstance(instance, onError) { model ->
+                try {
+                    model.setSkin(skin, arm)
+                } catch (error: IllegalArgumentException) {
+                    Log.w(SCENE_TAG, "Skin rejected: ${error.message}")
+                    onError?.invoke(error.message ?: "Failed to apply skin.")
+                }
             }
         }
     }
@@ -239,9 +251,13 @@ class PetSceneController : AutoCloseable {
         onError: ((String) -> Unit)? = null,
     ) {
         post {
-            PetLibNative.nativeSceneSetCape(ptr, instance, cape)?.let { error ->
-                Log.w(TAG, "Cape rejected: $error")
-                onError?.invoke(error)
+            withInstance(instance, onError) { model ->
+                try {
+                    model.setCape(cape)
+                } catch (error: IllegalArgumentException) {
+                    Log.w(SCENE_TAG, "Cape rejected: ${error.message}")
+                    onError?.invoke(error.message ?: "Failed to apply cape.")
+                }
             }
         }
     }
@@ -254,55 +270,50 @@ class PetSceneController : AutoCloseable {
         onError: ((String) -> Unit)? = null,
     ) {
         post {
-            PetLibNative.nativeSceneSetTexture(ptr, instance, material, texture)?.let { error ->
-                Log.w(TAG, "Texture rejected: $error")
-                onError?.invoke(error)
+            withInstance(instance, onError) { model ->
+                try {
+                    model.setTexture(material, texture)
+                } catch (error: IllegalArgumentException) {
+                    Log.w(SCENE_TAG, "Texture rejected: ${error.message}")
+                    onError?.invoke(error.message ?: "Failed to apply texture.")
+                }
             }
         }
     }
 
     /** 实例位置（场景单位，1 单位 = 1 方块） */
     fun setPosition(instance: Int, x: Float, y: Float, z: Float) {
-        post { PetLibNative.nativeSceneSetPosition(ptr, instance, x, y, z) }
+        post { scene.model(instance)?.setPosition(x, y, z) }
     }
 
     /** 实例欧拉旋转（度，pitch/yaw/roll） */
     fun setRotation(instance: Int, pitch: Float, yaw: Float, roll: Float) {
-        post { PetLibNative.nativeSceneSetRotation(ptr, instance, pitch, yaw, roll) }
+        post { scene.model(instance)?.setRotationDegrees(pitch, yaw, roll) }
     }
 
     /** 实例均匀缩放 */
     fun setScale(instance: Int, scale: Float) {
-        post { PetLibNative.nativeSceneSetScale(ptr, instance, scale) }
+        post { scene.model(instance)?.setScale(scale) }
     }
 
     /** 实例外层（半透明帽层）显隐 */
     fun setOuterLayer(instance: Int, enabled: Boolean) {
-        post { PetLibNative.nativeSceneSetOuterLayer(ptr, instance, enabled) }
+        post { scene.model(instance)?.setOuterLayer(enabled) }
     }
 
     /** 实例注视目标（视图像素坐标），null 回正 */
     fun setGazeScreen(instance: Int, target: Pair<Float, Float>?) {
         post {
-            if (target == null) {
-                PetLibNative.nativeSceneSetGazeScreen(ptr, instance, 0f, 0f, false)
-            } else {
-                PetLibNative.nativeSceneSetGazeScreen(ptr, instance, target.first, target.second, true)
-            }
+            scene.model(instance)?.setGazeScreen(target?.let { Vec2(it.first, it.second) })
         }
     }
 
     /** 实例注视目标（场景空间固定点，模型互看），null 回正 */
     fun setGazeScene(instance: Int, target: Triple<Float, Float, Float>?) {
         post {
-            if (target == null) {
-                PetLibNative.nativeSceneSetGazeScene(ptr, instance, 0f, 0f, 0f, false)
-            } else {
-                PetLibNative.nativeSceneSetGazeScene(
-                    ptr, instance,
-                    target.first, target.second, target.third, true,
-                )
-            }
+            scene.model(instance)?.setGazeScene(
+                target?.let { Vec3(it.first, it.second, it.third) }
+            )
         }
     }
 
@@ -315,50 +326,25 @@ class PetSceneController : AutoCloseable {
         speed: Float = 1f,
         onError: ((String) -> Unit)? = null,
     ) {
-        post {
-            PetLibNative.nativeSceneClipPlay(ptr, instance, clip, speed)?.let { error ->
-                Log.w(TAG, "Clip rejected: $error")
-                onError?.invoke(error)
-            }
-        }
+        post { withClip(instance, clip, onError) { it.play(speed) } }
     }
 
     /** 暂停剪辑 */
     fun pauseClip(instance: Int, clip: String, onError: ((String) -> Unit)? = null) {
-        post {
-            PetLibNative.nativeSceneClipPause(ptr, instance, clip)?.let { error ->
-                Log.w(TAG, "Clip rejected: $error")
-                onError?.invoke(error)
-            }
-        }
+        post { withClip(instance, clip, onError) { it.pause() } }
     }
 
     /** 停止剪辑 */
     fun stopClip(instance: Int, clip: String, onError: ((String) -> Unit)? = null) {
-        post {
-            PetLibNative.nativeSceneClipStop(ptr, instance, clip)?.let { error ->
-                Log.w(TAG, "Clip rejected: $error")
-                onError?.invoke(error)
-            }
-        }
+        post { withClip(instance, clip, onError) { it.stop() } }
     }
 
     fun setClipSpeed(instance: Int, clip: String, speed: Float, onError: ((String) -> Unit)? = null) {
-        post {
-            PetLibNative.nativeSceneClipSetSpeed(ptr, instance, clip, speed)?.let { error ->
-                Log.w(TAG, "Clip rejected: $error")
-                onError?.invoke(error)
-            }
-        }
+        post { withClip(instance, clip, onError) { it.setSpeed(speed) } }
     }
 
     fun setClipLoop(instance: Int, clip: String, loop: Boolean, onError: ((String) -> Unit)? = null) {
-        post {
-            PetLibNative.nativeSceneClipSetLoop(ptr, instance, clip, loop)?.let { error ->
-                Log.w(TAG, "Clip rejected: $error")
-                onError?.invoke(error)
-            }
-        }
+        post { withClip(instance, clip, onError) { it.setLoop(loop) } }
     }
 
     /** 混合权重，用于多剪辑并行混合 */
@@ -368,27 +354,26 @@ class PetSceneController : AutoCloseable {
         @FloatRange(0.0, 1.0) weight: Float,
         onError: ((String) -> Unit)? = null,
     ) {
-        post {
-            PetLibNative.nativeSceneClipSetWeight(ptr, instance, clip, weight)?.let { error ->
-                Log.w(TAG, "Clip rejected: $error")
-                onError?.invoke(error)
-            }
-        }
+        post { withClip(instance, clip, onError) { it.setWeight(weight) } }
     }
 
     /** 查询剪辑是否播放中 */
     fun isClipPlaying(instance: Int, clip: String, onResult: (Boolean) -> Unit) {
-        post { onResult(PetLibNative.nativeSceneClipIsPlaying(ptr, instance, clip)) }
+        post {
+            val model = scene.model(instance)
+            val animation = model?.animation(clip)
+            onResult(animation?.isPlaying() ?: false)
+        }
     }
 
     /** 播放实例的点按压扁动画；[now] 为兼容保留参数，内部按帧间隔计时 */
     fun squashTap(instance: Int, now: Float) {
-        post { PetLibNative.nativeSceneSquashTap(ptr, instance, now) }
+        post { scene.model(instance)?.skeleton?.squashTap(now) }
     }
 
     /** 播放实例的点击反应动画，播放中重复调用时无效果 */
     fun playInteract(instance: Int) {
-        post { PetLibNative.nativeScenePlayInteract(ptr, instance) }
+        post { scene.model(instance)?.skeleton?.playInteract() }
     }
 
     /**
@@ -396,10 +381,7 @@ class PetSceneController : AutoCloseable {
      * 经 [onResult] 异步返回命中的实例句柄（null 为未命中）。
      */
     fun hitTest(x: Float, y: Float, onResult: (Int?) -> Unit) {
-        post {
-            val id = PetLibNative.nativeSceneHitTest(ptr, x, y)
-            onResult(id.takeIf { it >= 0 })
-        }
+        post { onResult(scene.hitTest(x, y)) }
     }
 
     /** 渲染循环控制 */
@@ -449,8 +431,6 @@ class PetSceneController : AutoCloseable {
         handler.post {
             surfaceRef.set(null)
             attachedSurface = null
-            PetLibNative.nativeSceneDestroy(ptr)
-            ptr = 0
             backBuffer = null
             frontBuffer = null
         }
@@ -458,27 +438,16 @@ class PetSceneController : AutoCloseable {
     }
 
     /**
-     * 消费模型句柄并排队加入场景。
+     * 消费模型对象并排队加入场景。
      */
-    private fun addModel(model: Long, onAdded: ((Int) -> Unit)?, onError: ((String) -> Unit)?) {
-        if (released || ptr == 0L) {
-            PetLibNative.nativeModelDestroy(model)
+    private fun addModel(model: EngineModel, onAdded: ((Int) -> Unit)?, onError: ((String) -> Unit)?) {
+        if (released) {
             throw IllegalStateException("Controller is released.")
         }
         handler.post {
-            if (released || ptr == 0L) {
-                // 创建后、入队前控制器被释放：句柄由本块回收
-                PetLibNative.nativeModelDestroy(model)
-                return@post
-            }
-            val id = PetLibNative.nativeSceneAddModel(ptr, model)
-            if (id < 0) {
-                PetLibNative.nativeModelDestroy(model)
-                Log.w(TAG, "Scene rejected model: handle invalid")
-                onError?.invoke("Scene handle is invalid.")
-            } else {
-                onAdded?.invoke(id)
-            }
+            if (released) return@post
+            val id = scene.add(model)
+            onAdded?.invoke(id)
         }
     }
 
@@ -486,8 +455,52 @@ class PetSceneController : AutoCloseable {
         if (released) return
 
         handler.post {
-            if (!released && ptr != 0L) block()
+            if (!released) block()
         }
+    }
+
+    /** 实例级操作的公共前置：句柄无效时按 JNI 语义回调错误。 */
+    private inline fun withInstance(
+        instance: Int,
+        noinline onError: ((String) -> Unit)?,
+        block: (EngineModel) -> Unit,
+    ) {
+        val model = scene.model(instance)
+        if (model == null) {
+            val message = "Invalid instance handle $instance."
+            Log.w(SCENE_TAG, message)
+            onError?.invoke(message)
+            return
+        }
+        block(model)
+    }
+
+    /** 剪辑操作的公共骨架：定位实例 → 按名取动画对象 → 执行。 */
+    private inline fun withClip(
+        instance: Int,
+        name: String,
+        noinline onError: ((String) -> Unit)?,
+        op: (com.movtery.petlib.engine.Animation) -> Unit,
+    ) {
+        if (name.isBlank()) {
+            onError?.invoke("Clip name is required.")
+            return
+        }
+        val model = scene.model(instance)
+        if (model == null) {
+            val message = "Invalid instance handle $instance."
+            Log.w(SCENE_TAG, message)
+            onError?.invoke(message)
+            return
+        }
+        val animation = model.animation(name)
+        if (animation == null) {
+            val message = "Clip \"$name\" not found."
+            Log.w(SCENE_TAG, message)
+            onError?.invoke(message)
+            return
+        }
+        op(animation)
     }
 
     private fun startFrameLoop() {
@@ -524,13 +537,13 @@ class PetSceneController : AutoCloseable {
     private fun onSurfaceFailure(surface: Surface, error: Exception? = null) {
         surfaceFailures++
         if (error != null) {
-            Log.w(TAG, "Frame failed: $error")
+            Log.w(SCENE_TAG, "Frame failed: $error")
         }
-        if (surfaceFailures >= SURFACE_FAILURE_LIMIT && surfaceRef.compareAndSet(surface, null)) {
+        if (surfaceFailures >= SCENE_SURFACE_FAILURE_LIMIT && surfaceRef.compareAndSet(surface, null)) {
             // 连续失败判定废弃并停帧
             attachedSurface = null
             stopFrameLoop()
-            Log.w(TAG, "Surface unusable after $surfaceFailures consecutive failures; frame loop stopped")
+            Log.w(SCENE_TAG, "Surface unusable after $surfaceFailures consecutive failures; frame loop stopped")
         }
     }
 
@@ -542,7 +555,7 @@ class PetSceneController : AutoCloseable {
 
         // 帧率上限：跳过的帧不推进计时基准，帧间隔随之累积，动画按真实时间推进不受采样率影响
         val startedNanos = System.nanoTime()
-        if (lastRenderNanos != 0L && startedNanos - lastRenderNanos < MIN_FRAME_INTERVAL_NANOS) {
+        if (lastRenderNanos != 0L && startedNanos - lastRenderNanos < SCENE_MIN_FRAME_INTERVAL_NANOS) {
             return
         }
 
@@ -555,7 +568,7 @@ class PetSceneController : AutoCloseable {
         lastRenderNanos = startedNanos
 
         // surface 被系统侧失效时，lockCanvas 可能抛异常，也可能只返回 null 并由
-        // native 层打印错误。先锁画布再渲染，失败帧不产生渲染开销。
+        // 引擎层打印错误。先锁画布再渲染，失败帧不产生渲染开销。
         val canvas = try {
             surface.lockCanvas(null)
         } catch (e: IllegalStateException) {
@@ -571,11 +584,12 @@ class PetSceneController : AutoCloseable {
         try {
             var back = backBuffer
             if (back == null || back.bitmap.width != width || back.bitmap.height != height) {
-                back = FrameBuffer(createBitmap(width, height))
+                back = FrameBuffer(createBitmap(width, height), width, height)
                 backBuffer = back
             }
-            // 渲染直写位图像素，位图为预乘 RGBA，随 SRC 模式整幅覆写画布
-            PetLibNative.nativeSceneRender(ptr, width, height, dt, back.bitmap)
+            // 引擎直写像素缓冲，位图为预乘 RGBA，随 SRC 模式整幅覆写画布
+            scene.render(width, height, dt, back.pixels)
+            back.bitmap.copyPixelsFromBuffer(ByteBuffer.wrap(back.pixels))
             // 交换：刚完成的帧转为待提交，旧的前台缓冲留给下一轮光栅
             val previousFront = frontBuffer
             frontBuffer = back
@@ -583,7 +597,7 @@ class PetSceneController : AutoCloseable {
             canvas.drawBitmap(back.bitmap, 0f, 0f, overwritePaint)
             surface.unlockCanvasAndPost(canvas)
         } catch (e: IllegalArgumentException) {
-            // 原生渲染失败或 surface 在锁画布与提交之间被废弃。先释放画布锁，
+            // 渲染失败或 surface 在锁画布与提交之间被废弃。先释放画布锁，
             // 单帧失败不得级联堵死后续帧，再按 surface 故障计数处理。
             try {
                 surface.unlockCanvasAndPost(canvas)
@@ -606,10 +620,12 @@ class PetSceneController : AutoCloseable {
         val costMs = (System.nanoTime() - startedNanos) / 1_000_000L
         if (costMs > 100 && startedNanos - lastSlowLogNanos > 3_000_000_000L) {
             lastSlowLogNanos = startedNanos
-            Log.i(TAG, "Slow frame: ${costMs}ms (surface ${width}x${height})")
+            Log.i(SCENE_TAG, "Slow frame: ${costMs}ms (surface ${width}x${height})")
         }
     }
 
-    /** 帧缓冲：原生侧渲染结果直接落入位图像素 */
-    private class FrameBuffer(val bitmap: Bitmap)
+    /** 帧缓冲：引擎渲染结果落入像素缓冲，再原样拷入位图提交 */
+    private class FrameBuffer(val bitmap: Bitmap, width: Int, height: Int) {
+        val pixels = ByteArray(width * height * 4)
+    }
 }

@@ -22,6 +22,19 @@ import com.movtery.petlib.ArmModel
 
 /** 单张模型纹理（皮肤或披风）。像素按 RGBA 平铺，供光栅化逐像素查表直接索引。 */
 class Texture(val width: Int, val height: Int, val pixels: ByteArray) {
+    /**
+     * 是否含半透明像素（可渲染区间 16..254）
+     * 半透明网格须在全部不透明几何之后按远→近混合且不写深度
+     */
+    val hasTranslucency: Boolean = run {
+        var alpha = 3
+        while (alpha < pixels.size) {
+            if ((pixels[alpha].toInt() and 0xFF) in 16..254) return@run true
+            alpha += 4
+        }
+        false
+    }
+
     init {
         require(width > 0 && height > 0) { "Texture dimensions must be positive." }
         require(pixels.size == width * height * 4) { "Texture pixel buffer size mismatch." }

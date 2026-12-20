@@ -234,6 +234,8 @@ internal class Band(
     val endRow: Int,
     /** 区间内的写入包围盒 */
     val bounds: IntArray,
+    /** 半透明片段不写深度 */
+    val writeDepth: Boolean,
 )
 
 internal fun mergeBounds(a: IntArray, b: IntArray): IntArray = intArrayOf(
@@ -335,7 +337,9 @@ internal fun triangle(
                     blendPixelChannels(pixels, pixelIndex, r, g, b, baseA)
                 }
             }
-            depth[depthIndex] = z
+            if (band.writeDepth) {
+                depth[depthIndex] = z
+            }
             instances?.set(depthIndex, instance)
             if (!wrote) {
                 rowLo = i
@@ -480,10 +484,33 @@ internal class Frame internal constructor(
         for (tri in tris) {
             PreparedTri.create(tri, width, height)?.let { prepared.add(it) }
         }
-        val threads = if (prepared.isEmpty()) 1 else rasterThreads(width, height)
+        val opaque = ArrayList<PreparedTri>(prepared.size)
+        val translucent = ArrayList<PreparedTri>()
+        for (tri in prepared) {
+            if (textures[tri.tex].hasTranslucency) translucent.add(tri) else opaque.add(tri)
+        }
+        translucent.sortWith { a, b ->
+            val za = (a.p[0].z + a.p[1].z + a.p[2].z) / 3f
+            val zb = (b.p[0].z + b.p[1].z + b.p[2].z) / 3f
+            zb.compareTo(za)
+        }
+        rasterPass(opaque, textures, light, pick, writeDepth = true)
+        rasterPass(translucent, textures, light, pick, writeDepth = false)
+    }
+
+    private fun rasterPass(
+        pass: List<PreparedTri>,
+        textures: List<Texture>,
+        light: Lighting,
+        pick: Boolean,
+        writeDepth: Boolean,
+    ) {
+        if (pass.isEmpty()) return
+        val empty = intArrayOf(width, height, 0, 0)
+        val threads = rasterThreads(width, height)
         if (threads <= 1) {
-            val band = Band(pixels, depth, if (pick) instances else null, width, 0, height, empty)
-            for (tri in prepared) {
+            val band = Band(pixels, depth, if (pick) instances else null, width, 0, height, empty, writeDepth)
+            for (tri in pass) {
                 triangle(band, tri, textures[tri.tex], light.lut(tri.shade))
             }
             bounds = mergeBounds(bounds, band.bounds)
@@ -498,8 +525,8 @@ internal class Frame internal constructor(
         for (indices in bandTris) {
             indices.clear()
         }
-        // 按原顺序向相交条带写入索引，保持同一像素上的三角形绘制顺序。
-        for ((index, tri) in prepared.withIndex()) {
+        // 按趟序向相交条带写入索引，保持同一像素上的三角形绘制顺序。
+        for ((index, tri) in pass.withIndex()) {
             val firstBand = tri.minY / rowsPerBand
             val lastBand = (tri.maxY - 1) / rowsPerBand
             for (band in firstBand..lastBand) {
@@ -518,8 +545,21 @@ internal class Frame internal constructor(
             val jobBound = intArrayOf(width, height, 0, 0)
             jobBounds.add(jobBound)
             jobs.add {
-                runRasterJob(prepared, indices, textures, light, pixels, depth,
-                    if (pick) instances else null, width, height, startRow, endRow, jobBound)
+                runRasterJob(
+                    prepared = pass,
+                    indices = indices,
+                    textures = textures,
+                    light = light,
+                    pixels = pixels,
+                    depth = depth,
+                    instances = if (pick) instances else null,
+                    width = width,
+                    height = height,
+                    startRow = startRow,
+                    endRow = endRow,
+                    bounds = jobBound,
+                    writeDepth = writeDepth
+                )
             }
         }
         RasterPool.runJobs(jobs, threads - 1)
@@ -613,8 +653,9 @@ private fun runRasterJob(
     startRow: Int,
     endRow: Int,
     bounds: IntArray,
+    writeDepth: Boolean,
 ) {
-    val band = Band(pixels, depth, instances, width, startRow, endRow, bounds)
+    val band = Band(pixels, depth, instances, width, startRow, endRow, bounds, writeDepth)
     for (index in indices) {
         val tri = prepared[index]
         triangle(band, tri, textures[tri.tex], light.lut(tri.shade))

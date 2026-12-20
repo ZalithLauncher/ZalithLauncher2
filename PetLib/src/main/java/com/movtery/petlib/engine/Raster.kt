@@ -154,31 +154,7 @@ internal fun collectTrisView(
 ) {
     collectTrisViewImpl(
         skeleton, scene, light, view, instanceMatrix, instanceId,
-        scratch, table, out, duplicateLayers = false,
-    )
-}
-
-/** 仅供回归测试复现旧实现：重复的外层会被相同深度拦截，不改变输出。 */
-internal fun collectTrisWithDuplicateLayers(
-    skeleton: Skeleton,
-    scene: SceneParams,
-    light: Lighting,
-    width: Int,
-    height: Int,
-    cameraDistance: Float,
-    cameraTargetYOffset: Float,
-    scratch: CollectScratch,
-    table: ArrayList<Texture>,
-    out: ArrayList<Tri>,
-) {
-    val view = legacyBasisWithCamera(
-        Vec2(width.toFloat(), height.toFloat()),
-        cameraDistance,
-        cameraTargetYOffset,
-    )
-    collectTrisViewImpl(
-        skeleton, scene, light, view, Mat4.IDENTITY, 0,
-        scratch, table, out, duplicateLayers = true,
+        scratch, table, out,
     )
 }
 
@@ -192,7 +168,6 @@ private fun collectTrisViewImpl(
     scratch: CollectScratch,
     table: ArrayList<Texture>,
     out: ArrayList<Tri>,
-    duplicateLayers: Boolean,
 ) {
     val data = scene.data
     val global = instanceMatrix * globalTransform(skeleton)
@@ -232,29 +207,6 @@ private fun collectTrisViewImpl(
             data, scene, light, view, item, slot, instanceId,
             worldOf(item.node), vertices, out,
         )
-    }
-    if (duplicateLayers && scene.outerLayer) {
-        val layers = ArrayList<Pair<Int, Float>>()
-        for ((index, item) in data.drawList.withIndex()) {
-            if (!item.layer || slotOf(item) == NO_TEXTURE) {
-                continue
-            }
-            val w = worldOf(item.node)
-            val z = view.projectView(w.transformPoint3(item.center)).first.z
-            layers.add(index to z)
-        }
-        // 按 z 降序（total order），并列取原序在前
-        layers.sortWith { a, b ->
-            val cmp = -a.second.compareTo(b.second)
-            if (cmp != 0) cmp else a.first - b.first
-        }
-        for ((index, _) in layers) {
-            val item = data.drawList[index]
-            emitItem(
-                data, scene, light, view, item, slotOf(item), instanceId,
-                worldOf(item.node), vertices, out,
-            )
-        }
     }
 }
 

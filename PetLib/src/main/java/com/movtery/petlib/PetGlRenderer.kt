@@ -28,6 +28,7 @@ import com.movtery.petlib.engine.ModelData
 import com.movtery.petlib.engine.Skeleton
 import com.movtery.petlib.engine.Texture
 import com.movtery.petlib.engine.Vec2
+import com.movtery.petlib.engine.Vec3
 import com.movtery.petlib.engine.globalTransform
 import com.movtery.petlib.engine.legacyBasisWithCamera
 import com.movtery.petlib.engine.legacyViewProjectionWithCamera
@@ -235,6 +236,8 @@ internal class PetGlRenderer private constructor() : GlRenderer {
     /** 网格缓存键：上次上传的模型数据引用 */
     private var cachedData: ModelData? = null
     private val ranges = ArrayList<DrawRange>()
+    /** 各绘制段的模型空间质心 */
+    private val rangeCentroids = ArrayList<Vec3>()
     private val textures = ArrayList<CachedTexture>()
     private var lut = 0
     private var lutSignature: IntArray? = null
@@ -367,32 +370,43 @@ internal class PetGlRenderer private constructor() : GlRenderer {
         repeat(data.nodes.size) { world.add(null) }
         chain.clear()
         val global = globalTransform(skeleton)
-        for (range in ranges) {
+        val view = legacyBasisWithCamera(
+            Vec2(fw.toFloat(), fh.toFloat()),
+            cameraDistance, cameraTargetYOffset,
+        )
+        val opaqueRanges = ArrayList<Pair<DrawRange, Int>>()
+        val translucentRanges = ArrayList<Triple<DrawRange, Int, Float>>()
+        for ((index, range) in ranges.withIndex()) {
             if (range.layer && !outerLayer) {
                 continue
             }
             val texture = textures.getOrNull(range.material) ?: continue
             val textureId = textureId(texture)
                 ?: return "OpenGL texture cache is missing an active model texture."
-            val nodeWorld = nodeWorld(data, skeleton, global, range.node, world, chain)
-            if (range.layer) {
-                GLES30.glDisable(GL_CULL_FACE)
+            if (texture.hasTranslucency) {
+                val centroidWorld = nodeWorld(data, skeleton, global, range.node, world, chain)
+                    .transformPoint3(rangeCentroids[index])
+                val (projected, _) = view.projectView(centroidWorld)
+                translucentRanges.add(Triple(range, textureId, projected.z))
             } else {
-                GLES30.glEnable(GL_CULL_FACE)
+                opaqueRanges.add(range to textureId)
             }
-            GLES30.glActiveTexture(GL_TEXTURE0)
-            GLES30.glBindTexture(GL_TEXTURE_2D, textureId)
-            val worldValues = nodeWorld.toColsArray()
-            GLES30.glUniformMatrix4fv(modelUniforms[0], 1, false, worldValues, 0)
-            GLES30.glDrawElements(GL_TRIANGLES, range.count, GL_UNSIGNED_INT, range.offset)
+        }
+        for ((range, textureId) in opaqueRanges) {
+            drawModelRange(range, textureId, data, skeleton, global)
         }
         checkGl("OpenGL model draw")?.let { return it }
 
+        if (translucentRanges.isNotEmpty()) {
+            translucentRanges.sortByDescending { it.third }
+            GLES30.glDepthMask(false)
+            for ((range, textureId, _) in translucentRanges) {
+                drawModelRange(range, textureId, data, skeleton, global)
+            }
+            checkGl("OpenGL translucent draw")?.let { return it }
+        }
+
         if (nameTag != null) {
-            val view = legacyBasisWithCamera(
-                Vec2(fw.toFloat(), fh.toFloat()),
-                cameraDistance, cameraTargetYOffset,
-            )
             val board: Billboard? = com.movtery.petlib.engine.billboard(
                 data, skeleton, nameTag, outerLayer, view,
             )
@@ -403,7 +417,7 @@ internal class PetGlRenderer private constructor() : GlRenderer {
                 GLES30.glBindVertexArray(presentVao)
                 GLES30.glDisable(GL_CULL_FACE)
                 GLES30.glEnable(GL_DEPTH_TEST)
-                GLES30.glDepthMask(true)
+                GLES30.glDepthMask(false)
                 GLES30.glEnable(GL_BLEND)
                 GLES30.glActiveTexture(GL_TEXTURE0)
                 GLES30.glBindTexture(GL_TEXTURE_2D, textureId)
@@ -442,24 +456,54 @@ internal class PetGlRenderer private constructor() : GlRenderer {
         return checkGl("OpenGL present")
     }
 
+    private fun drawModelRange(
+        range: DrawRange,
+        textureId: Int,
+        data: ModelData,
+        skeleton: Skeleton,
+        global: Mat4,
+    ) {
+        if (range.layer) {
+            GLES30.glDisable(GL_CULL_FACE)
+        } else {
+            GLES30.glEnable(GL_CULL_FACE)
+        }
+        GLES30.glActiveTexture(GL_TEXTURE0)
+        GLES30.glBindTexture(GL_TEXTURE_2D, textureId)
+        val nodeWorld = nodeWorld(data, skeleton, global, range.node, world, chain)
+        val worldValues = nodeWorld.toColsArray()
+        GLES30.glUniformMatrix4fv(modelUniforms[0], 1, false, worldValues, 0)
+        GLES30.glDrawElements(GL_TRIANGLES, range.count, GL_UNSIGNED_INT, range.offset)
+    }
+
     private fun rebuildMesh(data: ModelData): String? {
         val vertexData = ArrayList<Float>(1024)
         val indexData = ArrayList<Int>(1024)
         val newRanges = ArrayList<DrawRange>(data.drawList.size)
+        val newCentroids = ArrayList<Vec3>(data.drawList.size)
         for (item in data.drawList) {
             val primitive = data.primitive(item)
             val base = vertexData.size / VERTEX_FLOATS
             val first = indexData.size
             val count = primitive.positions.size / 3
+            var sumX = 0f
+            var sumY = 0f
+            var sumZ = 0f
             for (index in 0 until count) {
-                vertexData.add(primitive.positions[index * 3])
-                vertexData.add(primitive.positions[index * 3 + 1])
-                vertexData.add(primitive.positions[index * 3 + 2])
+                val px = primitive.positions[index * 3]
+                val py = primitive.positions[index * 3 + 1]
+                val pz = primitive.positions[index * 3 + 2]
+                vertexData.add(px)
+                vertexData.add(py)
+                vertexData.add(pz)
                 vertexData.add(primitive.uvs[index * 2])
                 vertexData.add(primitive.uvs[index * 2 + 1])
                 vertexData.add(primitive.normals[index * 3])
                 vertexData.add(primitive.normals[index * 3 + 1])
                 vertexData.add(primitive.normals[index * 3 + 2])
+                sumX += px
+                sumY += py
+                sumZ += pz
             }
             for (index in primitive.indices) {
                 val mapped = base + index
@@ -479,6 +523,9 @@ internal class PetGlRenderer private constructor() : GlRenderer {
                     offset = first * 4,
                     count = indexData.size - first,
                 )
+            )
+            newCentroids.add(
+                if (count > 0) Vec3(sumX / count, sumY / count, sumZ / count) else Vec3.ZERO
             )
         }
         if (vertexData.isEmpty() || indexData.isEmpty()) {
@@ -517,6 +564,8 @@ internal class PetGlRenderer private constructor() : GlRenderer {
         }
         ranges.clear()
         ranges.addAll(newRanges)
+        rangeCentroids.clear()
+        rangeCentroids.addAll(newCentroids)
         return null
     }
 
@@ -662,6 +711,7 @@ internal class PetGlRenderer private constructor() : GlRenderer {
         vao = 0
         cachedData = null
         ranges.clear()
+        rangeCentroids.clear()
     }
 
     private fun releaseTarget() {

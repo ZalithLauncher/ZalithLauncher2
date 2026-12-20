@@ -195,7 +195,7 @@ internal class IdleClips private constructor(
         if (count == 0) return 0
         val excluded = lastSub.takeIf { count > 1 }
         val pool = count - if (excluded != null) 1 else 0
-        val pick = (nextRand(rngState) and 0xFFFFFFFFL).toInt() % pool
+        val pick = Math.floorMod(nextRand(rngState), pool.toLong()).toInt()
         return if (excluded != null && pick >= excluded) pick + 1 else pick
     }
 }

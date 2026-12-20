@@ -36,7 +36,10 @@ class PoseTests {
 
     private fun model(): ModelData = ModelCache.builtinData(ArmModel.Classic)
 
-    private fun skeleton(): Skeleton = Skeleton(model())
+    private fun skeleton(): Skeleton = Skeleton(model()).apply {
+        // 与 Rust 测试构建一致：固定待机调度种子，姿态断言不随随机子动画波动
+        seedIdle(0x2545F4914F6CDD1DL)
+    }
 
     private fun subActive(s: Skeleton): Boolean =
         s.tracks.any { it.source is Source.Sub && it.target == 1f }

@@ -574,40 +574,53 @@ class PetModelTests {
     }
 
     @Test
-    fun duplicateOuterPassPreservesCurrentPixels() {
-        val png = solidPng(64, 64, intArrayOf(120, 90, 60, 128))
-        val model = PetModel.create(png, null)
-        model.playAnimation(PetAnimation.Walking, 1f, true)
-        val (w, h) = 73 to 91
-        val expected = ByteArray(w * h * 4)
-        val actual = ByteArray(w * h * 4)
-        for (frameIndex in 0 until 30) {
-            model.render(w, h, frameIndex / 60f, 1f / 60f, expected)
-            val scene = SceneParams(
-                data = model.skeleton.model,
-                textures = model.textures,
-                outerLayer = model.outerLayer,
-            )
-            val reference = Frame(model.frame.width, model.frame.height, withInstances = true)
-            val scratch = CollectScratch()
-            val textures = ArrayList<Texture>()
-            val triangles = ArrayList<Tri>()
-            collectTrisWithDuplicateLayers(
-                model.skeleton,
-                scene,
-                model.lighting,
-                reference.width,
-                reference.height,
-                model.cameraDistance,
-                model.nameTagClearance.current,
-                scratch,
-                textures,
-                triangles,
-            )
-            reference.drawCollected(triangles, textures, model.lighting, false)
-            reference.presentInto(actual, w, h)
-            assertTrue("frame $frameIndex", expected.contentEquals(actual))
+    fun translucentCapeBlendsOverBody() {
+        val model = PetModel.create(skinPng(), null) // 不透明红皮肤
+        model.setCape(solidPng(64, 32, intArrayOf(0, 0, 255, 128))) // 半透明蓝披风
+        model.setSuperSample(1f)
+        val (w, h) = 225 to 262
+        val out = ByteArray(w * h * 4)
+        // 背面视角：披风位于躯干前方
+        model.setModelYaw(kotlin.math.PI.toFloat())
+        for (i in 0 until 30) {
+            model.render(w, h, i / 60f, 1f / 60f, out)
         }
+        // 混合结果须为不透明（披风 × 0.5 + 身体 × 0.5）：
+        // 同时含披风的蓝与身体的红，且 alpha = 255
+        var blended = 0
+        for (i in 0 until out.size / 4) {
+            val a = out[i * 4 + 3].toInt() and 0xFF
+            val r = out[i * 4].toInt() and 0xFF
+            val b = out[i * 4 + 2].toInt() and 0xFF
+            if (a == 255 && r > 0 && b > 0) blended++
+        }
+        assertTrue(
+            "cape should blend over the body instead of punching through: $blended",
+            blended > 100,
+        )
+    }
+
+    /** 全不透明纹理的渲染路径不受两阶段拆分影响：提交序与输出保持不变。 */
+    @Test
+    fun opaqueCapeStillOccludesBody() {
+        val model = PetModel.create(skinPng(), null)
+        model.setCape(solidPng(64, 32, intArrayOf(0, 0, 255, 255))) // 不透明蓝披风
+        model.setSuperSample(1f)
+        val (w, h) = 225 to 262
+        val out = ByteArray(w * h * 4)
+        model.setModelYaw(kotlin.math.PI.toFloat())
+        for (i in 0 until 30) {
+            model.render(w, h, i / 60f, 1f / 60f, out)
+        }
+        // 背面视角下不透明披风完全遮住躯干：披风蓝像素处不得混入身体红
+        var pureCape = 0
+        for (i in 0 until out.size / 4) {
+            val a = out[i * 4 + 3].toInt() and 0xFF
+            val r = out[i * 4].toInt() and 0xFF
+            val b = out[i * 4 + 2].toInt() and 0xFF
+            if (a == 255 && b > 0 && r == 0) pureCape++
+        }
+        assertTrue("opaque cape should fully cover the body: $pureCape", pureCape > 100)
     }
 
     @Test

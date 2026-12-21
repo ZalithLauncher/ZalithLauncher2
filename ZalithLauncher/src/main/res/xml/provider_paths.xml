@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths>
+    <files-path name="terracotta" path="net.burningtnt.terracotta" />
     <external-files-path name="external_files_path" path="." />
     <external-cache-path name="external_cache_path" path="." />
     <cache-path name="cache" path="." />

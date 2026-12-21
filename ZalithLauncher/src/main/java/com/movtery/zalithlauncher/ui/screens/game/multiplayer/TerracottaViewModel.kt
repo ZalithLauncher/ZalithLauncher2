@@ -192,12 +192,13 @@ class TerracottaViewModel(
      * 初始化陶瓦联机
      */
     private fun initialize() {
-        Terracotta.initialize(viewModelScope, eventViewModel)
+        Terracotta.initialize(gameHandler.activity.applicationContext, viewModelScope, eventViewModel)
         Terracotta.setWaiting(true)
 
-        val metadata = Terracotta.getMetadata()
-        terracottaVer = metadata.terracottaVersion
-        easyTierVer = metadata.easyTierVersion
+        Terracotta.getMetadata()?.let {
+            terracottaVer = it.terracottaVersion
+            easyTierVer = it.easyTierVersion
+        }
     }
 
     private fun initJobs() {

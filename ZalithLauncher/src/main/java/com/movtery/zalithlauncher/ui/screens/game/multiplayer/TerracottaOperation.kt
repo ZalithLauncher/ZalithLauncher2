@@ -74,7 +74,11 @@ fun TerracottaOperation(
             }
             ContextCompat.startForegroundService(context, vpnIntent)
         } else {
-            TerracottaAndroidAPI.getPendingVpnServiceRequest().reject()
+            try {
+                TerracottaAndroidAPI.getPendingVpnServiceRequest().reject()
+            } catch (e: IllegalStateException) {
+                Logger.warning(TAG, "No pending VpnService request to reject, message = ${e.message}")
+            }
             Terracotta.setWaiting(true)
             onShowToast(androidText(R.string.terracotta_permission_vpn), Toast.LENGTH_SHORT)
         }

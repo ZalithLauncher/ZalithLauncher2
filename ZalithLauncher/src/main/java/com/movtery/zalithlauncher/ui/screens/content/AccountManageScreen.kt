@@ -373,10 +373,9 @@ private fun ActionsLayout(
         val previewAsset = shellState?.preview?.assetPath
 
         val skinStamp = previewFile?.lastModified()
-        val skinBytes by produceState<ByteArray?>(
-            null, previewBytes, previewFile, previewAsset, accountSkin, skinStamp
-        ) {
-            value = withContext(Dispatchers.IO) {
+        var skinBytes by remember { mutableStateOf<ByteArray?>(null) }
+        LaunchedEffect(previewBytes, previewFile, previewAsset, accountSkin, skinStamp) {
+            skinBytes = withContext(Dispatchers.IO) {
                 when {
                     previewBytes != null -> previewBytes
                     previewAsset != null -> context.assets.open(previewAsset).use { it.readBytes() }
@@ -388,10 +387,9 @@ private fun ActionsLayout(
 
         val previewShowCape = shellState?.preview?.showCape != false
         val previewCapeFile = shellState?.preview?.capeFile
-        val capeBytes by produceState<ByteArray?>(
-            null, account, refreshWardrobe, previewShowCape, previewCapeFile
-        ) {
-            value = withContext(Dispatchers.IO) {
+        var capeBytes by remember { mutableStateOf<ByteArray?>(null) }
+        LaunchedEffect(account, refreshWardrobe, previewShowCape, previewCapeFile) {
+            capeBytes = withContext(Dispatchers.IO) {
                 when {
                     !previewShowCape -> null
                     previewCapeFile != null -> previewCapeFile.takeIf { it.isFile }?.readBytes()

@@ -125,14 +125,16 @@ fun WardrobeSkinEditorDialog(
                                 .background(itemColor(false)),
                             contentAlignment = Alignment.Center
                         ) {
-                            PetModelView(
-                                modifier = Modifier.fillMaxSize(),
-                                skin = previewSkin,
-                                arm = previewArm,
-                                animation = PetAnimation.Walking,
-                                animationSpeed = 0.8f,
-                                gazeEnabled = false
-                            )
+                            previewSkin?.let { skin ->
+                                PetModelView(
+                                    modifier = Modifier.fillMaxSize(),
+                                    skin = skin,
+                                    arm = previewArm,
+                                    animation = PetAnimation.Walking,
+                                    animationSpeed = 0.8f,
+                                    gazeEnabled = false
+                                )
+                            }
                         }
                     }
                     val controls: @Composable () -> Unit = {

@@ -188,7 +188,7 @@ def main() -> int:
     base_doc, base_bin = load_glb(out_dir / "rig-base.glb")
     samples = json.loads((out_dir / "clip-samples.json").read_text())
     classic_doc, classic_bin = load_glb(
-        root / "PetLib/rust/src/assets/classic-player.glb")
+        root / "PetLib/src/main/resources/com/movtery/petlib/model/classic-player.glb")
     compensate_meshes(base_doc, base_bin, classic_doc, classic_bin)
 
     base_names, base_parent = node_maps(base_doc)

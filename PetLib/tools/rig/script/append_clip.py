@@ -94,8 +94,8 @@ def main():
     root = Path(sys.argv[1]).resolve()
     samples = json.loads((root / "PetLib/tools/rig/out/clip-samples.json").read_text(
         encoding="utf-8"))
-    classic_path = root / "PetLib/rust/src/assets/classic-player.glb"
-    slim_path = root / "PetLib/rust/src/assets/slim-player.glb"
+    classic_path = root / "PetLib/src/main/resources/com/movtery/petlib/model/classic-player.glb"
+    slim_path = root / "PetLib/src/main/resources/com/movtery/petlib/model/slim-player.glb"
     base_doc, _ = load_glb(root / "PetLib/tools/rig/out/rig-base.glb")
     classic_doc, classic_bin = load_glb(classic_path)
     slim_doc, slim_bin = load_glb(slim_path)

@@ -47,7 +47,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -529,16 +528,18 @@ private fun PetModelContent(
         Math.toRadians(sum(35f).toDouble()).toFloat() to sum(20f)
     }
 
-    val skin by produceState<ResolvedAccountSkin?>(null, account, skinRevision) {
-        value = withContext(Dispatchers.IO) {
+    var skin by remember { mutableStateOf<ResolvedAccountSkin?>(null) }
+    LaunchedEffect(account, skinRevision) {
+        skin = withContext(Dispatchers.IO) {
             runCatching { account?.let(AccountSkinStore::currentSkin) }
                 .onFailure { Logger.error(TAG, "Failed to resolve the account skin", it) }
                 .getOrNull()
         }
     }
     val armModel = skin?.model?.toArmModel()
-    val capeBytes by produceState<ByteArray?>(null, account, refreshWardrobe) {
-        value = withContext(Dispatchers.IO) {
+    var capeBytes by remember { mutableStateOf<ByteArray?>(null) }
+    LaunchedEffect(account, refreshWardrobe) {
+        capeBytes = withContext(Dispatchers.IO) {
             account?.let {
                 runCatching { AccountCapeStore.currentCape(it)?.bytes }
                     .onFailure { Logger.error(TAG, "Failed to resolve the account cape", it) }

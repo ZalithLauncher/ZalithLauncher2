@@ -19,7 +19,7 @@ from merge_channels import decompose, load_glb, matmul, node_maps, trs
 FPS = 60
 JOINTS = ("Orbit", "Body", "Head", "Left_Arm", "Right_Arm",
           "Left_Leg", "Right_Leg", "Cape")
-SRC = "PetLib/rust/src/assets/classic-player.glb"
+SRC = "PetLib/src/main/resources/com/movtery/petlib/model/classic-player.glb"
 OUT = "PetLib/tools/rig/out/clip-samples.json"
 
 

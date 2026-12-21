@@ -24,6 +24,8 @@ import android.os.HandlerThread
 import android.os.Process
 import android.util.Log
 import androidx.core.graphics.createBitmap
+import com.movtery.petlib.engine.PetModel
+import java.nio.ByteBuffer
 import java.util.concurrent.atomic.AtomicBoolean
 
 private const val STILL_TAG = "PetLib"
@@ -48,7 +50,7 @@ class PetStillRequest internal constructor(
     }
 }
 
-/** 单线程离屏 CPU 出图队列；模型解析缓存由 Rust 按 GLB 内容共享。 */
+/** 单线程离屏 CPU 出图队列；模型解析由引擎按 GLB 内容共享缓存。 */
 object PetStillRenderer {
     private val handler: Handler by lazy {
         val thread = HandlerThread("PetLibStillRender", Process.THREAD_PRIORITY_LOWEST)
@@ -104,30 +106,30 @@ object PetStillRenderer {
         require(pose.frameDt.isFinite() && pose.frameDt >= 0f) {
             "frameDt must be finite and non-negative."
         }
+        installEngineHooks(useGpu = false)
         val request = PetStillRequest(AtomicBoolean(false))
         val skinCopy = skin.clone()
         val capeCopy = cape?.clone()
         handler.post {
             if (request.isCancelled) return@post
-            var ptr = 0L
             var bitmap: Bitmap? = null
             try {
-                if (PetLibNative.isAvailable()) {
-                    ptr = PetLibNative.nativeCreate(skinCopy, ArmModel.codeOf(arm))
-                    if (prepare(ptr, capeCopy, pose, cameraDistance)) {
-                        val output = createBitmap(width, height)
-                        bitmap = output
-                        PetLibNative.nativeRenderStill(
-                            ptr, width, height, pose.warmupFrames, pose.frameDt, false, output
-                        )
-                    }
+                var model: PetModel? = null
+                try {
+                    model = PetModel.create(skinCopy, arm)
+                } catch (_: IllegalArgumentException) {
+                }
+                if (model != null && prepare(model, capeCopy, pose, cameraDistance)) {
+                    val output = createBitmap(width, height)
+                    bitmap = output
+                    val pixels = ByteArray(width * height * 4)
+                    model.renderStill(width, height, pose.warmupFrames, pose.frameDt, pixels)
+                    output.copyPixelsFromBuffer(ByteBuffer.wrap(pixels))
                 }
             } catch (error: Exception) {
                 bitmap?.recycle()
                 bitmap = null
                 Log.w(STILL_TAG, "Still rendering failed", error)
-            } finally {
-                if (ptr != 0L) PetLibNative.nativeDestroy(ptr)
             }
             if (request.isCancelled) {
                 bitmap?.recycle()
@@ -145,29 +147,33 @@ object PetStillRenderer {
     }
 
     private fun prepare(
-        ptr: Long,
+        model: PetModel,
         cape: ByteArray?,
         pose: StillPose,
         cameraDistance: Float
     ): Boolean {
         // 披风纹理被拒绝时按出图失败处理
         cape?.let { bytes ->
-            PetLibNative.nativeSetCape(ptr, bytes)?.let { error ->
-                Log.w(STILL_TAG, "Cape rejected: $error")
+            try {
+                model.setCape(bytes)
+            } catch (error: IllegalArgumentException) {
+                Log.w(STILL_TAG, "Cape rejected: ${error.message}")
                 return false
             }
         }
-        PetLibNative.nativeSetCameraDistance(ptr, cameraDistance)
-        PetLibNative.nativeStopAnimation(ptr)
-        PetLibNative.nativeSetTau(ptr, 0.001f, 0.001f, 0.001f, 0.001f)
-        PetLibNative.nativeSetYaw(ptr, pose.yaw)
-        PetLibNative.nativeStopClip(ptr, pose.clip)
-        PetLibNative.nativeSetClipSpeed(ptr, pose.clip, 1f)
-        PetLibNative.nativeSetClipWeight(ptr, pose.clip, 1f)
-        val error = PetLibNative.nativePlayClip(ptr, pose.clip, 1f)
-        if (error != null) {
-            Log.w(STILL_TAG, "Still clip rejected: $error")
+        model.setCameraDistance(cameraDistance)
+        model.stopAnimation()
+        model.setTau(0.001f, 0.001f, 0.001f, 0.001f)
+        model.setModelYaw(pose.yaw)
+        val clip = model.animation(pose.clip)
+        if (clip == null) {
+            Log.w(STILL_TAG, "Still clip rejected: Clip \"${pose.clip}\" not found.")
+            return false
         }
-        return error == null
+        clip.stop()
+        clip.setSpeed(1f)
+        clip.setWeight(1f)
+        clip.play(1f)
+        return true
     }
 }

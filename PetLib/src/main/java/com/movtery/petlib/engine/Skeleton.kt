@@ -85,10 +85,12 @@ private fun squashPulse(phase: Float): Float =
         1f - smooth((phase - 0.08f) / 0.20f)
     }
 
-/** 相机基准四元数：把角色正面基准对齐到投影相机的屏幕平面。 */
-internal fun viewQuat(): Quat =
-    Quat.fromRotationY(frontYaw()) *
-        Quat.fromRotationX(-atan(23f / sqrt(30f * 30f + 70f * 70f)))
+/** 相机基准四元数：把角色正面基准对齐到投影相机的屏幕平面（纯常量）。 */
+internal val VIEW_QUAT: Quat = Quat.fromRotationY(frontYaw()) *
+    Quat.fromRotationX(-atan(23f / sqrt(30f * 30f + 70f * 70f)))
+
+/** 兼容包装：历史调用点的函数形式。 */
+internal fun viewQuat(): Quat = VIEW_QUAT
 
 /** 具名关节索引（模型契约名，null 表示该模型缺少此关节）。 */
 private class Joints(
@@ -109,48 +111,78 @@ private class Joints(
     }
 }
 
-/** 节点局部姿态快照：全部节点的平移（像素）与旋转（GLTF 基）。 */
-internal class NodeSnapshot(
-    val translations: ArrayList<Vec3>,
-    val rotations: ArrayList<Quat>,
-) {
+/** 节点局部姿态快照：全部节点的平移（像素，平铺 x3）与旋转（GLTF 基四元数，平铺 x4）。
+ * 全部操作原地写，杜绝逐帧对象分配。 */
+internal class NodeSnapshot(val nodeCount: Int) {
+    /** 节点局部平移（模型像素），平铺 x3；原地写。 */
+    val translations = FloatArray(nodeCount * 3)
+    /** 节点局部旋转（GLTF 基四元数），平铺 x4；原地写。 */
+    val rotations = FloatArray(nodeCount * 4)
+
     /** 静止姿态：平移取节点静止值，旋转取恒等。渲染端对未驱动节点
      * 回退 glTF 静止旋转；驱动节点由骨架完全给定。 */
-    constructor(model: ModelData) : this(
-        ArrayList(model.nodes.map { it.restTranslation }),
-        ArrayList(model.nodes.map { Quat.IDENTITY }),
-    )
+    constructor(model: ModelData) : this(model.nodes.size) {
+        resetRest(model)
+    }
+
+    /** 按节点取平移（只读新对象；热路径请直读 translations 槽位）。 */
+    fun translationAt(node: Int): Vec3 {
+        val base = node * 3
+        return Vec3(translations[base], translations[base + 1], translations[base + 2])
+    }
+
+    /** 按节点取旋转（只读新对象；热路径请直读 rotations 槽位）。 */
+    fun rotationAt(node: Int): Quat {
+        val base = node * 4
+        return Quat(rotations[base], rotations[base + 1], rotations[base + 2], rotations[base + 3])
+    }
+
+    fun setTranslation(node: Int, v: Vec3) {
+        val base = node * 3
+        translations[base] = v.x
+        translations[base + 1] = v.y
+        translations[base + 2] = v.z
+    }
+
+    fun addTranslationY(node: Int, delta: Float) {
+        translations[node * 3 + 1] += delta
+    }
+
+    fun setRotation(node: Int, q: Quat) {
+        val base = node * 4
+        rotations[base] = q.x
+        rotations[base + 1] = q.y
+        rotations[base + 2] = q.z
+        rotations[base + 3] = q.w
+    }
 
     fun resetRest(model: ModelData) {
-        translations.clear()
-        for (node in model.nodes) {
-            translations.add(node.restTranslation)
+        for ((index, node) in model.nodes.withIndex()) {
+            translations[index * 3] = node.restTranslation.x
+            translations[index * 3 + 1] = node.restTranslation.y
+            translations[index * 3 + 2] = node.restTranslation.z
         }
-        rotations.clear()
-        repeat(model.nodes.size) { rotations.add(Quat.IDENTITY) }
+        rotations.fill(0f)
+        for (index in 0 until nodeCount) {
+            rotations[index * 4 + 3] = 1f
+        }
     }
 
     /** 复用现有容量复制另一姿态。 */
     fun copyFrom(other: NodeSnapshot) {
-        translations.clear()
-        translations.addAll(other.translations)
-        rotations.clear()
-        rotations.addAll(other.rotations)
+        other.translations.copyInto(translations)
+        other.rotations.copyInto(rotations)
     }
 
-    /** 将另一姿态按权重混入当前快照，复用已有节点数组。 */
+    /** 将另一姿态按权重混入当前快照：平移 lerp、旋转 slerp，全部原地写。 */
     fun blendInPlace(other: NodeSnapshot, t: Float) {
         for (i in translations.indices) {
-            translations[i] = translations[i].lerp(other.translations[i], t)
+            translations[i] = translations[i] + (other.translations[i] - translations[i]) * t
         }
-        for (i in rotations.indices) {
-            rotations[i] = rotations[i].slerp(other.rotations[i], t)
+        for (i in 0 until nodeCount) {
+            slerpInto(rotations, i * 4, other.rotations, i * 4, t)
         }
     }
-
-    /** 测试辅助：返回共享副本。 */
-    fun cloneSnapshot(): NodeSnapshot =
-        NodeSnapshot(ArrayList(translations), ArrayList(rotations))
 }
 
 /** 动作来源 */
@@ -289,10 +321,28 @@ internal class Skeleton internal constructor(
     /** 压扁脉冲已进行时间(秒)，null 为未播放 */
     internal var squashPhase: Float? = null
 
-    // 逐帧输出，渲染端消费：节点局部平移（像素）与旋转（GLTF 基）。
+    // 逐帧输出，渲染端消费：节点局部平移（像素，平铺 x3）与旋转（GLTF 基四元数，平铺 x4）。
     // 已驱动的关节由本层完全给定；未驱动节点渲染端回退静止值。
-    val translations: ArrayList<Vec3>
-    val rotations: ArrayList<Quat>
+    val translations: FloatArray
+    val rotations: FloatArray
+
+    /** 按节点取输出平移（只读新对象；热路径请直读 translations 槽位）。 */
+    fun translationAt(node: Int): Vec3 =
+        Vec3(translations[node * 3], translations[node * 3 + 1], translations[node * 3 + 2])
+
+    /** 按节点取输出旋转（只读新对象；热路径请直读 rotations 槽位）。 */
+    fun rotationAt(node: Int): Quat = Quat(
+        rotations[node * 4], rotations[node * 4 + 1],
+        rotations[node * 4 + 2], rotations[node * 4 + 3],
+    )
+
+    /** 按节点写输出旋转（渲染端覆写与测试使用）。 */
+    fun setRotation(node: Int, q: Quat) {
+        rotations[node * 4] = q.x
+        rotations[node * 4 + 1] = q.y
+        rotations[node * 4 + 2] = q.z
+        rotations[node * 4 + 3] = q.w
+    }
 
     /** 混合后的目标姿态（注视合成与测试读取） */
     internal val targets: NodeSnapshot
@@ -318,9 +368,9 @@ internal class Skeleton internal constructor(
 
     init {
         val rest = NodeSnapshot(model)
-        translations = ArrayList(rest.translations)
-        rotations = ArrayList(rest.rotations)
-        targets = rest.cloneSnapshot()
+        translations = rest.translations.copyOf()
+        rotations = rest.rotations.copyOf()
+        targets = NodeSnapshot(model).apply { copyFrom(rest) }
         scratch = rest
     }
 
@@ -503,7 +553,7 @@ internal class Skeleton internal constructor(
     private fun restSnapshotInto(snap: NodeSnapshot) {
         snap.resetRest(model)
         joints.cape?.let { cape ->
-            snap.rotations[cape] = capeQuat(PI.toFloat() * 0.06f, 0f)
+            snap.setRotation(cape, capeQuat(PI.toFloat() * 0.06f, 0f))
         }
     }
 
@@ -539,35 +589,32 @@ internal class Skeleton internal constructor(
         }
     }
 
-    /** 把行走等程序化欧拉帧折算成节点局部姿态（GLTF 基）。 */
+    /** 把行走等程序化欧拉帧折算成节点局部姿态（GLTF 基）。
+     * 全部直写数组槽，零对象分配。 */
     private fun snapshotFromFrameInto(frame: AnimFrame, capeZ: Float, snap: NodeSnapshot) {
         restSnapshotInto(snap)
         joints.body?.let { body ->
-            snap.rotations[body] = rotation(frame.bodyRot.x, frame.bodyRot.y, frame.bodyRot.z)
-            snap.translations[body] = frame.bodyPos
+            rotationInto(frame.bodyRot.x, frame.bodyRot.y, frame.bodyRot.z, snap.rotations, body * 4)
+            snap.setTranslation(body, frame.bodyPos)
         }
         joints.head?.let { head ->
-            snap.rotations[head] = rotation(frame.headRot.x, frame.headRot.y, frame.headRot.z)
-            snap.translations[head] = Vec3(
-                snap.translations[head].x,
-                snap.translations[head].y + frame.headPos,
-                snap.translations[head].z,
-            )
+            rotationInto(frame.headRot.x, frame.headRot.y, frame.headRot.z, snap.rotations, head * 4)
+            snap.addTranslationY(head, frame.headPos)
         }
         joints.arms.forEachIndexed { slot, node ->
             node?.let {
                 val e = frame.arms[slot]
-                snap.rotations[it] = rotation(e.x, e.y, e.z)
+                rotationInto(e.x, e.y, e.z, snap.rotations, it * 4)
             }
         }
         joints.legs.forEachIndexed { slot, node ->
             node?.let {
                 val e = frame.legs[slot]
-                snap.rotations[it] = rotation(e.x, e.y, e.z)
+                rotationInto(e.x, e.y, e.z, snap.rotations, it * 4)
             }
         }
         joints.cape?.let { cape ->
-            snap.rotations[cape] = capeQuat(frame.capeX, frame.capeZ ?: capeZ)
+            capeQuatInto(frame.capeX, frame.capeZ ?: capeZ, snap.rotations, cape * 4)
         }
     }
 
@@ -626,10 +673,8 @@ internal class Skeleton internal constructor(
         val dt = maxOf(dt, 0f)
         advance(dt)
         blended()
-        translations.clear()
-        translations.addAll(targets.translations)
-        rotations.clear()
-        rotations.addAll(targets.rotations)
+        System.arraycopy(targets.translations, 0, translations, 0, targets.translations.size)
+        System.arraycopy(targets.rotations, 0, rotations, 0, targets.rotations.size)
 
         // 整体偏航平滑。
         modelYawState += (yawTarget - modelYawState) * (1f - expf(-dt / tauYaw))
@@ -642,7 +687,7 @@ internal class Skeleton internal constructor(
         //        背对摄像机或头-身水平扭角超限时放弃跟随，头部回正到身体朝向。
         // 未追踪  与身体朝向对齐（仅动画摆动），以 τ_recenter 平滑回正。
         val parent = Quat.fromRotationY(modelYawState + frontYaw())
-        val blendedHead = targets.rotations[joints.head ?: 0]
+        val blendedHead = targets.rotationAt(joints.head ?: 0)
         val headIndex = joints.head
         val (headTarget, tau) = if (gazeTargetState != GazeTarget.None &&
             headFollow() && headIndex != null
@@ -687,7 +732,7 @@ internal class Skeleton internal constructor(
         }
         if (headIndex != null) {
             headSlerp = headSlerp.slerp(headTarget, 1f - expf(-dt / tau)).normalize()
-            rotations[headIndex] = headSlerp
+            setRotation(headIndex, headSlerp)
         }
 
         // 压扁脉冲。
@@ -714,7 +759,7 @@ internal class Skeleton internal constructor(
 
         // 程序化扭转并入躯干局部旋转；攻击摆臂覆写对应臂。
         joints.body?.let { body ->
-            rotations[body] = rotations[body] * Quat.fromRotationY(bodyYaw)
+            setRotation(body, rotationAt(body) * Quat.fromRotationY(bodyYaw))
         }
         if (swingElapsed != null) {
             val side = swingSide
@@ -730,13 +775,13 @@ internal class Skeleton internal constructor(
                 }
                 val strike =
                     sin(eased * pi) * 1.2f + sin(p * pi) * -(gaze.y - 0.7f) * 0.75f
-                rotations[node] = rotation(strike, bodyYaw * 3f, -sign * sin(p * pi) * 0.4f)
+                setRotation(node, rotation(strike, bodyYaw * 3f, -sign * sin(p * pi) * 0.4f))
             }
         }
 
         // 披风欧拉 z 的保持值（行走轨道的 cape_z 语义）
         joints.cape?.let { cape ->
-            capeZ = capeEuler(flipQuat(rotations[cape])).y
+            capeZ = capeEuler(flipQuat(rotationAt(cape))).y
         }
 
         // 手动动画对象：时间推进与权重斜坡（一次性播完自动淡出）。
@@ -777,7 +822,7 @@ internal class Skeleton internal constructor(
         // 眼睛的世界位置：根偏航 ∘ 颈部（头部枢轴，含 bob）+ 相机基准上移。
         // 头部枢轴 = 髋部 12px + 头关节局部 y（静止 12px，含行走 bob）。
         val headPivotY =
-            model.nodes[head].restTranslation.y + targets.translations[head].y
+            model.nodes[head].restTranslation.y + targets.translations[head * 3 + 1]
         val neck = Mat4.fromRotationY(modelYawState + frontYaw()) *
             Mat4.fromTranslation(Vec3(0f, headPivotY, 0f))
         val viewBasis = viewQuat()

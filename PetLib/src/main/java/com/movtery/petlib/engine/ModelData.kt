@@ -45,6 +45,16 @@ internal class RuntimeNode(
     val restScale: Vec3,
 )
 
+/** 网格语义种类：解析期一次性解析，渲染器只读不猜。 */
+internal enum class ItemKind {
+    /** 基础网格：玩家语义下纹素被皮肤管线强制不透明，恒走不透明趟 */
+    BASE,
+    /** 外层网格（节点名 "_Layer" 后缀）：半透明帽层/外层 */
+    LAYER,
+    /** 披风网格：材质名含 cape（不分大小写） */
+    CAPE,
+}
+
 /** 绘制项：某节点下的一个网格 primitive，按材质索引解析纹理。 */
 internal class DrawItem(
     val node: Int,
@@ -52,8 +62,8 @@ internal class DrawItem(
     val primitive: Int,
     /** 材质索引（ModelData.materials 下标） */
     val material: Int,
-    /** 外层（半透明后绘组），按网格节点名 "_Layer" 后缀判定 */
-    val layer: Boolean,
+    /** 网格语义种类（解析期解析一次） */
+    val kind: ItemKind,
     /** 包围盒中心（像素，primitive 局部空间） */
     val center: Vec3,
     /** 包围盒尺寸（像素） */
@@ -226,7 +236,11 @@ internal class ModelData internal constructor(
                 if (meshIndex != null) {
                     val primitives = meshes[meshIndex].primitives
                     for ((primitiveIndex, prim) in primitives.withIndex()) {
-                        val layer = nodes[node].name?.endsWith("_Layer") == true
+                        val kind = when {
+                            nodes[node].name?.endsWith("_Layer") == true -> ItemKind.LAYER
+                            materialIsCape(doc.materials.getOrNull(prim.material)?.name) -> ItemKind.CAPE
+                            else -> ItemKind.BASE
+                        }
                         // 顶点已换算像素：包围盒中心/尺寸供排序与调试
                         var min = Vec3.splat(Float.MAX_VALUE)
                         var max = Vec3.splat(-Float.MAX_VALUE)
@@ -242,7 +256,7 @@ internal class ModelData internal constructor(
                                 mesh = meshIndex,
                                 primitive = primitiveIndex,
                                 material = prim.material,
-                                layer = layer,
+                                kind = kind,
                                 center = (min + max) * 0.5f,
                                 extents = extents,
                             )

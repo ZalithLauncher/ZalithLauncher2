@@ -25,6 +25,10 @@ import com.movtery.petlib.engine.LIGHT_LEVELS
 import com.movtery.petlib.engine.Lighting
 import com.movtery.petlib.engine.Mat4
 import com.movtery.petlib.engine.ModelData
+import com.movtery.petlib.engine.ItemKind
+import com.movtery.petlib.engine.MaterialClass
+import com.movtery.petlib.engine.ModelSemantics
+import com.movtery.petlib.engine.resolveMaterialClass
 import com.movtery.petlib.engine.Skeleton
 import com.movtery.petlib.engine.Texture
 import com.movtery.petlib.engine.Vec2
@@ -33,6 +37,7 @@ import com.movtery.petlib.engine.globalTransform
 import com.movtery.petlib.engine.legacyBasisWithCamera
 import com.movtery.petlib.engine.legacyViewProjectionWithCamera
 import com.movtery.petlib.engine.nodeWorld
+import com.movtery.petlib.engine.planPasses
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
@@ -210,10 +215,18 @@ void main() {
 private class DrawRange(
     val node: Int,
     val material: Int,
-    val layer: Boolean,
+    val kind: ItemKind,
     /** IBO 字节偏移 */
     val offset: Int,
     val count: Int,
+)
+
+/** 渲染趟输入项：绘制段 + 纹理句柄 + 视深（仅半透明趟使用）。 */
+private class GpuDrawItem(
+    val range: DrawRange,
+    val textureId: Int,
+    val depth: Float,
+    val translucent: Boolean,
 )
 
 private class CachedTexture(val texture: Texture, val id: Int)
@@ -374,34 +387,37 @@ internal class PetGlRenderer private constructor() : GlRenderer {
             Vec2(fw.toFloat(), fh.toFloat()),
             cameraDistance, cameraTargetYOffset,
         )
-        val opaqueRanges = ArrayList<Pair<DrawRange, Int>>()
-        val translucentRanges = ArrayList<Triple<DrawRange, Int, Float>>()
+        // 拆分与排序规则与 CPU 后端共享同一实现（RenderPlan.kt）。
+        val items = ArrayList<GpuDrawItem>(ranges.size)
         for ((index, range) in ranges.withIndex()) {
-            if (range.layer && !outerLayer) {
+            if (range.kind == ItemKind.LAYER && !outerLayer) {
                 continue
             }
             val texture = textures.getOrNull(range.material) ?: continue
             val textureId = textureId(texture)
                 ?: return "OpenGL texture cache is missing an active model texture."
-            if (texture.hasTranslucency) {
+            val translucent = resolveMaterialClass(
+                ModelSemantics.PLAYER, range.kind, texture.hasTranslucency,
+            ) == MaterialClass.TRANSLUCENT
+            var depth = 0f
+            if (translucent) {
                 val centroidWorld = nodeWorld(data, skeleton, global, range.node, world, chain)
                     .transformPoint3(rangeCentroids[index])
                 val (projected, _) = view.projectView(centroidWorld)
-                translucentRanges.add(Triple(range, textureId, projected.z))
-            } else {
-                opaqueRanges.add(range to textureId)
+                depth = projected.z
             }
+            items.add(GpuDrawItem(range, textureId, depth, translucent))
         }
-        for ((range, textureId) in opaqueRanges) {
-            drawModelRange(range, textureId, data, skeleton, global)
+        val plan = planPasses(items, { it.translucent }, { it.depth })
+        for (item in plan.opaque) {
+            drawModelRange(item.range, item.textureId, data, skeleton, global)
         }
         checkGl("OpenGL model draw")?.let { return it }
 
-        if (translucentRanges.isNotEmpty()) {
-            translucentRanges.sortByDescending { it.third }
+        if (plan.translucent.isNotEmpty()) {
             GLES30.glDepthMask(false)
-            for ((range, textureId, _) in translucentRanges) {
-                drawModelRange(range, textureId, data, skeleton, global)
+            for (item in plan.translucent) {
+                drawModelRange(item.range, item.textureId, data, skeleton, global)
             }
             checkGl("OpenGL translucent draw")?.let { return it }
         }
@@ -463,7 +479,7 @@ internal class PetGlRenderer private constructor() : GlRenderer {
         skeleton: Skeleton,
         global: Mat4,
     ) {
-        if (range.layer) {
+        if (range.kind == ItemKind.LAYER) {
             GLES30.glDisable(GL_CULL_FACE)
         } else {
             GLES30.glEnable(GL_CULL_FACE)
@@ -519,7 +535,7 @@ internal class PetGlRenderer private constructor() : GlRenderer {
                 DrawRange(
                     node = item.node,
                     material = item.material,
-                    layer = item.layer,
+                    kind = item.kind,
                     offset = first * 4,
                     count = indexData.size - first,
                 )

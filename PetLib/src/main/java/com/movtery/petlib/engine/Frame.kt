@@ -143,6 +143,8 @@ internal class PreparedTri private constructor(
     val tex: Int,
     val instance: Int,
     val unlit: Boolean,
+    /** 归入半透明混合趟（装配期按网格语义判定） */
+    val translucent: Boolean,
     val minX: Int,
     val maxX: Int,
     val minY: Int,
@@ -214,7 +216,7 @@ internal class PreparedTri private constructor(
             }
             val steps = LongArray(3) { k -> edges[k][1] * 256 }
             return PreparedTri(
-                p, tri.shade, tri.tex, tri.instance, tri.unlit,
+                p, tri.shade, tri.tex, tri.instance, tri.unlit, tri.translucent,
                 minX, maxX, minY, maxY,
                 invArea, ax, ay, cx, cy, za, zc,
                 iw1, iwa, iwc, uw1, tuwA, tuwC,
@@ -484,18 +486,14 @@ internal class Frame internal constructor(
         for (tri in tris) {
             PreparedTri.create(tri, width, height)?.let { prepared.add(it) }
         }
-        val opaque = ArrayList<PreparedTri>(prepared.size)
-        val translucent = ArrayList<PreparedTri>()
-        for (tri in prepared) {
-            if (textures[tri.tex].hasTranslucency) translucent.add(tri) else opaque.add(tri)
-        }
-        translucent.sortWith { a, b ->
-            val za = (a.p[0].z + a.p[1].z + a.p[2].z) / 3f
-            val zb = (b.p[0].z + b.p[1].z + b.p[2].z) / 3f
-            zb.compareTo(za)
-        }
-        rasterPass(opaque, textures, light, pick, writeDepth = true)
-        rasterPass(translucent, textures, light, pick, writeDepth = false)
+        // 趟归属在装配期按网格语义判定（玩家基础网格的纹素被皮肤管线
+        // 强制不透明，恒走不透明趟，不参与画家排序）；拆分与排序规则
+        // 与 GPU 后端共享同一实现（RenderPlan.kt）。
+        val plan = planPasses(prepared, { it.translucent }, { tri ->
+            (tri.p[0].z + tri.p[1].z + tri.p[2].z) / 3f
+        })
+        rasterPass(plan.opaque, textures, light, pick, writeDepth = true)
+        rasterPass(plan.translucent, textures, light, pick, writeDepth = false)
     }
 
     private fun rasterPass(

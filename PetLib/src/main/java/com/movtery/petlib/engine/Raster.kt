@@ -20,6 +20,38 @@ package com.movtery.petlib.engine
 
 /** 视图基：世界坐标 → 屏幕坐标的投影参数（见 ViewBasis.kt）。 */
 
+/** 模型语义：决定趟归属的判定域。 */
+internal enum class ModelSemantics {
+    /** 玩家语义：基础网格恒不透明，外层网格与披风按纹理半透明性 */
+    PLAYER,
+    /** 道具语义：整段按材质纹理半透明性 */
+    PROP,
+}
+
+/** 渲染趟归属（一等数据，显式写在数据上）。 */
+internal enum class MaterialClass {
+    /** 不透明趟：写深度，按装配序绘制 */
+    OPAQUE,
+    /** 半透明趟：不写深度，按视深远→近混合 */
+    TRANSLUCENT,
+}
+
+/** 趟归属查表：渲染器只读数据不推断。
+ * 玩家基础网格的纹素被皮肤管线强制不透明（渲染契约，见 MODEL_CONTRACT.md）。 */
+internal fun resolveMaterialClass(
+    semantics: ModelSemantics,
+    kind: ItemKind,
+    hasTranslucency: Boolean,
+): MaterialClass = when (semantics) {
+    ModelSemantics.PROP ->
+        if (hasTranslucency) MaterialClass.TRANSLUCENT else MaterialClass.OPAQUE
+    ModelSemantics.PLAYER -> when (kind) {
+        ItemKind.BASE -> MaterialClass.OPAQUE
+        ItemKind.LAYER, ItemKind.CAPE ->
+            if (hasTranslucency) MaterialClass.TRANSLUCENT else MaterialClass.OPAQUE
+    }
+}
+
 /** 无纹理槽位哨兵：该材质本帧不绘制。 */
 internal const val NO_TEXTURE: Int = Int.MAX_VALUE
 
@@ -37,6 +69,8 @@ internal class SceneParams(
     /** 材质索引 → 纹理；null 的材质跳过绘制 */
     val textures: List<Texture?>,
     val outerLayer: Boolean,
+    /** 模型语义：决定趟归属的判定域（玩家语义基础网格恒不透明）。 */
+    val semantics: ModelSemantics,
 )
 
 /** 单个模型组装三角形时使用的临时缓冲，由帧或场景持有并跨帧复用。 */
@@ -44,7 +78,19 @@ internal class CollectScratch {
     val world: ArrayList<Mat4?> = ArrayList()
     val chain: ArrayList<Int> = ArrayList()
     val slots: ArrayList<Int> = ArrayList()
-    val vertices: ArrayList<TransformedVertex> = ArrayList()
+    /** 逐顶点变换结果（平铺 x3 位置 / x2 UV），按需扩容复用，零对象分配 */
+    var vertexPositions = FloatArray(0)
+    var vertexUvs = FloatArray(0)
+    var vertexCount = 0
+
+    /** 保证容量并复位计数。 */
+    fun ensureVertexCapacity(count: Int) {
+        if (vertexPositions.size < count * 3) {
+            vertexPositions = FloatArray(count * 3)
+            vertexUvs = FloatArray(count * 2)
+        }
+        vertexCount = count
+    }
 }
 
 /** 光栅化三角形：投影后屏幕坐标、纹理像素坐标与光照明暗系数。 */
@@ -60,9 +106,9 @@ internal class Tri(
     val instance: Int,
     /** 跳过光照 LUT，片段颜色按 alpha 预乘一次。 */
     val unlit: Boolean,
+    /** 归入半透明混合趟：不写深度，按远→近排序混合 */
+    val translucent: Boolean,
 )
-
-internal class TransformedVertex(val position: Vec3, val uv: Vec2)
 
 /** 调试用部件变换快照：类型、包围盒尺寸与列主序世界矩阵
  * （平移列为包围盒中心的变换结果）。 */
@@ -85,8 +131,17 @@ private fun localMatrix(data: ModelData, pose: Skeleton, node: Int): Mat4 {
     val t: Vec3
     val r: Quat
     if (data.driven[node]) {
-        t = pose.translations[node]
-        r = pose.rotations[node]
+        t = Vec3(
+            pose.translations[node * 3],
+            pose.translations[node * 3 + 1],
+            pose.translations[node * 3 + 2],
+        )
+        r = Quat(
+            pose.rotations[node * 4],
+            pose.rotations[node * 4 + 1],
+            pose.rotations[node * 4 + 2],
+            pose.rotations[node * 4 + 3],
+        )
     } else {
         t = n.restTranslation
         r = n.restRotation
@@ -174,7 +229,6 @@ private fun collectTrisViewImpl(
     val world = scratch.world
     val chain = scratch.chain
     val slots = scratch.slots
-    val vertices = scratch.vertices
     world.clear()
     repeat(data.nodes.size) { world.add(null) }
     chain.clear()
@@ -196,7 +250,7 @@ private fun collectTrisViewImpl(
 
     // 保持树先序；外层与基础层共用同一趟组装，避免重复提交相同三角形。
     for (item in data.drawList) {
-        if (item.layer && !scene.outerLayer) {
+        if (item.kind == ItemKind.LAYER && !scene.outerLayer) {
             continue
         }
         val slot = slotOf(item)
@@ -205,7 +259,7 @@ private fun collectTrisViewImpl(
         }
         emitItem(
             data, scene, light, view, item, slot, instanceId,
-            worldOf(item.node), vertices, out,
+            worldOf(item.node), scratch, out,
         )
     }
 }
@@ -220,43 +274,63 @@ private fun emitItem(
     slot: Int,
     instanceId: Int,
     world: Mat4,
-    vertices: ArrayList<TransformedVertex>,
+    scratch: CollectScratch,
     out: ArrayList<Tri>,
 ) {
     val primitive = data.primitive(item)
     val texture = scene.textures[item.material]
         ?: error("emitting item without texture")
+    val translucent = resolveMaterialClass(
+        scene.semantics, item.kind, texture.hasTranslucency,
+    ) == MaterialClass.TRANSLUCENT
     val tw = texture.width.toFloat()
     val th = texture.height.toFloat()
 
-    // 索引共享的顶点只变换和换算 UV 一次。
-    vertices.clear()
+    // 索引共享的顶点只变换和换算 UV 一次，直写复用缓冲。
     val count = primitive.positions.size / 3
+    scratch.ensureVertexCapacity(count)
+    val vertexPositions = scratch.vertexPositions
+    val vertexUvs = scratch.vertexUvs
     for (index in 0 until count) {
-        vertices.add(
-            TransformedVertex(
-                position = world.transformPoint3(
-                    Vec3(
-                        primitive.positions[index * 3],
-                        primitive.positions[index * 3 + 1],
-                        primitive.positions[index * 3 + 2],
-                    )
-                ),
-                uv = Vec2(
-                    primitive.uvs[index * 2] * tw,
-                    primitive.uvs[index * 2 + 1] * th,
-                ),
+        val worldPos = world.transformPoint3(
+            Vec3(
+                primitive.positions[index * 3],
+                primitive.positions[index * 3 + 1],
+                primitive.positions[index * 3 + 2],
             )
         )
+        vertexPositions[index * 3] = worldPos.x
+        vertexPositions[index * 3 + 1] = worldPos.y
+        vertexPositions[index * 3 + 2] = worldPos.z
+        vertexUvs[index * 2] = primitive.uvs[index * 2] * tw
+        vertexUvs[index * 2 + 1] = primitive.uvs[index * 2 + 1] * th
     }
     for (k in 0 until primitive.indices.size step 3) {
         val i0 = primitive.indices[k]
         val i1 = primitive.indices[k + 1]
         val i2 = primitive.indices[k + 2]
         val positions = arrayOf(
-            vertices[i0].position, vertices[i1].position, vertices[i2].position,
+            Vec3(
+                vertexPositions[i0 * 3],
+                vertexPositions[i0 * 3 + 1],
+                vertexPositions[i0 * 3 + 2],
+            ),
+            Vec3(
+                vertexPositions[i1 * 3],
+                vertexPositions[i1 * 3 + 1],
+                vertexPositions[i1 * 3 + 2],
+            ),
+            Vec3(
+                vertexPositions[i2 * 3],
+                vertexPositions[i2 * 3 + 1],
+                vertexPositions[i2 * 3 + 2],
+            ),
         )
-        val uvs = arrayOf(vertices[i0].uv, vertices[i1].uv, vertices[i2].uv)
+        val uvs = arrayOf(
+            Vec2(vertexUvs[i0 * 2], vertexUvs[i0 * 2 + 1]),
+            Vec2(vertexUvs[i1 * 2], vertexUvs[i1 * 2 + 1]),
+            Vec2(vertexUvs[i2 * 2], vertexUvs[i2 * 2 + 1]),
+        )
         // 法线随世界旋转（压扁为轴向对齐缩放，归一化后方向不变）
         val normal = world.transformVector3(
             Vec3(
@@ -276,12 +350,13 @@ private fun emitItem(
             // 背面剔除：屏幕坐标系 y 向下，正面三角形面积为负（缠绕已在
             // 加载时统一为外向）；外层保持双面绘制，对齐盒体路径行为。
             val area = edge(p[0], p[1], p[2])
-            if (!item.layer && area >= 0f) {
+            if (item.kind != ItemKind.LAYER && area >= 0f) {
                 continue
             }
             out.add(
                 Tri(
                     p, floatArrayOf(0f, 0f, 0f), uvs, shade, slot, instanceId, false,
+                    translucent = translucent,
                 )
             )
             continue
@@ -295,7 +370,7 @@ private fun emitItem(
             view.rawDepth(positions[2]),
         )
         if (ws[0] >= NEAR_EPS && ws[1] >= NEAR_EPS && ws[2] >= NEAR_EPS) {
-            pushPerspectiveTri(view, positions, uvs, shade, item.layer, slot, instanceId, out)
+            pushPerspectiveTri(view, positions, uvs, shade, item.kind, slot, instanceId, translucent, out)
             continue
         }
         // 顶点缓冲：(位置, UV, w)
@@ -335,7 +410,7 @@ private fun emitItem(
                 view,
                 arrayOf(polyP[0], polyP[fan], polyP[fan + 1]),
                 arrayOf(polyU[0], polyU[fan], polyU[fan + 1]),
-                shade, item.layer, slot, instanceId, out,
+                shade, item.kind, slot, instanceId, translucent, out,
             )
         }
     }
@@ -347,9 +422,10 @@ private fun pushPerspectiveTri(
     positions: Array<Vec3>,
     uvs: Array<Vec2>,
     shade: Float,
-    layer: Boolean,
+    kind: ItemKind,
     slot: Int,
     instanceId: Int,
+    translucent: Boolean,
     out: ArrayList<Tri>,
 ) {
     val pw0 = view.projectView(positions[0])
@@ -357,7 +433,7 @@ private fun pushPerspectiveTri(
     val pw2 = view.projectView(positions[2])
     val p = arrayOf(pw0.first, pw1.first, pw2.first)
     val area = edge(p[0], p[1], p[2])
-    if (!layer && area >= 0f) {
+    if (kind != ItemKind.LAYER && area >= 0f) {
         return
     }
     out.add(
@@ -365,6 +441,7 @@ private fun pushPerspectiveTri(
             p,
             floatArrayOf(pw0.second, pw1.second, pw2.second),
             uvs, shade, slot, instanceId, false,
+            translucent = translucent,
         )
     )
 }
@@ -389,7 +466,7 @@ internal fun partTransforms(skeleton: Skeleton, scene: SceneParams): List<PartTr
         )
         parts.add(
             PartTransform(
-                kind = if (materialIsCape(data.materials[item.material].name)) "cape" else "skin",
+                kind = if (item.kind == ItemKind.CAPE) "cape" else "skin",
                 size = floatArrayOf(item.extents.x, item.extents.y, item.extents.z),
                 matrix = matrix.toColsArray(),
             )

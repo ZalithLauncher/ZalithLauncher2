@@ -64,20 +64,20 @@ class ClipTests {
         val head = data.joint("Head")!!
         val armL = data.joint("Left_Arm")!!
         val armR = data.joint("Right_Arm")!!
-        assertTrue(angle(pose.rotations[body]) < 0.02f)
-        assertTrue(angle(pose.rotations[head]) < 0.02f)
-        assertTrue("left arm should hang at rest", angle(pose.rotations[armL]) < 0.05f)
-        assertTrue("right arm should hang at rest", angle(pose.rotations[armR]) < 0.05f)
+        assertTrue(angle(pose.rotationAt(body)) < 0.02f)
+        assertTrue(angle(pose.rotationAt(head)) < 0.02f)
+        assertTrue("left arm should hang at rest", angle(pose.rotationAt(armL)) < 0.05f)
+        assertTrue("right arm should hang at rest", angle(pose.rotationAt(armR)) < 0.05f)
         // 躯干下沉（像素）
-        assertTrue(pose.translations[body].y in -0.66f..-0.3f)
-        assertTrue(abs(pose.translations[body].x) < 0.05f)
+        assertTrue(pose.translationAt(body).y in -0.66f..-0.3f)
+        assertTrue(abs(pose.translationAt(body).x) < 0.05f)
         // idle 无四肢平移通道：枢轴为骨架静止值
         val legL = data.joint("Left_Leg")!!
         val legR = data.joint("Right_Leg")!!
-        assertVec3Near(Vec3(-5f, 10f, 0f), pose.translations[armL], 0.001f)
-        assertVec3Near(Vec3(5f, 10f, 0f), pose.translations[armR], 0.001f)
-        assertVec3Near(Vec3(-1.9f, 0f, 0f), pose.translations[legL], 0.001f)
-        assertVec3Near(Vec3(1.9f, 0f, 0f), pose.translations[legR], 0.001f)
+        assertVec3Near(Vec3(-5f, 10f, 0f), pose.translationAt(armL), 0.001f)
+        assertVec3Near(Vec3(5f, 10f, 0f), pose.translationAt(armR), 0.001f)
+        assertVec3Near(Vec3(-1.9f, 0f, 0f), pose.translationAt(legL), 0.001f)
+        assertVec3Near(Vec3(1.9f, 0f, 0f), pose.translationAt(legR), 0.001f)
     }
 
     @Test
@@ -94,8 +94,8 @@ class ClipTests {
                 val node = pair.first
                 val restX = pair.second
                 // 脚 = 髋部(0,12,0) + 腿枢轴 + 腿摆动(绕髋点旋转)，与躯干位移无关
-                val swing = pose.rotations[node].mulVec3(Vec3(0f, -12f, 0f))
-                val foot = Vec3(0f, 12f, 0f) + pose.translations[node] + swing
+                val swing = pose.rotationAt(node).mulVec3(Vec3(0f, -12f, 0f))
+                val foot = Vec3(0f, 12f, 0f) + pose.translationAt(node) + swing
                 assertTrue("side $node at $i: foot y = ${foot.y}", abs(foot.y) < 0.3f)
                 assertTrue(
                     "side $node at $i: foot x = ${foot.x}",
@@ -133,7 +133,7 @@ class ClipTests {
         val data = data()
         val pose = sample(data, data.clip("idle")!!, 0f)
         val cape = data.joint("Cape")!!
-        val e = capeEuler(flipQuat(pose.rotations[cape]))
+        val e = capeEuler(flipQuat(pose.rotationAt(cape)))
         val base = PI.toFloat() * 0.06f
         assertTrue("cape x = ${e.x}", abs(e.x - base) < 0.15f)
         assertTrue("cape z = ${e.y}", abs(e.y) < 0.1f)
@@ -147,11 +147,13 @@ class ClipTests {
             val steps = ceil(duration / 0.033f).toInt()
             for (i in 0..steps) {
                 val pose = sample(data, clip, duration * i / maxOf(steps, 1).toFloat())
-                for (q in pose.rotations) {
+                for (i in 0 until pose.nodeCount) {
+            val q = pose.rotationAt(i)
                     assertTrue(q.x.isFinite() && q.y.isFinite() && q.z.isFinite() && q.w.isFinite())
                     assertTrue(abs(q.length() - 1f) < 0.001f)
                 }
-                for (t in pose.translations) {
+                for (i in 0 until pose.nodeCount) {
+            val t = pose.translationAt(i)
                     assertTrue(t.x.isFinite() && t.y.isFinite() && t.z.isFinite())
                 }
             }
@@ -169,11 +171,11 @@ class ClipTests {
         val head = data.joint("Head")!!
         val armL = data.joint("Left_Arm")!!
         val cape = data.joint("Cape")!!
-        assertTrue(a.rotations[body].absDiffEq(b.rotations[body], 0.001f))
-        assertTrue(a.rotations[head].absDiffEq(b.rotations[head], 0.001f))
-        assertTrue(a.rotations[armL].absDiffEq(b.rotations[armL], 0.001f))
-        assertTrue(a.rotations[cape].absDiffEq(b.rotations[cape], 0.001f))
-        assertVec3Near(b.translations[body], a.translations[body], 0.001f)
+        assertTrue(a.rotationAt(body).absDiffEq(b.rotationAt(body), 0.001f))
+        assertTrue(a.rotationAt(head).absDiffEq(b.rotationAt(head), 0.001f))
+        assertTrue(a.rotationAt(armL).absDiffEq(b.rotationAt(armL), 0.001f))
+        assertTrue(a.rotationAt(cape).absDiffEq(b.rotationAt(cape), 0.001f))
+        assertVec3Near(b.translationAt(body), a.translationAt(body), 0.001f)
     }
 
     @Test
@@ -188,7 +190,7 @@ class ClipTests {
         for (i in 0..90) {
             val pose = sample(data, clip, duration * i / 90f)
             for (node in listOf(legL, legR)) {
-                maxPivotZ = maxOf(maxPivotZ, abs(pose.translations[node].z))
+                maxPivotZ = maxOf(maxPivotZ, abs(pose.translationAt(node).z))
             }
         }
         assertTrue("leg pivot z swing too small: $maxPivotZ", maxPivotZ > 0.5f)

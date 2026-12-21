@@ -316,7 +316,7 @@ class PetModelTests {
         for (i in 0 until 30) {
             model.skeleton.update(Vec2.splat(100f), 0f, 1f / 60f)
         }
-        val before = model.skeleton.rotations[head]
+        val before = model.skeleton.rotationAt(head)
         val anim = model.animation("interact")!!
         anim.play(1f)
         for (i in 0 until 15) {
@@ -324,7 +324,7 @@ class PetModelTests {
         }
         assertTrue(
             "rig export clips must drive the pose",
-            !model.skeleton.rotations[head].absDiffEq(before, 0.001f),
+            !model.skeleton.rotationAt(head).absDiffEq(before, 0.001f),
         )
         // 渲染冒烟：非零像素
         val (w, h) = 96 to 96
@@ -420,13 +420,13 @@ class PetModelTests {
         for (i in 0 until 60) {
             model.skeleton.update(Vec2.splat(100f), 0f, 1f / 60f)
         }
-        val before = model.skeleton.rotations[head]
+        val before = model.skeleton.rotationAt(head)
         val anim = model.animation("interact")!!
         anim.play(1f)
         for (i in 0 until 15) {
             model.skeleton.update(Vec2.splat(100f), 0f, 1f / 60f)
         }
-        val after = model.skeleton.rotations[head]
+        val after = model.skeleton.rotationAt(head)
         assertTrue("manual animation must change the pose", !before.absDiffEq(after, 0.001f))
     }
 
@@ -467,8 +467,8 @@ class PetModelTests {
         for (i in 0 until 60) {
             model.skeleton.update(Vec2.splat(100f), 0f, 1f / 60f)
         }
-        val headBefore = model.skeleton.rotations[head]
-        val armBefore = model.skeleton.rotations[arm]
+        val headBefore = model.skeleton.rotationAt(head)
+        val armBefore = model.skeleton.rotationAt(arm)
         // interact 同时驱动头部与右臂：单开/双开时两个关节都应偏离基线
         var anim = model.animation("interact")!!
         anim.setLoop(true)
@@ -476,8 +476,8 @@ class PetModelTests {
         for (i in 0 until 30) {
             model.skeleton.update(Vec2.splat(100f), 0f, 1f / 60f)
         }
-        assertTrue(!model.skeleton.rotations[head].absDiffEq(headBefore, 0.001f))
-        assertTrue(!model.skeleton.rotations[arm].absDiffEq(armBefore, 0.001f))
+        assertTrue(!model.skeleton.rotationAt(head).absDiffEq(headBefore, 0.001f))
+        assertTrue(!model.skeleton.rotationAt(arm).absDiffEq(armBefore, 0.001f))
         // 权重 0 时不影响姿态
         anim = model.animation("interact")!!
         anim.setWeight(0f)
@@ -486,7 +486,7 @@ class PetModelTests {
         }
         assertTrue(
             "weight 0 should fade back to the baseline",
-            model.skeleton.rotations[head].absDiffEq(headBefore, 0.02f),
+            model.skeleton.rotationAt(head).absDiffEq(headBefore, 0.02f),
         )
     }
 
@@ -571,6 +571,68 @@ class PetModelTests {
         model.render(w, h, 0f, 0f, out)
         // 六个外层均为双面盒体，每个固定贡献 12 个三角形。
         assertEquals(6 * 12, model.debugTriCount() - baseCount)
+    }
+
+    /** 趟归属查表：玩家基础网格恒 OPAQUE（渲染契约），外层/披风与道具
+     * 整段按纹理半透明性判定。 */
+    @Test
+    fun materialClassTableFollowsModelSemantics() {
+        val opaqueTex = Texture.decode(solidPng(2, 2, intArrayOf(1, 2, 3, 255)))
+        val translucentTex = Texture.decode(solidPng(2, 2, intArrayOf(1, 2, 3, 128)))
+        fun klass(semantics: ModelSemantics, kind: ItemKind, texture: Texture) =
+            resolveMaterialClass(semantics, kind, texture.hasTranslucency)
+        // 玩家基础网格恒 OPAQUE，即使纹理含半透明区域（帽层等）
+        assertEquals(MaterialClass.OPAQUE, klass(ModelSemantics.PLAYER, ItemKind.BASE, translucentTex))
+        assertEquals(MaterialClass.TRANSLUCENT, klass(ModelSemantics.PLAYER, ItemKind.LAYER, translucentTex))
+        assertEquals(MaterialClass.OPAQUE, klass(ModelSemantics.PLAYER, ItemKind.LAYER, opaqueTex))
+        assertEquals(MaterialClass.TRANSLUCENT, klass(ModelSemantics.PLAYER, ItemKind.CAPE, translucentTex))
+        assertEquals(MaterialClass.OPAQUE, klass(ModelSemantics.PLAYER, ItemKind.CAPE, opaqueTex))
+        // 道具整段按纹理判定
+        assertEquals(MaterialClass.TRANSLUCENT, klass(ModelSemantics.PROP, ItemKind.BASE, translucentTex))
+        assertEquals(MaterialClass.OPAQUE, klass(ModelSemantics.PROP, ItemKind.BASE, opaqueTex))
+    }
+
+    /** 高清皮肤的半透明外层区域不得影响基础身体：任意旋转角度下，
+     * 躯干中心（恒被基础躯干覆盖）都必须保持不透明——背面像素不得
+     * 借画家排序盖到前面，更不得把基础几何挤出画面透视出背景。 */
+    @Test
+    fun translucentLayersNeverPunchThroughBaseWhileRotating() {
+        val decoder = PetEngine.requireDecoder()
+        val image = decoder.decode(solidPng(64, 64, intArrayOf(255, 0, 0, 255)))!!
+        // 基础区域（皮肤管线强制不透明的三块）之外全部改为半透明蓝，
+        // 模拟高清皮肤的半透明帽层/外层
+        val baseRegions = arrayOf(
+            intArrayOf(0, 0, 32, 16), intArrayOf(0, 16, 56, 16), intArrayOf(16, 48, 32, 16),
+        )
+        val inBase = BooleanArray(64 * 64)
+        for (region in baseRegions) {
+            val (x, y, w, h) = region
+            for (yy in y until y + h) {
+                for (xx in x until x + w) inBase[yy * 64 + xx] = true
+            }
+        }
+        for (y in 0 until 64) {
+            for (x in 0 until 64) {
+                if (!inBase[y * 64 + x]) image.setRgba(x, y, 0, 0, 255, 128)
+            }
+        }
+        val model = PetModel.create(encodePng(image), null)
+        model.setSuperSample(1f)
+        val (w, h) = 225 to 262
+        val out = ByteArray(w * h * 4)
+        val cx = w / 2
+        val cy = h / 2
+        for (deg in 0 until 360 step 15) {
+            model.setModelYaw(Math.toRadians(deg.toDouble()).toFloat())
+            repeat(6) { model.render(w, h, 0f, 1f / 60f, out) }
+            val off = (cy * w + cx) * 4
+            val a = out[off + 3].toInt() and 0xFF
+            val r = out[off].toInt() and 0xFF
+            assertTrue(
+                "yaw=$deg torso center must stay opaque (alpha=$a, r=$r)",
+                a == 255 && r > 0,
+            )
+        }
     }
 
     @Test
@@ -861,7 +923,7 @@ class PetModelTests {
         val head = withGaze.skeleton.model.joint("Head")!!
         assertTrue(
             "gaze target must move the head",
-            !withGaze.skeleton.rotations[head].absDiffEq(without.skeleton.rotations[head], 0.001f),
+            !withGaze.skeleton.rotationAt(head).absDiffEq(without.skeleton.rotationAt(head), 0.001f),
         )
     }
 

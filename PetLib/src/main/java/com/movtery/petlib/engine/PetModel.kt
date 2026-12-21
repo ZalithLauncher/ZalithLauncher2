@@ -144,7 +144,14 @@ class PartTransformInfo(
     val matrix: FloatArray,
 )
 
-/** 单人物预览模型：姿态 + CPU/GPU 渲染 + 拾取的完整入口。 */
+/** 单人物预览模型：姿态 + CPU/GPU 渲染 + 拾取的完整入口。
+ *
+ * 线程契约：实例非线程安全，所有方法须由创建它的控制器渲染线程
+ * 串行调用（PetController 经 post 保证）。渲染输出为预乘 RGBA
+ * （Android Bitmap 原生格式），几何单位为模型像素
+ * （1 世界单位 = 16 模型像素）。
+ * 数据错误（皮肤/纹理/参数非法）以 IllegalArgumentException 抛出；
+ * GPU 后端错误经渲染接口返回错误串。 */
 class PetModel internal constructor(skinBytes: ByteArray, arm: ArmModel?) {
     private var skin: Skin = Skin.load(skinBytes, arm)
     private var skinTexture: Texture = skin.texture
@@ -384,6 +391,7 @@ class PetModel internal constructor(skinBytes: ByteArray, arm: ArmModel?) {
             data = skeleton.model,
             textures = textures,
             outerLayer = outerLayer,
+            semantics = ModelSemantics.PLAYER,
         )
         frame.drawScene(skeleton, scene, lighting, cameraDistance, nameTagClearance.current)
         val tag = nameTag
@@ -486,7 +494,7 @@ class PetModel internal constructor(skinBytes: ByteArray, arm: ArmModel?) {
 
     /** 调试：当前帧各部件的种类（"skin"/"cape"）、尺寸与列主序变换矩阵。 */
     fun debugPartTransforms(): List<PartTransformInfo> {
-        val scene = SceneParams(skeleton.model, textures, outerLayer)
+        val scene = SceneParams(skeleton.model, textures, outerLayer, ModelSemantics.PLAYER)
         return partTransforms(skeleton, scene).map { p ->
             PartTransformInfo(p.kind, p.size, p.matrix)
         }

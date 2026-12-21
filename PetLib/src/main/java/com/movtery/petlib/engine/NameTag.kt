@@ -127,6 +127,7 @@ internal fun nameTagCollect(
                 tex = slot,
                 instance = 0,
                 unlit = true,
+                translucent = texture.hasTranslucency,
             )
         )
     }

@@ -319,7 +319,7 @@ class NameTagTests {
         skeleton.update(Vec2.splat(100f), 0f, 0f)
         val before = headAnchor(skeleton.model, skeleton, true)!!
         val head = skeleton.model.joint("Head")!!
-        skeleton.rotations[head] = Quat.fromRotationX(0.4f)
+        skeleton.setRotation(head, Quat.fromRotationX(0.4f))
         val after = headAnchor(skeleton.model, skeleton, true)!!
         assertTrue(!before.absDiffEq(after, 0.01f))
         assertTrue(Math.abs(after.y - before.y) > 0.01f)

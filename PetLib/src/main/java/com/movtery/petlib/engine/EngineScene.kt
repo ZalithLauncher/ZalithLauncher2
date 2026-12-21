@@ -78,7 +78,7 @@ class EngineModel internal constructor(
     /** 材质索引 → 纹理（玩家语义下由皮肤/披风映射，道具语义下为内嵌纹理） */
     internal var textures: List<Texture?>,
     /** 玩家皮肤纹理；null 表示使用模型内嵌纹理的道具 */
-    private var skinTexture: Texture?,
+    internal var skinTexture: Texture?,
     private var cape: Texture?,
     internal var position: Vec3,
     internal var rotation: Vec3,
@@ -214,7 +214,9 @@ internal fun instanceMatrix(position: Vec3, rotationRad: Vec3, scale: Float): Ma
 
 /** 场景：多模型容器与共享渲染设置。
  * 世界单位 = glTF 单位（1 单位 = 1 方块 = 16 模型像素），Y 向上，
- * 模型根原点落到实例位置。光照与超采样为场景级；外层显隐为模型级。 */
+ * 模型根原点落到实例位置。光照与超采样为场景级；外层显隐为模型级。
+ * 线程契约与输出语义同 PetModel：非线程安全，须由控制器渲染线程
+ * 串行调用；渲染输出为预乘 RGBA。 */
 class Scene {
     /** push-only 空洞表：remove 置 null 留洞，id 永不复用。 */
     private val models = ArrayList<EngineModel?>()
@@ -282,6 +284,11 @@ class Scene {
                 data = model.data,
                 textures = model.textures,
                 outerLayer = model.outerLayer,
+                semantics = if (model.skinTexture != null) {
+                    ModelSemantics.PLAYER
+                } else {
+                    ModelSemantics.PROP
+                },
             )
             collectTrisView(
                 model.skeleton,

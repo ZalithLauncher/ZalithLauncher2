@@ -88,7 +88,7 @@ class PoseTests {
         val head = s.model.joint("Head")!!
         assertTrue(
             "head must follow the clip during sub",
-            s.rotations[head].absDiffEq(s.targets.rotations[head], 0.2f),
+            s.rotationAt(head).absDiffEq(s.targets.rotationAt(head), 0.2f),
         )
         // 子动画播完（11 秒）：头部平滑转回新光标位置
         for (i in 570 until 800) {
@@ -128,7 +128,7 @@ class PoseTests {
         val head = s.model.joint("Head")!!
         assertTrue(
             "head must realign with body",
-            s.rotations[head].absDiffEq(s.targets.rotations[head], 0.2f),
+            s.rotationAt(head).absDiffEq(s.targets.rotationAt(head), 0.2f),
         )
     }
 
@@ -153,7 +153,7 @@ class PoseTests {
         val head = s.model.joint("Head")!!
         assertTrue(
             "head must realign while back-facing",
-            s.rotations[head].absDiffEq(s.targets.rotations[head], 0.2f),
+            s.rotationAt(head).absDiffEq(s.targets.rotationAt(head), 0.2f),
         )
         // 拖回 82°（处于 75°~90° 迟滞区间）：保持切断。
         s.setYawTarget(82f.toRadiansF())
@@ -269,8 +269,8 @@ class PoseTests {
         // 子动画的头部摆动存在 τ_recenter 量级的追踪滞后，容差随之放宽。
         val head = s.model.joint("Head")!!
         assertTrue(
-            "head=${s.rotations[head]} sway=${s.targets.rotations[head]}",
-            s.rotations[head].absDiffEq(s.targets.rotations[head], 0.2f),
+            "head=${s.rotationAt(head)} sway=${s.targets.rotationAt(head)}",
+            s.rotationAt(head).absDiffEq(s.targets.rotationAt(head), 0.2f),
         )
     }
 
@@ -412,12 +412,14 @@ class PoseTests {
                 }
             }
             s.update(view, hugeNow + i / 60f, 1f / 60f)
-            for (q in s.rotations) {
+            for (i in 0 until s.rotations.size / 4) {
+                val q = s.rotationAt(i)
                 assertTrue(
                     q.x.isFinite() && q.y.isFinite() && q.z.isFinite() && q.w.isFinite(),
                 )
             }
-            for (t in s.translations) {
+            for (i in 0 until s.translations.size / 3) {
+                val t = s.translationAt(i)
                 assertTrue(t.x.isFinite() && t.y.isFinite() && t.z.isFinite())
             }
             assertTrue(s.squash.isFinite())
@@ -427,7 +429,7 @@ class PoseTests {
         val head = s.model.joint("Head")!!
         assertTrue(
             "head must stay normalized",
-            abs(s.rotations[head].length() - 1f) < 0.001f,
+            abs(s.rotationAt(head).length() - 1f) < 0.001f,
         )
     }
 
@@ -467,7 +469,7 @@ class PoseTests {
         val f = evaluateWalking(track.time)
         val expected = rotation(f.arms[0].x, f.arms[0].y, f.arms[0].z)
         val armL = s.model.joint("Left_Arm")!!
-        assertTrue(s.rotations[armL].absDiffEq(expected, 1e-4f))
+        assertTrue(s.rotationAt(armL).absDiffEq(expected, 1e-4f))
     }
 
     @Test
@@ -502,14 +504,14 @@ class PoseTests {
             s.update(view, i / 60f, 1f / 60f)
         }
         val armL = s.model.joint("Left_Arm")!!
-        val before = s.rotations[armL]
+        val before = s.rotationAt(armL)
         s.playAnimation(PetAnimation.Walking, 0.8f, true)
         s.update(view, 1.01f, 1f / 60f)
         // 切换瞬间不应直接跳到行走目标。
         val f = evaluateWalking(0.08f)
         val walking = rotation(f.arms[0].x, f.arms[0].y, f.arms[0].z)
-        assertTrue(before.absDiffEq(s.rotations[armL], 0.4f))
-        assertTrue(!s.rotations[armL].absDiffEq(walking, 0.0001f))
+        assertTrue(before.absDiffEq(s.rotationAt(armL), 0.4f))
+        assertTrue(!s.rotationAt(armL).absDiffEq(walking, 0.0001f))
         for (i in 2 until 180) {
             s.update(view, 1f + i / 60f, 1f / 60f)
         }
@@ -518,7 +520,7 @@ class PoseTests {
         assertTrue(s.tracks[0].source is Source.Walking)
         val f2 = evaluateWalking(s.tracks[0].time)
         val walking2 = rotation(f2.arms[0].x, f2.arms[0].y, f2.arms[0].z)
-        assertTrue(s.rotations[armL].absDiffEq(walking2, 0.0001f))
+        assertTrue(s.rotationAt(armL).absDiffEq(walking2, 0.0001f))
     }
 
     @Test
@@ -607,8 +609,8 @@ class PoseTests {
         }
         val body = s.model.joint("Body")!!
         assertTrue(
-            "must fade back to idle clip, body y = ${s.translations[body].y}",
-            s.translations[body].y < -0.3f,
+            "must fade back to idle clip, body y = ${s.translationAt(body).y}",
+            s.translationAt(body).y < -0.3f,
         )
     }
 
@@ -719,11 +721,11 @@ class PoseTests {
         val legL = s.model.joint("Left_Leg")!!
         val legR = s.model.joint("Right_Leg")!!
         assertTrue(
-            "idle body must sink: ${s.translations[body].y}",
-            s.translations[body].y < -0.3f,
+            "idle body must sink: ${s.translationAt(body).y}",
+            s.translationAt(body).y < -0.3f,
         )
-        assertVec3Near(s.model.nodes[legL].restTranslation, s.translations[legL], 0f)
-        assertVec3Near(s.model.nodes[legR].restTranslation, s.translations[legR], 0f)
+        assertVec3Near(s.model.nodes[legL].restTranslation, s.translationAt(legL), 0f)
+        assertVec3Near(s.model.nodes[legR].restTranslation, s.translationAt(legR), 0f)
     }
 
     /** 停止动画后所有轨道淡出,输出收敛到静止姿态。 */
@@ -742,10 +744,10 @@ class PoseTests {
         val body = s.model.joint("Body")!!
         assertVec3Near(
             s.model.nodes[body].restTranslation,
-            s.translations[body],
+            s.translationAt(body),
             0.001f,
         )
-        val capeE = capeEuler(flipQuat(s.rotations[s.model.joint("Cape")!!]))
+        val capeE = capeEuler(flipQuat(s.rotationAt(s.model.joint("Cape")!!)))
         assertTrue(abs(capeE.x - PI.toFloat() * 0.06f) < 0.01f)
     }
 
@@ -759,7 +761,7 @@ class PoseTests {
         var maxX = 0f
         for (i in 0 until 1200) {
             s.update(view, i / 60f, 1f / 60f)
-            val x = eulerX(s.rotations[head])
+            val x = eulerX(s.rotationAt(head))
             maxX = maxOf(maxX, abs(x))
         }
         // skinview3d 行走头部摆幅 ±0.1 弧度

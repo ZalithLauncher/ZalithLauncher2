@@ -329,11 +329,21 @@ class ModelDataTests {
         val capes = data.drawList.count { materialIsCape(data.materials[it.material].name) }
         assertEquals(1, capes)
         // 外层组：6 个 Layer 网格（帽/身/双臂/双腿外层）
-        val layers = data.drawList.count { it.layer }
+        val layers = data.drawList.count { it.kind == ItemKind.LAYER }
         assertEquals(6, layers)
         // 先序：首项是头部基础网格（树中第一个带网格节点为 Head_2）
-        assertEquals(false, data.drawList[0].layer)
+        assertEquals(ItemKind.BASE, data.drawList[0].kind)
         assertEquals("Head_2", data.nodes[data.drawList[0].node].name)
+    }
+
+    /** 解析期 ItemKind 判定：披风材质网格为 CAPE，"_Layer" 节点为 LAYER，其余为 BASE。 */
+    @Test
+    fun itemKindsAreResolvedAtParseTime() {
+        val data = ModelCache.builtinData(ArmModel.Classic)
+        val kinds = data.drawList.groupingBy { it.kind }.eachCount()
+        assertEquals(1, kinds.getValue(ItemKind.CAPE))
+        assertEquals(6, kinds.getValue(ItemKind.LAYER))
+        assertEquals(data.drawList.size - 7, kinds.getValue(ItemKind.BASE))
     }
 
     @Test

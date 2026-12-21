@@ -32,41 +32,111 @@ internal const val INTERACT_DURATION: Float = 0.5f
 /** 剪辑时长（秒）：均匀网格按键数推算，一般时间轴取末值。 */
 internal fun clipDuration(clip: RuntimeClip): Float = clip.duration
 
-/** 在均匀时间网格上定位相邻旋转键并进行球面插值。 */
-private fun sampleRotationUniform(keys: List<Quat>, fps: Float, t: Float): Quat {
+/** 在均匀时间网格上定位相邻旋转键并进行球面插值，直写数组槽（零分配）。 */
+private fun sampleRotationUniform(
+    keys: List<Quat>,
+    fps: Float,
+    t: Float,
+    out: FloatArray,
+    offset: Int,
+) {
     val frame = max(t * fps, 0f)
     val last = keys.size - 1
-    if (last == 0) return keys[0]
+    if (last == 0) {
+        out[offset] = keys[0].x
+        out[offset + 1] = keys[0].y
+        out[offset + 2] = keys[0].z
+        out[offset + 3] = keys[0].w
+        return
+    }
     val index = min(frame.toInt(), last - 1)
     val frac = (frame - index).coerceIn(0f, 1f)
-    return keys[index].slerp(keys[index + 1], frac)
+    out[offset] = keys[index].x
+    out[offset + 1] = keys[index].y
+    out[offset + 2] = keys[index].z
+    out[offset + 3] = keys[index].w
+    slerpInto(
+        out, offset,
+        floatArrayOf(
+            keys[index + 1].x, keys[index + 1].y,
+            keys[index + 1].z, keys[index + 1].w,
+        ),
+        0, frac,
+    )
 }
 
-/** 一般时间轴采样：对分查找所在区间后线性插值。 */
-private fun sampleRotationGeneral(keys: List<Quat>, times: FloatArray, t: Float): Quat {
-    if (keys.size == 1) return keys[0]
+/** 一般时间轴采样：对分查找所在区间后线性插值，直写数组槽（零分配）。 */
+private fun sampleRotationGeneral(
+    keys: List<Quat>,
+    times: FloatArray,
+    t: Float,
+    out: FloatArray,
+    offset: Int,
+) {
+    if (keys.size == 1) {
+        out[offset] = keys[0].x
+        out[offset + 1] = keys[0].y
+        out[offset + 2] = keys[0].z
+        out[offset + 3] = keys[0].w
+        return
+    }
     val (a, b) = bracket(times, t)
-    return keys[a].slerp(keys[b], fracBetween(times, a, b, t))
+    out[offset] = keys[a].x
+    out[offset + 1] = keys[a].y
+    out[offset + 2] = keys[a].z
+    out[offset + 3] = keys[a].w
+    slerpInto(
+        out, offset,
+        floatArrayOf(keys[b].x, keys[b].y, keys[b].z, keys[b].w),
+        0, fracBetween(times, a, b, t),
+    )
 }
 
-private fun sampleTranslationUniform(keys: FloatArray, fps: Float, t: Float): Vec3 {
+private fun sampleTranslationUniform(
+    keys: FloatArray,
+    fps: Float,
+    t: Float,
+    out: FloatArray,
+    offset: Int,
+) {
     val count = keys.size / 3
     val frame = max(t * fps, 0f)
     val last = count - 1
-    if (last == 0) return Vec3(keys[0], keys[1], keys[2])
+    if (last == 0) {
+        out[offset] = keys[0]
+        out[offset + 1] = keys[1]
+        out[offset + 2] = keys[2]
+        return
+    }
     val index = min(frame.toInt(), last - 1)
     val frac = (frame - index).coerceIn(0f, 1f)
-    val a = Vec3(keys[index * 3], keys[index * 3 + 1], keys[index * 3 + 2])
-    val b = Vec3(keys[(index + 1) * 3], keys[(index + 1) * 3 + 1], keys[(index + 1) * 3 + 2])
-    return a.lerp(b, frac)
+    for (k in 0 until 3) {
+        val a = keys[index * 3 + k]
+        val b = keys[(index + 1) * 3 + k]
+        out[offset + k] = a + (b - a) * frac
+    }
 }
 
-private fun sampleTranslationGeneral(keys: FloatArray, times: FloatArray, t: Float): Vec3 {
-    if (keys.size == 3) return Vec3(keys[0], keys[1], keys[2])
+private fun sampleTranslationGeneral(
+    keys: FloatArray,
+    times: FloatArray,
+    t: Float,
+    out: FloatArray,
+    offset: Int,
+) {
+    if (keys.size == 3) {
+        out[offset] = keys[0]
+        out[offset + 1] = keys[1]
+        out[offset + 2] = keys[2]
+        return
+    }
     val (a, b) = bracket(times, t)
-    val va = Vec3(keys[a * 3], keys[a * 3 + 1], keys[a * 3 + 2])
-    val vb = Vec3(keys[b * 3], keys[b * 3 + 1], keys[b * 3 + 2])
-    return va.lerp(vb, fracBetween(times, a, b, t))
+    val frac = fracBetween(times, a, b, t)
+    for (k in 0 until 3) {
+        val va = keys[a * 3 + k]
+        val vb = keys[b * 3 + k]
+        out[offset + k] = va + (vb - va) * frac
+    }
 }
 
 /** 找到 t 所在区间的两个键下标（夹取到端点）。 */
@@ -93,16 +163,24 @@ internal fun sampleInto(data: ModelData, clip: RuntimeClip, t: Float, snap: Node
     snap.resetRest(data)
     for ((node, channel) in clip.channels) {
         if (channel.rotation.isNotEmpty()) {
-            snap.rotations[node] = when (val times = channel.rotationTimes) {
-                is Gltf.Times.Uniform -> sampleRotationUniform(channel.rotation, times.fps, t)
-                is Gltf.Times.General -> sampleRotationGeneral(channel.rotation, times.times, t)
+            when (val times = channel.rotationTimes) {
+                is Gltf.Times.Uniform -> sampleRotationUniform(
+                    channel.rotation, times.fps, t, snap.rotations, node * 4,
+                )
+                is Gltf.Times.General -> sampleRotationGeneral(
+                    channel.rotation, times.times, t, snap.rotations, node * 4,
+                )
                 null -> continue
             }
         }
         if (channel.translation.isNotEmpty()) {
-            snap.translations[node] = when (val times = channel.translationTimes) {
-                is Gltf.Times.Uniform -> sampleTranslationUniform(channel.translation, times.fps, t)
-                is Gltf.Times.General -> sampleTranslationGeneral(channel.translation, times.times, t)
+            when (val times = channel.translationTimes) {
+                is Gltf.Times.Uniform -> sampleTranslationUniform(
+                    channel.translation, times.fps, t, snap.translations, node * 3,
+                )
+                is Gltf.Times.General -> sampleTranslationGeneral(
+                    channel.translation, times.times, t, snap.translations, node * 3,
+                )
                 null -> continue
             }
         }
@@ -122,6 +200,14 @@ internal fun capeEuler(q: Quat): Vec2 {
 /** 披风欧拉回组成节点局部四元数（行走/静止的程序化披风）。 */
 internal fun capeQuat(x: Float, z: Float): Quat =
     flipQuat(rotation(x, PI.toFloat(), z))
+
+/** [capeQuat] 的直写变体：写入数组槽，零分配。 */
+internal fun capeQuatInto(x: Float, z: Float, out: FloatArray, offset: Int) {
+    rotationInto(x, PI.toFloat(), z, out, offset)
+    // flipQuat：(x, y, z, w) → (−x, y, −z, w)
+    out[offset] = -out[offset]
+    out[offset + 2] = -out[offset + 2]
+}
 
 /** xorshift64：Kotlin 的 Long 位移需用无符号右移对齐 Rust u64 语义。 */
 internal fun nextRand(state: LongArray): Long {

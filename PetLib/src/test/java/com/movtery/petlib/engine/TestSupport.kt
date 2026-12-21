@@ -75,6 +75,26 @@ fun solidPng(width: Int, height: Int, rgba: IntArray): ByteArray {
 /** 2×2 纯色 PNG（RGBA），供道具模型内嵌纹理测试。 */
 fun tinyPng(r: Int, g: Int, b: Int): ByteArray = solidPng(2, 2, intArrayOf(r, g, b, 255))
 
+/** 把 RGBA 图像编码为 PNG 字节，供测试构造带半透明区域的皮肤。 */
+fun encodePng(image: RgbaImage): ByteArray {
+    val buffered = java.awt.image.BufferedImage(
+        image.width, image.height, java.awt.image.BufferedImage.TYPE_INT_ARGB,
+    )
+    for (y in 0 until image.height) {
+        for (x in 0 until image.width) {
+            val base = image.index(x, y)
+            val r = image.pixels[base].toInt() and 0xFF
+            val g = image.pixels[base + 1].toInt() and 0xFF
+            val b = image.pixels[base + 2].toInt() and 0xFF
+            val a = image.pixels[base + 3].toInt() and 0xFF
+            buffered.setRGB(x, y, (a shl 24) or (r shl 16) or (g shl 8) or b)
+        }
+    }
+    val out = java.io.ByteArrayOutputStream()
+    ImageIO.write(buffered, "png", out)
+    return out.toByteArray()
+}
+
 /** 测试用的标准皮肤 PNG。 */
 fun skinPng(): ByteArray = solidPng(64, 64, intArrayOf(255, 0, 0, 255))
 

@@ -20,6 +20,7 @@ package com.movtery.petlib.engine
 
 import kotlin.math.abs
 import kotlin.math.acos
+import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.sqrt
 
@@ -322,6 +323,61 @@ fun roundHalfAway(v: Double): Long {
 fun floatToUInt(v: Float): Int = when {
     v.isNaN() || v < 0f -> 0
     else -> v.toInt()
+}
+
+/** 四元数 slerp 直写到数组槽：与 [Quat.slerp] 同规则（负点积翻转、
+ * 近平行回退），两个数组槽之间零分配。 */
+fun slerpInto(out: FloatArray, outOffset: Int, incoming: FloatArray, inOffset: Int, t: Float) {
+    var ax = out[outOffset]
+    var ay = out[outOffset + 1]
+    var az = out[outOffset + 2]
+    var aw = out[outOffset + 3]
+    val bx = incoming[inOffset]
+    val by = incoming[inOffset + 1]
+    val bz = incoming[inOffset + 2]
+    val bw = incoming[inOffset + 3]
+    var dot = ax * bx + ay * by + az * bz + aw * bw
+    if (dot < 0f) {
+        ax = -ax
+        ay = -ay
+        az = -az
+        aw = -aw
+        dot = -dot
+    }
+    val (wa, wb) = if (dot > 0.9995f) (1f - t) to t else {
+        val angle = acos(dot.coerceIn(-1f, 1f))
+        val theta = angle * t
+        (sin(angle - theta) / sin(angle)) to (sin(theta) / sin(angle))
+    }
+    val x = ax * wa + bx * wb
+    val y = ay * wa + by * wb
+    val z = az * wa + bz * wb
+    val w = aw * wa + bw * wb
+    val len = sqrt(x * x + y * y + z * z + w * w)
+    out[outOffset] = x / len
+    out[outOffset + 1] = y / len
+    out[outOffset + 2] = z / len
+    out[outOffset + 3] = w / len
+}
+
+/** 欧拉角（弧度，XYZ 序）转四元数直写到数组槽，零分配。
+ * 与 [Quat.fromEulerXYZ] 数值一致。 */
+fun rotationInto(x: Float, y: Float, z: Float, out: FloatArray, offset: Int) {
+    val sx = sin(x * 0.5f)
+    val cx = cos(x * 0.5f)
+    val sy = sin(y * 0.5f)
+    val cy = cos(y * 0.5f)
+    val sz = sin(z * 0.5f)
+    val cz = cos(z * 0.5f)
+    // (Rx · Ry) · Rz
+    val ax2 = sx * cy
+    val ay2 = cx * sy
+    val az2 = sx * sy
+    val aw2 = cx * cy
+    out[offset] = ax2 * cz + ay2 * sz
+    out[offset + 1] = ay2 * cz - ax2 * sz
+    out[offset + 2] = aw2 * sz + az2 * cz
+    out[offset + 3] = aw2 * cz - az2 * sz
 }
 
 private const val PI_F32 = kotlin.math.PI.toFloat()

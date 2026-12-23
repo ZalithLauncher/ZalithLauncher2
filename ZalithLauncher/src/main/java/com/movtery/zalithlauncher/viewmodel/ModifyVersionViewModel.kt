@@ -51,6 +51,7 @@ import com.google.gson.JsonSyntaxException
 import com.movtery.zalithlauncher.R
 import com.movtery.zalithlauncher.coroutine.TaskFlowType
 import com.movtery.zalithlauncher.coroutine.TaskSystem
+import com.movtery.zalithlauncher.coroutine.containsTarget
 import com.movtery.zalithlauncher.game.addons.modloader.ModLoader
 import com.movtery.zalithlauncher.game.download.game.GameDownloadInfo
 import com.movtery.zalithlauncher.game.download.game.GameInstaller
@@ -74,6 +75,7 @@ import com.movtery.zalithlauncher.ui.components.fadeEdge
 import com.movtery.zalithlauncher.ui.components.rememberDialogMaxHeight
 import com.movtery.zalithlauncher.ui.components.verticalScrollWithBar
 import com.movtery.zalithlauncher.ui.screens.content.elements.isFilenameInvalid
+import com.movtery.zalithlauncher.ui.screens.content.elements.rememberInstallTargets
 import com.movtery.zalithlauncher.ui.screens.content.home.version.VersionCardManager
 import com.movtery.zalithlauncher.ui.theme.cardColor
 import com.movtery.zalithlauncher.ui.theme.onCardColor
@@ -287,14 +289,20 @@ fun ModifyVersionOperation(
 
             val emptyError = stringResource(R.string.generic_cannot_empty)
             val existsError = stringResource(R.string.versions_manage_install_exists)
+            val installTargetError = stringResource(R.string.versions_manage_install_target_occupied)
 
             val filenameInvalidMessage = key(nameValue) {
                 isFilenameInvalid(nameValue)
             }
-            val nameConflict = remember(nameValue, payload) {
+            val installTargets by rememberInstallTargets()
+            val nameConflict = remember(nameValue, payload, installTargets) {
                 nameValue != payload.currentVersionName && isVersionExists(nameValue, true)
             }
-            val nameValid = nameValue.isNotEmpty() && filenameInvalidMessage == null && !nameConflict
+            val isInstallTarget = remember(nameValue, payload, installTargets) {
+                nameValue != payload.currentVersionName &&
+                        installTargets.containsTarget(File(payload.currentVersion.getVersionsFolder()), nameValue)
+            }
+            val nameValid = nameValue.isNotEmpty() && filenameInvalidMessage == null && !nameConflict && !isInstallTarget
 
             AppDialog(
                 onDismissRequest = { changeOperation(ModifyOperation.None) },
@@ -355,7 +363,7 @@ fun ModifyVersionOperation(
                                         Text(
                                             text = if (!nameValid) {
                                                 filenameInvalidMessage
-                                                    ?: (if (nameConflict) existsError else emptyError)
+                                                    ?: (if (nameConflict) existsError else if (isInstallTarget) installTargetError else emptyError)
                                             } else {
                                                 stringResource(R.string.versions_modify_name_tip)
                                             }

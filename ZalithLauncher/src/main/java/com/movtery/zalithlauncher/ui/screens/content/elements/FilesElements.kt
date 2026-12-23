@@ -39,6 +39,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.movtery.zalithlauncher.R
+import com.movtery.zalithlauncher.coroutine.TaskSystem
+import com.movtery.zalithlauncher.game.path.getVersionsHome
 import com.movtery.zalithlauncher.game.version.installed.VersionsManager
 import com.movtery.zalithlauncher.ui.AndroidStringText
 import com.movtery.zalithlauncher.ui.androidText
@@ -172,7 +174,7 @@ fun InvalidFilenameException.getInvalidSummaryText(): AndroidStringText = when {
 
 /**
  * 校验新版本名称是否合法，可在非 Composable 环境使用：
- * 非空、文件名合法、不与已有版本重名
+ * 非空、文件名合法、不与已有版本重名、不占用正在安装的目标版本名称
  * @return 名称非法时返回对应的错误文本，合法时返回 null
  */
 fun getVersionNameInvalidText(name: String): AndroidStringText? {
@@ -182,7 +184,12 @@ fun getVersionNameInvalidText(name: String): AndroidStringText? {
     } catch (e: InvalidFilenameException) {
         return e.getInvalidSummaryText()
     }
-    return if (VersionsManager.isVersionExists(name, true)) {
-        androidText(R.string.versions_manage_install_exists)
-    } else null
+    if (VersionsManager.isVersionExists(name, true)) {
+        return androidText(R.string.versions_manage_install_exists)
+    }
+    // 名称被当前正在进行的安装任务占用
+    if (TaskSystem.isInstallingTarget(File(getVersionsHome()), name)) {
+        return androidText(R.string.versions_manage_install_target_occupied)
+    }
+    return null
 }

@@ -37,5 +37,29 @@ sealed interface TaskFlowInfo {
          * 目标版本文件夹的完整路径
          */
         val versionFolder: File get() = File(installDir, versionFolderName)
+
+        /**
+         * 判断给定的安装目录与版本文件夹名称，是否正是本安装目标
+         */
+        fun matches(installDir: File, versionFolderName: String): Boolean {
+            return this.versionFolderName == versionFolderName &&
+                    this.installDir.isSameDirectoryAs(installDir)
+        }
     }
 }
+
+/**
+ * 在目标安装信息集合中，判断指定的安装目录与版本文件夹名称是否命中其中任意一项
+ */
+fun Set<TaskFlowInfo.InstallTarget>.containsTarget(installDir: File, versionFolderName: String): Boolean =
+    any { it.matches(installDir, versionFolderName) }
+
+/**
+ * 判断两个文件路径是否指向同一个目录
+ */
+private fun File.isSameDirectoryAs(other: File): Boolean =
+    runCatching {
+        canonicalFile == other.canonicalFile
+    }.getOrElse {
+        absoluteFile == other.absoluteFile
+    }

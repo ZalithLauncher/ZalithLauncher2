@@ -666,6 +666,7 @@
     <string name="versions_manage_category_modloader">可安裝模組</string>
     <string name="versions_manage_pin">置頂</string>
     <string name="versions_manage_install_exists">此名稱的版本已存在！</string>
+    <string name="versions_manage_install_target_occupied">該名稱正在被正在進行的安裝任務使用！</string>
     <string name="versions_modify_version">修改版本</string>
     <string name="versions_modify_start">開始修改</string>
     <string name="versions_modify_select_mc">選擇 Minecraft 版本</string>

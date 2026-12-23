@@ -126,13 +126,31 @@ class TaskFlowExecutor(
             return@withContext
         }
 
-        try {
-            runPhases(onComplete = onComplete, onError = onError, onCancel = onCancel)
-        } finally {
-            // 任务流无论以何种方式结束，都注销注册
+        // 任务流进入终态回调前先注销注册
+        val unregister = {
             if (flowRegistration != null) {
                 TaskSystem.unregisterFlow(uuid)
             }
+        }
+
+        try {
+            runPhases(
+                onComplete = {
+                    unregister()
+                    onComplete()
+                },
+                onError = {
+                    unregister()
+                    onError(it)
+                },
+                onCancel = {
+                    unregister()
+                    onCancel()
+                }
+            )
+        } finally {
+            // 任务流无论以何种方式结束，都注销注册
+            unregister()
         }
     }
 

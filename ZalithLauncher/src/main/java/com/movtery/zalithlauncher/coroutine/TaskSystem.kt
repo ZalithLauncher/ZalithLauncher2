@@ -21,14 +21,20 @@ package com.movtery.zalithlauncher.coroutine
 import com.movtery.zalithlauncher.keepalive.TaskKeepAlive
 import com.movtery.zalithlauncher.ui.AndroidStringText
 import com.movtery.zalithlauncher.utils.network.isInterruptedIOException
+import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -86,6 +92,33 @@ object TaskSystem {
     fun setFlowHidden(id: String, hidden: Boolean) {
         _taskFlowsFlow.value.find { it.id == id }?.updateHidden(hidden)
     }
+
+    /**
+     * 当前所有任务流记录的目标安装信息集合
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val installTargetsFlow: Flow<Set<TaskFlowInfo.InstallTarget>> = taskFlowsFlow.flatMapLatest { flows ->
+        val infoFlows = flows.map { it.info }
+        if (infoFlows.isEmpty()) {
+            flowOf(emptySet())
+        } else {
+            combine(infoFlows) { infos ->
+                infos.mapNotNullTo(mutableSetOf()) { it as? TaskFlowInfo.InstallTarget }
+            }
+        }
+    }
+
+    /**
+     * @return 当前所有任务流记录的目标安装信息集合
+     */
+    fun getInstallTargets(): Set<TaskFlowInfo.InstallTarget> =
+        _taskFlowsFlow.value.mapNotNullTo(mutableSetOf()) { it.info.value as? TaskFlowInfo.InstallTarget }
+
+    /**
+     * 判断指定安装目录下、指定名称的版本文件夹，是否正是当前某个任务流正在安装的目标版本
+     */
+    fun isInstallingTarget(installDir: File, versionFolderName: String): Boolean =
+        getInstallTargets().containsTarget(installDir, versionFolderName)
 
     private val _textInputRequest = MutableStateFlow<TextInputRequest?>(null)
     /**

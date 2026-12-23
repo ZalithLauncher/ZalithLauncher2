@@ -25,10 +25,16 @@ import com.movtery.zalithlauncher.path.PathManager
 import com.movtery.zalithlauncher.utils.file.child
 import com.movtery.zalithlauncher.utils.file.ensureDirectory
 import com.movtery.zalithlauncher.utils.file.ensureParentDirectory
+import com.movtery.zalithlauncher.utils.file.resolveInside
 import com.movtery.zalithlauncher.utils.logging.Logger
 import com.movtery.zalithlauncher.utils.math.findNearestPositive
 import com.movtery.zalithlauncher.utils.string.compareVersion
 import com.movtery.zalithlauncher.utils.string.extractUntilCharacter
+import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
+import java.io.InputStream
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -36,11 +42,6 @@ import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
 import org.apache.commons.compress.compressors.xz.XZCompressorInputStream
 import org.apache.commons.io.FileUtils
 import org.apache.commons.io.IOUtils
-import java.io.File
-import java.io.FileOutputStream
-import java.io.IOException
-import java.io.InputStream
-import java.util.concurrent.ConcurrentHashMap
 
 private const val TAG = "RuntimesManager"
 
@@ -322,14 +323,30 @@ object RuntimesManager {
                 val tarEntryName = tarEntry.name
                 updateProgress(R.string.generic_unpacking, arrayOf(tarEntryName))
 
-                val destPath = File(dest, tarEntryName).ensureParentDirectory()
+                //防止路径穿越
+                val rawPath = File(dest, tarEntryName)
+                val destPath = rawPath.resolveInside(dest)
+                if (destPath == null) {
+                    Logger.warning(TAG, "Skipped tar entry outside destination: $tarEntryName")
+                    return@forEach
+                }
+                destPath.ensureParentDirectory()
 
                 when {
                     tarEntry.isSymbolicLink -> try {
-                        if (destPath.exists()) destPath.delete()
-                        Os.symlink(tarEntry.linkName, destPath.absolutePath)
+                        //符号链接目标解析后也必须在 dest 内，包内相对链接不受影响
+                        val linkFile = File(tarEntry.linkName)
+                        val linkTarget = if (linkFile.isAbsolute) linkFile
+                        else File(destPath.parentFile, tarEntry.linkName)
+                        if (linkTarget.resolveInside(dest) == null) {
+                            Logger.warning(TAG, "Skipped symbolic link outside destination: $tarEntryName -> ${tarEntry.linkName}")
+                        } else {
+                            //链接要落在条目名指定的原始位置，不能替换成解析后的规范路径
+                            if (rawPath.exists()) rawPath.delete()
+                            Os.symlink(tarEntry.linkName, rawPath.absolutePath)
+                        }
                     } catch (e: Throwable) {
-                        Logger.warning(TAG, "Failed to create symbolic link: ${destPath.absolutePath} -> ${tarEntry.linkName} (${e.message})")
+                        Logger.warning(TAG, "Failed to create symbolic link: ${rawPath.absolutePath} -> ${tarEntry.linkName} (${e.message})")
                     }
 
                     tarEntry.isDirectory -> destPath.ensureDirectory()

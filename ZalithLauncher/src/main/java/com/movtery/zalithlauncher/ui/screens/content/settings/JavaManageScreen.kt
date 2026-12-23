@@ -93,7 +93,9 @@ import com.movtery.zalithlauncher.ui.theme.onCardColor
 import com.movtery.zalithlauncher.ui.theme.onItemColor
 import com.movtery.zalithlauncher.utils.animation.getAnimateTween
 import com.movtery.zalithlauncher.utils.device.Architecture
+import com.movtery.zalithlauncher.utils.file.InvalidFilenameException
 import com.movtery.zalithlauncher.utils.file.checkExtensionOrThrow
+import com.movtery.zalithlauncher.utils.file.checkFilenameValidity
 import com.movtery.zalithlauncher.utils.string.getMessageOrToString
 import com.movtery.zalithlauncher.utils.string.throwableToString
 import com.movtery.zalithlauncher.viewmodel.ErrorViewModel
@@ -318,6 +320,12 @@ private fun progressRuntimeUri(
 
     val name = context.getFileName(uri) ?: run {
         showError(message = androidText(R.string.multirt_runtime_import_failed_file_name))
+        return
+    }
+    try {
+        checkFilenameValidity(name)
+    } catch (e: InvalidFilenameException) {
+        showError(message = androidText(e.getMessageOrToString()))
         return
     }
     TaskSystem.submitTask(

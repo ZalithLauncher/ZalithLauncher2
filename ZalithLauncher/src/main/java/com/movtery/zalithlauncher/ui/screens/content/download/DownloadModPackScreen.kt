@@ -31,9 +31,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -41,13 +39,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.entryProvider
 import com.google.gson.JsonSyntaxException
 import com.movtery.zalithlauncher.R
+import com.movtery.zalithlauncher.coroutine.TaskFlowType
+import com.movtery.zalithlauncher.coroutine.TaskSystem
 import com.movtery.zalithlauncher.game.download.addon.platform.PlatformClasses
 import com.movtery.zalithlauncher.game.download.addon.platform.PlatformVersion
 import com.movtery.zalithlauncher.game.download.jvm_server.JvmCrashException
@@ -57,11 +55,11 @@ import com.movtery.zalithlauncher.game.download.modpack.install.ModPackInstaller
 import com.movtery.zalithlauncher.game.version.download.DownloadFailedException
 import com.movtery.zalithlauncher.game.version.installed.VersionsManager
 import com.movtery.zalithlauncher.notification.NotificationManager
+import com.movtery.zalithlauncher.ui.androidText
 import com.movtery.zalithlauncher.ui.components.AppAlertDialog
 import com.movtery.zalithlauncher.ui.components.MarqueeText
 import com.movtery.zalithlauncher.ui.components.NotificationCheck
 import com.movtery.zalithlauncher.ui.components.SimpleAlertDialog
-import com.movtery.zalithlauncher.ui.components.SimpleEditDialog
 import com.movtery.zalithlauncher.ui.components.fadeEdge
 import com.movtery.zalithlauncher.ui.components.verticalScrollWithBar
 import com.movtery.zalithlauncher.ui.screens.NestedNavDisplay
@@ -70,20 +68,18 @@ import com.movtery.zalithlauncher.ui.screens.NormalNavKey
 import com.movtery.zalithlauncher.ui.screens.TitledNavKey
 import com.movtery.zalithlauncher.ui.screens.content.download.addon.download.DownloadAddonScreen
 import com.movtery.zalithlauncher.ui.screens.content.download.addon.search.SearchModPackScreen
-import com.movtery.zalithlauncher.ui.screens.content.elements.TitleTaskFlowDialog
-import com.movtery.zalithlauncher.ui.screens.content.elements.isFilenameInvalid
+import com.movtery.zalithlauncher.ui.screens.content.elements.getVersionNameInvalidText
 import com.movtery.zalithlauncher.ui.screens.navigateTo
 import com.movtery.zalithlauncher.ui.screens.onBack
 import com.movtery.zalithlauncher.ui.screens.rememberTransitionSpec
 import com.movtery.zalithlauncher.utils.logging.Logger
+import com.movtery.zalithlauncher.utils.toastIfConflictingFlow
 import com.movtery.zalithlauncher.viewmodel.ConfirmMobileDataOperation
 import com.movtery.zalithlauncher.viewmodel.EventViewModel
 import com.movtery.zalithlauncher.viewmodel.ModpackConfirmUseMobileDataOperation
 import com.movtery.zalithlauncher.viewmodel.ModpackImportViewModel
 import com.movtery.zalithlauncher.viewmodel.sendKeepScreen
 import io.ktor.client.plugins.HttpRequestTimeoutException
-import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlinx.serialization.SerializationException
 import java.net.ConnectException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
@@ -91,6 +87,9 @@ import java.nio.channels.UnresolvedAddressException
 import java.util.concurrent.TimeoutException
 import kotlin.coroutines.Continuation
 import kotlin.coroutines.resume
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.serialization.SerializationException
 
 /** 整合包安装状态操作 */
 private sealed interface ModPackInstallOperation {
@@ -107,44 +106,34 @@ private sealed interface ModPackInstallOperation {
     data object Success : ModPackInstallOperation
 }
 
-/** 整合包版本名称自定义状态操作 */
-private sealed interface VersionNameOperation {
-    data object None : VersionNameOperation
-    /** 等待用户输入版本名称 */
-    data class Waiting(val info: ModPackInfo) : VersionNameOperation
-}
-
 private class ModPackViewModel: ViewModel() {
     var installOperation by mutableStateOf<ModPackInstallOperation>(ModPackInstallOperation.None)
-    var versionNameOperation by mutableStateOf<VersionNameOperation>(VersionNameOperation.None)
     var confirmMobileDataOperation by mutableStateOf<ConfirmMobileDataOperation>(ConfirmMobileDataOperation.None)
 
-    //等待用户输入版本名称相关
-    private var versionNameContinuation: (Continuation<String>)? = null
-    suspend fun waitForVersionName(modPackInfo: ModPackInfo): String {
-        return suspendCancellableCoroutine { cont ->
-            versionNameContinuation = cont
-            versionNameOperation = VersionNameOperation.Waiting(modPackInfo)
-        }
-    }
+    private var cleared = false
 
     /**
-     * 用户确认输入版本名称
+     * 等待用户在全局文本输入对话框中输入版本名称
      */
-    fun confirmVersionName(name: String) {
-        //恢复continuation
-        versionNameContinuation?.resume(name)
-        versionNameContinuation = null
-        versionNameOperation = VersionNameOperation.None
+    suspend fun waitForVersionName(modPackInfo: ModPackInfo): String {
+        return TaskSystem.awaitTextInput(
+            title = androidText(R.string.download_install_input_version_name_title),
+            initialValue = modPackInfo.name,
+            validator = { name -> getVersionNameInvalidText(name) }
+        )
     }
-
 
     //警告使用移动网络相关
     private var confirmMobileData : (Continuation<Boolean>)? = null
     suspend fun waitForConfirmMobileData(): Boolean {
+        if (cleared) throw CancellationException()
         return suspendCancellableCoroutine { cont ->
             confirmMobileData = cont
             confirmMobileDataOperation = ConfirmMobileDataOperation.Waiting
+            cont.invokeOnCancellation {
+                confirmMobileData = null
+                confirmMobileDataOperation = ConfirmMobileDataOperation.None
+            }
         }
     }
 
@@ -158,11 +147,6 @@ private class ModPackViewModel: ViewModel() {
         confirmMobileDataOperation = ConfirmMobileDataOperation.None
     }
 
-    /**
-     * 整合包安装器
-     */
-    var installer by mutableStateOf<ModPackInstaller?>(null)
-
     fun install(
         context: Context,
         version: PlatformVersion,
@@ -170,29 +154,28 @@ private class ModPackViewModel: ViewModel() {
         onStart: () -> Unit = {},
         onStop: () -> Unit = {},
     ) {
+        if (TaskSystem.toastIfConflictingFlow(context, TaskFlowType.GAME_INSTALL)) return
         installOperation = ModPackInstallOperation.Install
-        installer = ModPackInstaller(
+        ModPackInstaller(
             context = context,
             version = version,
             iconUrl = iconUrl,
-            scope = viewModelScope,
+            scope = TaskSystem.applicationScope,
             waitForVersionName = ::waitForVersionName,
             waitForConfirmMobileData = ::waitForConfirmMobileData
         ).also {
             it.installModPack(
                 onInstalled = { version ->
-                    installer = null
                     VersionsManager.refresh("[Modpack] ModPackInstaller.onInstalled", version)
                     installOperation = ModPackInstallOperation.Success
                     onStop()
                 },
                 onCancelled = {
-                    installer = null
                     installOperation = ModPackInstallOperation.None
+                    confirmMobileDataOperation = ConfirmMobileDataOperation.None
                     onStop()
                 },
                 onError = { th ->
-                    installer = null
                     installOperation = ModPackInstallOperation.Error(th)
                     onStop()
                 }
@@ -201,16 +184,10 @@ private class ModPackViewModel: ViewModel() {
         onStart()
     }
 
-    fun cancel() {
-        installer?.cancelInstall()
-        installer = null
-        installOperation = ModPackInstallOperation.None
-        versionNameOperation = VersionNameOperation.None
-        confirmMobileDataOperation = ConfirmMobileDataOperation.None
-    }
-
     override fun onCleared() {
-        cancel()
+        cleared = true
+        confirmMobileData?.resumeWith(Result.failure(CancellationException()))
+        confirmMobileData = null
     }
 }
 
@@ -247,7 +224,6 @@ fun DownloadModPackScreen(
     ModPackInstallOperation(
         operation = viewModel.installOperation,
         updateOperation = { viewModel.installOperation = it },
-        installer = viewModel.installer,
         onInstall = { version, iconUrl ->
             viewModel.install(
                 context = context,
@@ -260,21 +236,6 @@ fun DownloadModPackScreen(
                     eventViewModel.sendKeepScreen(false)
                 }
             )
-        },
-        onCancel = {
-            viewModel.cancel()
-            eventViewModel.sendKeepScreen(false)
-        }
-    )
-
-    //用户确认版本名称 操作流程
-    VersionNameOperation(
-        operation = viewModel.versionNameOperation,
-        onConfirmVersionName = { name ->
-            viewModel.confirmVersionName(name)
-        },
-        onCancel = {
-            viewModel.cancel()
         }
     )
 
@@ -323,6 +284,7 @@ fun DownloadModPackScreen(
                         key = addonKey,
                         eventViewModel = eventViewModel,
                         onItemClicked = { _, version, iconUrl, _ ->
+                            if (TaskSystem.toastIfConflictingFlow(context, TaskFlowType.GAME_INSTALL)) return@DownloadAddonScreen
                             if (viewModel.installOperation !is ModPackInstallOperation.None) {
                                 //不是待安装状态，拒绝此次安装
                                 return@DownloadAddonScreen
@@ -347,9 +309,7 @@ fun DownloadModPackScreen(
 private fun ModPackInstallOperation(
     operation: ModPackInstallOperation,
     updateOperation: (ModPackInstallOperation) -> Unit,
-    installer: ModPackInstaller?,
-    onInstall: (PlatformVersion, iconUrl: String?) -> Unit,
-    onCancel: () -> Unit
+    onInstall: (PlatformVersion, iconUrl: String?) -> Unit
 ) {
     when (operation) {
         is ModPackInstallOperation.None -> {}
@@ -392,24 +352,7 @@ private fun ModPackInstallOperation(
                 }
             )
         }
-        is ModPackInstallOperation.Install -> {
-            if (installer != null) {
-                val tasks = installer.tasksFlow.collectAsStateWithLifecycle()
-                val installLog = installer.logOutput.collectAsStateWithLifecycle()
-                if (tasks.value.isNotEmpty()) {
-                    //安装整合包流程对话框
-                    TitleTaskFlowDialog(
-                        title = stringResource(R.string.download_modpack_install_title),
-                        tasks = tasks.value,
-                        onCancel = {
-                            onCancel()
-                            updateOperation(ModPackInstallOperation.None)
-                        },
-                        logOutput = installLog.value
-                    )
-                }
-            }
-        }
+        is ModPackInstallOperation.Install -> {}
         is ModPackInstallOperation.Error -> {
             val th = operation.th
             Logger.error("InstallModpack", "Failed to download the game!", th)
@@ -461,69 +404,4 @@ private fun ModPackInstallOperation(
             }
         }
     }
-}
-
-@Composable
-private fun VersionNameOperation(
-    operation: VersionNameOperation,
-    onConfirmVersionName: (String) -> Unit,
-    onCancel: () -> Unit
-) {
-    when (operation) {
-        is VersionNameOperation.None -> {}
-        is VersionNameOperation.Waiting -> {
-            val modpackInfo = operation.info
-            ModpackVersionNameDialog(
-                name = modpackInfo.name,
-                onConfirmVersionName = onConfirmVersionName,
-                onCancel = onCancel
-            )
-        }
-    }
-}
-
-/**
- * 将要安装的整合包版本名称
- * @param name 预填写的整合包版本名称
- * @param onConfirmVersionName 用户输入并确认了版本名称
- * @param onCancel 用户取消了导入
- */
-@Composable
-fun ModpackVersionNameDialog(
-    name: String,
-    onConfirmVersionName: (String) -> Unit,
-    onCancel: () -> Unit,
-) {
-    var name by remember { mutableStateOf(name) }
-
-    val filenameInvalidMessage = key(name) {
-        isFilenameInvalid(name)
-    }
-
-    val isVersionExists = remember(name) {
-        VersionsManager.isVersionExists(name, true)
-    }
-    val isError = name.isEmpty() || filenameInvalidMessage != null || isVersionExists
-
-    SimpleEditDialog(
-        title = stringResource(R.string.download_install_input_version_name_title),
-        value = name,
-        onValueChange = { name = it },
-        isError = isError,
-        supportingText = {
-            when {
-                name.isEmpty() -> Text(stringResource(R.string.generic_cannot_empty))
-                filenameInvalidMessage != null -> Text(filenameInvalidMessage)
-                isVersionExists -> Text(stringResource(R.string.versions_manage_install_exists))
-            }
-        },
-        singleLine = true,
-        onDismissRequest = {},
-        onCancel = onCancel,
-        onConfirm = {
-            if (!isError) {
-                onConfirmVersionName(name)
-            }
-        }
-    )
 }

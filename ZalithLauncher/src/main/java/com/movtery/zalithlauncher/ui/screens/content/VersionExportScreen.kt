@@ -49,6 +49,8 @@ import androidx.navigation3.runtime.entryProvider
 import com.google.gson.JsonSyntaxException
 import com.movtery.zalithlauncher.BuildKeys
 import com.movtery.zalithlauncher.R
+import com.movtery.zalithlauncher.coroutine.TaskFlowType
+import com.movtery.zalithlauncher.coroutine.TaskSystem
 import com.movtery.zalithlauncher.game.version.download.DownloadFailedException
 import com.movtery.zalithlauncher.game.version.export.ExportInfo
 import com.movtery.zalithlauncher.game.version.export.PackExporter
@@ -70,7 +72,6 @@ import com.movtery.zalithlauncher.ui.screens.NestedNavKey
 import com.movtery.zalithlauncher.ui.screens.NormalNavKey
 import com.movtery.zalithlauncher.ui.screens.TitledNavKey
 import com.movtery.zalithlauncher.ui.screens.clearKeys
-import com.movtery.zalithlauncher.ui.screens.content.elements.TitleTaskFlowDialog
 import com.movtery.zalithlauncher.ui.screens.content.versions.export.ExportInfoScreen
 import com.movtery.zalithlauncher.ui.screens.content.versions.export.ExportSelectFilesScreen
 import com.movtery.zalithlauncher.ui.screens.content.versions.export.ExportTypeSelectScreen
@@ -78,10 +79,17 @@ import com.movtery.zalithlauncher.ui.screens.navigateTo
 import com.movtery.zalithlauncher.ui.screens.onBack
 import com.movtery.zalithlauncher.ui.screens.rememberTransitionSpec
 import com.movtery.zalithlauncher.utils.logging.Logger
+import com.movtery.zalithlauncher.utils.toastIfConflictingFlow
 import com.movtery.zalithlauncher.viewmodel.EventViewModel
 import com.movtery.zalithlauncher.viewmodel.ScreenBackStackViewModel
 import com.movtery.zalithlauncher.viewmodel.sendKeepScreen
 import io.ktor.client.plugins.HttpRequestTimeoutException
+import java.io.File
+import java.net.ConnectException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
+import java.nio.channels.UnresolvedAddressException
+import java.util.concurrent.TimeoutException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -93,12 +101,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
-import java.io.File
-import java.net.ConnectException
-import java.net.SocketTimeoutException
-import java.net.UnknownHostException
-import java.nio.channels.UnresolvedAddressException
-import java.util.concurrent.TimeoutException
 
 private const val TAG = "VersionExportScreen"
 
@@ -212,10 +214,6 @@ private class ExportModpackViewModel(
         _packExportOperation.update { operation }
     }
 
-    private val _packExporter = MutableStateFlow<PackExporter?>(null)
-    /** 整合包导出器 */
-    val packExporter = _packExporter.asStateFlow()
-
     private val startMutex = Mutex()
     fun startExport(
         version: Version,
@@ -225,6 +223,7 @@ private class ExportModpackViewModel(
         onStop: () -> Unit = {},
         onFinished: () -> Unit = {}
     ) {
+        if (TaskSystem.toastIfConflictingFlow(context, TaskFlowType.PACK_EXPORT)) return
         viewModelScope.launch(Dispatchers.Main) {
             val info = startMutex.withLock {
                 val files = withContext(Dispatchers.Default) {
@@ -236,37 +235,30 @@ private class ExportModpackViewModel(
             }
 
             _packExportOperation.update { PackExportOperation.Exporting }
-            _packExporter.update {
-                PackExporter(
-                    context = context,
-                    exportInfo = info,
-                    scope = viewModelScope
-                ).also {
-                    it.startExport(
-                        outputUri = outputUri,
-                        version = version,
-                        onFinished = {
-                            _packExporter.update { null }
-                            _packExportOperation.update { PackExportOperation.Finished }
-                            onStop()
-                            onFinished()
-                        },
-                        onError = { throwable ->
-                            _packExporter.update { null }
-                            _packExportOperation.update { PackExportOperation.Error(throwable) }
-                            onStop()
-                        }
-                    )
-                    onStart()
-                }
+            PackExporter(
+                context = context,
+                exportInfo = info,
+                scope = TaskSystem.applicationScope
+            ).also {
+                it.startExport(
+                    outputUri = outputUri,
+                    version = version,
+                    onFinished = {
+                        _packExportOperation.update { PackExportOperation.Finished }
+                        onStop()
+                        onFinished()
+                    },
+                    onError = { throwable ->
+                        _packExportOperation.update { PackExportOperation.Error(throwable) }
+                        onStop()
+                    },
+                    onCancelled = {
+                        _packExportOperation.update { PackExportOperation.None }
+                    }
+                )
+                onStart()
             }
         }
-    }
-
-    fun cancelExport() {
-        _packExporter.value?.cancel()
-        _packExporter.update { null }
-        _packExportOperation.update { PackExportOperation.None }
     }
 
 
@@ -459,17 +451,12 @@ fun VersionExportScreen(
     VersionViewModelStoreScope(version = key.version) {
         val viewModel = rememberExportModpackViewModel(version = key.version)
 
-        val packExporter by viewModel.packExporter.collectAsStateWithLifecycle()
         val exportOperation by viewModel.packExportOperation.collectAsStateWithLifecycle()
         PackExportOperation(
             operation = exportOperation,
             onChange = { new ->
                 viewModel.updateOperation(new)
             },
-            packExporter = packExporter,
-            onCancel = {
-                viewModel.cancelExport()
-            }
         )
 
         BaseScreen(
@@ -608,7 +595,9 @@ private fun NavigationUI(
                         version = version,
                         backToMainScreen = backToMainScreen,
                         onFinish = {
-                            showSelectTip = true
+                            if (!TaskSystem.toastIfConflictingFlow(context, TaskFlowType.PACK_EXPORT)) {
+                                showSelectTip = true
+                            }
                         }
                     )
                 }
@@ -623,26 +612,10 @@ private fun NavigationUI(
 private fun PackExportOperation(
     operation: PackExportOperation,
     onChange: (PackExportOperation) -> Unit,
-    packExporter: PackExporter?,
-    onCancel: () -> Unit,
 ) {
     when (operation) {
         is PackExportOperation.None -> {}
-        is PackExportOperation.Exporting -> {
-            if (packExporter != null) {
-                val tasks by packExporter.taskFlow.collectAsStateWithLifecycle()
-                if (tasks.isNotEmpty()) {
-                    TitleTaskFlowDialog(
-                        title = stringResource(R.string.versions_export),
-                        tasks = tasks,
-                        onCancel = {
-                            onCancel()
-                            onChange(PackExportOperation.None)
-                        }
-                    )
-                }
-            }
-        }
+        is PackExportOperation.Exporting -> {}
         is PackExportOperation.Finished -> {
             SimpleAlertDialog(
                 title = stringResource(R.string.versions_export),

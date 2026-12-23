@@ -76,7 +76,6 @@ import com.movtery.zalithlauncher.game.path.GamePathManager
 import com.movtery.zalithlauncher.game.version.installed.Version
 import com.movtery.zalithlauncher.game.version.installed.VersionsManager
 import com.movtery.zalithlauncher.game.version.installed.cleanup.CleanFailedException
-import com.movtery.zalithlauncher.game.version.installed.cleanup.GameAssetCleaner
 import com.movtery.zalithlauncher.game.versioninfo.MinecraftVersion
 import com.movtery.zalithlauncher.setting.LauncherSettings
 import com.movtery.zalithlauncher.ui.androidText
@@ -582,9 +581,7 @@ fun DeleteVersionDialog(
 fun CleanupOperation(
     operation: CleanupOperation,
     changeOperation: (CleanupOperation) -> Unit,
-    cleaner: GameAssetCleaner?,
     onClean: () -> Unit,
-    onCancel: () -> Unit,
     submitError: (ErrorViewModel.ThrowableMessage) -> Unit
 ) {
     when(operation) {
@@ -604,22 +601,7 @@ fun CleanupOperation(
                 onCancel = { changeOperation(CleanupOperation.None) }
             )
         }
-        is CleanupOperation.Clean -> {
-            if (cleaner != null) {
-                val tasks = cleaner.tasksFlow.collectAsStateWithLifecycle()
-                if (tasks.value.isNotEmpty()) {
-                    //清理无用游戏文件流程对话框
-                    TitleTaskFlowDialog(
-                        title = stringResource(R.string.versions_manage_cleanup),
-                        tasks = tasks.value,
-                        onCancel = {
-                            onCancel()
-                            changeOperation(CleanupOperation.None)
-                        }
-                    )
-                }
-            }
-        }
+        is CleanupOperation.Clean -> {}
         is CleanupOperation.Error -> {
             val error = operation.error
             if (error is CleanFailedException) {

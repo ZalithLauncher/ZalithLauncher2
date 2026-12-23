@@ -24,6 +24,8 @@ import com.movtery.zalithlauncher.R
 import com.movtery.zalithlauncher.context.GlobalContext
 import com.movtery.zalithlauncher.coroutine.Task
 import com.movtery.zalithlauncher.coroutine.TaskFlowExecutor
+import com.movtery.zalithlauncher.coroutine.TaskFlowRegistration
+import com.movtery.zalithlauncher.coroutine.TaskFlowType
 import com.movtery.zalithlauncher.coroutine.TaskLogOutput
 import com.movtery.zalithlauncher.coroutine.TitledTask
 import com.movtery.zalithlauncher.coroutine.addTask
@@ -61,15 +63,14 @@ import com.movtery.zalithlauncher.utils.file.copyDirectoryContents
 import com.movtery.zalithlauncher.utils.logging.Logger
 import com.movtery.zalithlauncher.utils.network.downloadFileFromSources
 import com.movtery.zalithlauncher.utils.network.withSpeedReport
+import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.apache.commons.io.FileUtils
-import java.io.File
 
 private const val TAG = "GameInstaller"
 
@@ -82,23 +83,37 @@ private class GameAlreadyInstalledException : RuntimeException()
  * 游戏安装器
  * @param context 用于获取任务描述信息
  * @param info 安装游戏所需要的信息，包括 Minecraft id、自定义版本名称、Addon 列表
- * @param scope 在有生命周期管理的scope中执行安装任务
+ * @param scope 执行安装任务的协程作用域，应传入应用级作用域以支持跨越界面生命周期
  * @param logOutputHolder 安装 JVM 日志输出的容器
+ * @param flowType 任务流类型，用于在 TaskSystem 中注册身份与互斥判断
+ * @param flowTitle 任务流标题，展示在任务菜单与任务流对话框中
+ * @param cancelClearsTarget 取消安装时是否清除目标版本文件夹（修改已安装的版本时不得清除）
  */
 class GameInstaller(
     private val context: Context,
     private val info: GameDownloadInfo,
     private val scope: CoroutineScope,
     private val logOutputHolder: MutableStateFlow<TaskLogOutput?> = MutableStateFlow(null),
-    private val targetGameFolder: File = File(getGameHome())
+    private val targetGameFolder: File = File(getGameHome()),
+    private val flowType: TaskFlowType = TaskFlowType.GAME_INSTALL,
+    private val flowTitle: AndroidStringText = androidText(R.string.download_game_install_title),
+    private val cancelClearsTarget: Boolean = true
 ) {
-    private val taskExecutor = TaskFlowExecutor(scope)
-    val tasksFlow: StateFlow<List<TitledTask>> = taskExecutor.tasksFlow
+    private val taskExecutor = TaskFlowExecutor(
+        scope = scope,
+        registration = TaskFlowRegistration(
+            type = flowType,
+            title = flowTitle,
+            logOutput = logOutputHolder,
+            onCancel = { cancelInstall(clearTarget = cancelClearsTarget) }
+        )
+    )
 
     /**
-     * 安装 JVM 实时日志输出，仅在执行前台安装任务期间存在
+     * 安装流程是否已正常结束：
+     * 正常结束后目标版本已生效，取消操作不应再清除它
      */
-    val logOutput: StateFlow<TaskLogOutput?> = logOutputHolder.asStateFlow()
+    private val installFinished = AtomicBoolean(false)
 
     /**
      * 基础下载器
@@ -122,7 +137,8 @@ class GameInstaller(
         isRunning: () -> Unit = {},
         onInstalled: (version: String) -> Unit,
         onError: (th: Throwable) -> Unit,
-        onGameAlreadyInstalled: () -> Unit
+        onGameAlreadyInstalled: () -> Unit,
+        onCancel: () -> Unit = {}
     ) {
         if (taskExecutor.isRunning()) {
             //正在安装中，阻止这次安装请求
@@ -141,11 +157,13 @@ class GameInstaller(
                 taskExecutor.addPhases(tasks)
             },
             onComplete = {
+                installFinished.set(true)
                 onInstalled(info.customVersionName)
             },
             onError = {
                 onError(it)
-            }
+            },
+            onCancel = onCancel
         )
     }
 
@@ -158,7 +176,8 @@ class GameInstaller(
     fun modifyVersion(
         isRunning: () -> Unit = {},
         onModified: () -> Unit,
-        onError: (th: Throwable) -> Unit
+        onError: (th: Throwable) -> Unit,
+        onCancel: () -> Unit = {}
     ) {
         if (taskExecutor.isRunning()) {
             //正在修改中，阻止这次修改请求
@@ -172,11 +191,13 @@ class GameInstaller(
                 taskExecutor.addPhases(tasks)
             },
             onComplete = {
+                installFinished.set(true)
                 onModified()
             },
             onError = {
                 onError(it)
-            }
+            },
+            onCancel = onCancel
         )
     }
 
@@ -563,6 +584,7 @@ class GameInstaller(
     fun cancelInstall(
         clearTarget: Boolean = true
     ) {
+        if (installFinished.get()) return
         taskExecutor.cancel()
 
         if (clearTarget) {

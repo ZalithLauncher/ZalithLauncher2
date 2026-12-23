@@ -31,6 +31,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
@@ -68,10 +69,12 @@ import com.movtery.zalithlauncher.ui.guide.GuideKeys
 import com.movtery.zalithlauncher.ui.guide.GuideProgress
 import com.movtery.zalithlauncher.ui.guide.NextTipLabel
 import com.movtery.zalithlauncher.ui.guide.rememberAppGuides
+import com.movtery.zalithlauncher.ui.resolveAndroidString
 import com.movtery.zalithlauncher.ui.screens.NestedNavKey
 import com.movtery.zalithlauncher.ui.screens.NormalNavKey
 import com.movtery.zalithlauncher.ui.screens.content.elements.Background
 import com.movtery.zalithlauncher.ui.screens.content.elements.LaunchGameOperation
+import com.movtery.zalithlauncher.ui.screens.content.elements.TextInputRequestDialog
 import com.movtery.zalithlauncher.ui.screens.content.elements.TitleTaskFlowDialog
 import com.movtery.zalithlauncher.ui.screens.content.navigateToLogView
 import com.movtery.zalithlauncher.ui.screens.content.navigateToWeb
@@ -110,14 +113,13 @@ import com.movtery.zalithlauncher.viewmodel.ModifyVersionViewModel
 import com.movtery.zalithlauncher.viewmodel.ModpackConfirmUseMobileDataOperation
 import com.movtery.zalithlauncher.viewmodel.ModpackImportOperation
 import com.movtery.zalithlauncher.viewmodel.ModpackImportViewModel
-import com.movtery.zalithlauncher.viewmodel.ModpackVersionNameOperation
 import com.movtery.zalithlauncher.viewmodel.ScreenBackStackViewModel
 import com.movtery.zalithlauncher.viewmodel.SponsorsDialog
 import com.movtery.zalithlauncher.viewmodel.SponsorsViewModel
 import com.movtery.zalithlauncher.viewmodel.VulkanCheckerViewModel
 import dagger.hilt.android.AndroidEntryPoint
 import java.io.File
-import java.util.Locale
+import java.util.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -402,18 +404,31 @@ class MainActivity : BaseAppCompatActivity() {
                         }
                     )
 
-                    //启动游戏流程展示
-                    val launchFlow by launchGameViewModel.launchFlow.collectAsStateWithLifecycle()
-                    val flow = launchFlow
-                    if (flow != null) {
-                        val launchTasks by flow.tasksFlow.collectAsStateWithLifecycle()
-                        TitleTaskFlowDialog(
-                            title = stringResource(R.string.main_launch_game),
-                            tasks = launchTasks,
-                            onCancel = {
-                                launchGameViewModel.cancel()
+                    val registeredFlows by TaskSystem.taskFlowsFlow.collectAsStateWithLifecycle()
+                    registeredFlows.forEach { registeredFlow ->
+                        key(registeredFlow.id) {
+                            val hidden by registeredFlow.hidden.collectAsStateWithLifecycle()
+                            if (!hidden) {
+                                val flowTasks by registeredFlow.tasksFlow.collectAsStateWithLifecycle()
+                                val flowLogOutput = registeredFlow.logOutput?.collectAsStateWithLifecycle()?.value
+                                TitleTaskFlowDialog(
+                                    title = resolveAndroidString(registeredFlow.title).text,
+                                    tasks = flowTasks,
+                                    onCancel = {
+                                        registeredFlow.onCancel()
+                                    },
+                                    onHide = if (registeredFlow.hideable) {
+                                        { TaskSystem.setFlowHidden(registeredFlow.id, true) }
+                                    } else null,
+                                    logOutput = flowLogOutput
+                                )
                             }
-                        )
+                        }
+                    }
+
+                    val textInputRequest by TaskSystem.textInputRequest.collectAsStateWithLifecycle()
+                    textInputRequest?.let { request ->
+                        TextInputRequestDialog(request)
                     }
                 }
 
@@ -438,24 +453,6 @@ class MainActivity : BaseAppCompatActivity() {
                 ModpackImportOperation(
                     operation = modpackImportViewModel.importOperation,
                     changeOperation = { modpackImportViewModel.importOperation = it },
-                    importer = modpackImportViewModel.importer,
-                    onCancel = {
-                        modpackImportViewModel.cancel()
-                        lifecycleScope.launch {
-                            keepScreen(false)
-                        }
-                    }
-                )
-
-                //用户确认版本名称 操作流程
-                ModpackVersionNameOperation(
-                    operation = modpackImportViewModel.versionNameOperation,
-                    onConfirmVersionName = { name ->
-                        modpackImportViewModel.confirmVersionName(name)
-                    },
-                    onCancel = {
-                        modpackImportViewModel.cancel()
-                    }
                 )
 
                 //用户确认使用移动网络 操作流程
@@ -530,14 +527,10 @@ class MainActivity : BaseAppCompatActivity() {
                 ModifyVersionOperation(
                     operation = modifyVersionViewModel.installOperation,
                     changeOperation = { modifyVersionViewModel.installOperation = it },
-                    installer = modifyVersionViewModel.installer,
                     onModify = { payload ->
                         modifyVersionViewModel.modify(this@MainActivity, payload)
                         //任务开始执行，立刻返回主界面，不停留在可能失效的版本设置屏幕
                         screenBackStackModel.mainScreen.clearWith(NormalNavKey.LauncherMain)
-                    },
-                    onCancel = {
-                        modifyVersionViewModel.cancel()
                     }
                 )
 

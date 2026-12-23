@@ -17,6 +17,7 @@
     <string name="generic_setting">設定</string>
     <string name="generic_expand">展開</string>
     <string name="generic_collapse">收合</string>
+    <string name="generic_hide">隱藏</string>
     <string name="generic_main_menu">主選單</string>
     <string name="generic_download">下載</string>
     <string name="generic_done">完成</string>
@@ -173,6 +174,7 @@
     <string name="main_launch_game">啟動遊戲</string>
     <string name="launch_check_environment">檢查遊戲環境</string>
     <string name="main_task_menu">任務選單</string>
+    <string name="task_flow_another_task_running">正在執行另一個任務，請等待其結束後再試</string>
     <!--  下載  -->
     <string name="download_category_game">遊戲</string>
     <string name="download_category_modpack">模組包</string>

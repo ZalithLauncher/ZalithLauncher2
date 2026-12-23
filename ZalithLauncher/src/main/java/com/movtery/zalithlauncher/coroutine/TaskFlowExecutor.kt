@@ -23,6 +23,7 @@ import com.movtery.zalithlauncher.keepalive.TaskKeepAlive
 import com.movtery.zalithlauncher.utils.logging.Logger
 import com.movtery.zalithlauncher.utils.network.isInterruptedIOException
 import com.movtery.zalithlauncher.utils.string.getMessageOrToString
+import java.util.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -42,8 +43,13 @@ private const val TAG = "TaskFlowExecutor"
  * 动态任务流执行器，按照阶段顺序执行任务流
  */
 class TaskFlowExecutor(
-    private val scope: CoroutineScope
+    private val scope: CoroutineScope,
+    private val registration: TaskFlowRegistration? = null
 ) {
+    /**
+     * 本任务流执行器的唯一识别码，用于在 TaskSystem 中注册与注销
+     */
+    val uuid: String = UUID.randomUUID().toString()
     /**
      * 任务流阶段，包含一个阶段的所有任务
      */
@@ -98,6 +104,32 @@ class TaskFlowExecutor(
     ) = withContext(Dispatchers.IO) {
         currentPhaseIndex = -1
 
+        val flowRegistration = registration
+        if (flowRegistration != null && !TaskSystem.registerFlow(this@TaskFlowExecutor, flowRegistration)) {
+            // 已有互斥的任务流正在运行，拒绝执行本次任务流
+            Logger.warning(TAG, "A mutually exclusive task flow is already running; aborting this task flow.")
+            onCancel()
+            return@withContext
+        }
+
+        try {
+            runPhases(onComplete = onComplete, onError = onError, onCancel = onCancel)
+        } finally {
+            // 任务流无论以何种方式结束，都注销注册
+            if (flowRegistration != null) {
+                TaskSystem.unregisterFlow(uuid)
+            }
+        }
+    }
+
+    /**
+     * 同步执行全部任务流阶段
+     */
+    private suspend fun CoroutineScope.runPhases(
+        onComplete: () -> Unit,
+        onError: (Throwable) -> Unit,
+        onCancel: () -> Unit
+    ) {
         while (true) {
             try {
                 ensureActive()
@@ -153,7 +185,7 @@ class TaskFlowExecutor(
                     Logger.warning(TAG, "An exception occurred while executing the task flow.", th)
                     onError(th)
                 }
-                return@withContext
+                return
             }
         }
 
@@ -177,6 +209,11 @@ class TaskFlowExecutor(
                 executePhases(onComplete, onError, onCancel)
             } finally {
                 TaskKeepAlive.release()
+            }
+        }.also { launched ->
+            launched.invokeOnCompletion {
+                //任务结束后释放 Job 引用，确保 isRunning() 正确反映执行状态
+                if (job === launched) job = null
             }
         }
     }

@@ -48,6 +48,8 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.entryProvider
 import com.movtery.zalithlauncher.R
+import com.movtery.zalithlauncher.coroutine.TaskFlowType
+import com.movtery.zalithlauncher.coroutine.TaskSystem
 import com.movtery.zalithlauncher.game.download.addon.platform.PlatformClasses
 import com.movtery.zalithlauncher.game.version.installed.Version
 import com.movtery.zalithlauncher.game.version.installed.VersionsManager
@@ -77,6 +79,7 @@ import com.movtery.zalithlauncher.ui.screens.content.versions.VersionOverViewScr
 import com.movtery.zalithlauncher.ui.screens.navigateOnce
 import com.movtery.zalithlauncher.ui.screens.onBack
 import com.movtery.zalithlauncher.ui.screens.rememberTransitionSpec
+import com.movtery.zalithlauncher.utils.toastIfConflictingFlow
 import com.movtery.zalithlauncher.viewmodel.ErrorViewModel
 import com.movtery.zalithlauncher.viewmodel.EventViewModel
 import com.movtery.zalithlauncher.viewmodel.ModifyOperation
@@ -136,6 +139,7 @@ fun VersionSettingsScreen(
                     onExport = onExportModpack,
                     version = key.version,
                     onModify = { payload ->
+                        if (TaskSystem.toastIfConflictingFlow(context, TaskFlowType.GAME_INSTALL)) return@NavigationUI
                         if (modifyViewModel.installOperation !is ModifyOperation.None) {
                             //不是待修改状态，拒绝此次修改
                             return@NavigationUI

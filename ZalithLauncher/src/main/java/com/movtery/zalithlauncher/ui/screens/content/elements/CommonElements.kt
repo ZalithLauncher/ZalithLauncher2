@@ -58,6 +58,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -81,15 +82,18 @@ import com.movtery.zalithlauncher.contract.extensionToMimeType
 import com.movtery.zalithlauncher.coroutine.Task
 import com.movtery.zalithlauncher.coroutine.TaskLogOutput
 import com.movtery.zalithlauncher.coroutine.TaskStage
+import com.movtery.zalithlauncher.coroutine.TextInputRequest
 import com.movtery.zalithlauncher.coroutine.TitledTask
 import com.movtery.zalithlauncher.ui.AndroidStringText
 import com.movtery.zalithlauncher.ui.androidText
 import com.movtery.zalithlauncher.ui.components.AppDialog
 import com.movtery.zalithlauncher.ui.components.IconTextButton
 import com.movtery.zalithlauncher.ui.components.MarqueeText
+import com.movtery.zalithlauncher.ui.components.SimpleEditDialog
 import com.movtery.zalithlauncher.ui.components.TaskLogCard
 import com.movtery.zalithlauncher.ui.components.fadeEdge
 import com.movtery.zalithlauncher.ui.components.rememberDialogMaxHeight
+import com.movtery.zalithlauncher.ui.resolveAndroidString
 import com.movtery.zalithlauncher.ui.screens.TitledNavKey
 import com.movtery.zalithlauncher.ui.theme.cardColor
 import com.movtery.zalithlauncher.ui.theme.onCardColor
@@ -100,14 +104,14 @@ import com.movtery.zalithlauncher.utils.platform.getTotalMemory
 import com.movtery.zalithlauncher.utils.platform.getUsedMemory
 import com.movtery.zalithlauncher.utils.string.getMessageOrToString
 import com.movtery.zalithlauncher.viewmodel.ErrorViewModel
+import java.io.File
+import java.io.IOException
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
-import java.io.File
-import java.io.IOException
-import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * [androidx.compose.material3.DisabledAlpha]
@@ -363,6 +367,7 @@ fun TitleTaskFlowDialog(
     title: String,
     tasks: List<TitledTask>,
     onCancel: () -> Unit = {},
+    onHide: (() -> Unit)? = null,
     logOutput: TaskLogOutput? = null
 ) {
     AppDialog(
@@ -401,6 +406,7 @@ fun TitleTaskFlowDialog(
                         TaskFlowListColumn(
                             title = title,
                             tasks = tasks,
+                            onHide = onHide,
                             modifier = Modifier.weight(1f, fill = false)
                         )
                     } else {
@@ -411,6 +417,7 @@ fun TitleTaskFlowDialog(
                             TaskFlowListColumn(
                                 title = title,
                                 tasks = tasks,
+                                onHide = onHide,
                                 modifier = Modifier.weight(1f)
                             )
                             TaskLogCard(
@@ -434,10 +441,40 @@ fun TitleTaskFlowDialog(
     }
 }
 
+/**
+ * 全局文本输入请求对话框
+ */
+@Composable
+fun TextInputRequestDialog(
+    request: TextInputRequest
+) {
+    var value by remember(request) { mutableStateOf(request.initialValue) }
+    val error = request.validator(value)
+
+    SimpleEditDialog(
+        title = resolveAndroidString(request.title).text,
+        value = value,
+        onValueChange = { value = it },
+        isError = error != null,
+        supportingText = error?.let { err -> { AndroidStringText(text = err) } },
+        singleLine = true,
+        onDismissRequest = {},
+        onCancel = {
+            request.cancel()
+        },
+        onConfirm = {
+            if (error == null) {
+                request.confirm(value)
+            }
+        }
+    )
+}
+
 @Composable
 private fun TaskFlowListColumn(
     title: String,
     tasks: List<TitledTask>,
+    onHide: (() -> Unit)?,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -445,10 +482,29 @@ private fun TaskFlowListColumn(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleMedium
-        )
+        Box(
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(
+                modifier = Modifier.align(Alignment.Center),
+                text = title,
+                style = MaterialTheme.typography.titleMedium
+            )
+            if (onHide != null) {
+                IconButton(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .align(Alignment.CenterEnd),
+                    onClick = onHide
+                ) {
+                    Icon(
+                        modifier = Modifier.size(28.dp),
+                        painter = painterResource(R.drawable.ic_arrow_drop_down_rounded),
+                        contentDescription = stringResource(R.string.generic_hide)
+                    )
+                }
+            }
+        }
 
         val scrollState = rememberLazyListState()
         LazyColumn(

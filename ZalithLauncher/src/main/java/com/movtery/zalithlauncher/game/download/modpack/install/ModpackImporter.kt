@@ -23,8 +23,9 @@ import android.net.Uri
 import com.movtery.zalithlauncher.R
 import com.movtery.zalithlauncher.context.copyLocalFile
 import com.movtery.zalithlauncher.coroutine.TaskFlowExecutor
+import com.movtery.zalithlauncher.coroutine.TaskFlowRegistration
+import com.movtery.zalithlauncher.coroutine.TaskFlowType
 import com.movtery.zalithlauncher.coroutine.TaskLogOutput
-import com.movtery.zalithlauncher.coroutine.TitledTask
 import com.movtery.zalithlauncher.coroutine.addTask
 import com.movtery.zalithlauncher.coroutine.buildPhase
 import com.movtery.zalithlauncher.game.download.modpack.platform.ALL_PACK_PARSER
@@ -37,18 +38,16 @@ import com.movtery.zalithlauncher.ui.androidText
 import com.movtery.zalithlauncher.utils.file.extractFromZip
 import com.movtery.zalithlauncher.utils.logging.Logger
 import com.movtery.zalithlauncher.utils.network.isUsingMobileData
+import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import org.apache.commons.io.FileUtils
-import java.io.File
-import org.apache.commons.compress.archivers.zip.ZipFile as ApacheZipFile
 import java.util.zip.ZipFile as JDKZipFile
+import org.apache.commons.compress.archivers.zip.ZipFile as ApacheZipFile
 
 private const val TAG = "ModpackImporter"
 
@@ -66,12 +65,17 @@ class ModpackImporter(
     private val waitForVersionName: suspend (String) -> String,
     private val waitForConfirmMobileData: suspend () -> Boolean,
 ) {
-    private val taskExecutor = TaskFlowExecutor(scope)
-    val taskFlow: StateFlow<List<TitledTask>> = taskExecutor.tasksFlow
-
     private val _logOutput = MutableStateFlow<TaskLogOutput?>(null)
-    /** 安装 JVM 实时日志输出 */
-    val logOutput: StateFlow<TaskLogOutput?> = _logOutput.asStateFlow()
+
+    private val taskExecutor = TaskFlowExecutor(
+        scope = scope,
+        registration = TaskFlowRegistration(
+            type = TaskFlowType.GAME_INSTALL,
+            title = androidText(R.string.import_modpack),
+            logOutput = _logOutput,
+            onCancel = { cancel() }
+        )
+    )
 
     /**
      * 当前导入的整合包的任务构建器
@@ -111,7 +115,8 @@ class ModpackImporter(
                     return@executePhasesAsync
                 }
                 onError(e)
-            }
+            },
+            onCancel = onCancelled
         )
     }
 

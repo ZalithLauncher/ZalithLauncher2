@@ -19,7 +19,9 @@
 package com.movtery.zalithlauncher.coroutine
 
 import com.movtery.zalithlauncher.keepalive.TaskKeepAlive
+import com.movtery.zalithlauncher.ui.AndroidStringText
 import com.movtery.zalithlauncher.utils.network.isInterruptedIOException
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -27,14 +29,104 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.suspendCancellableCoroutine
 
 object TaskSystem {
     private val scope = CoroutineScope(Dispatchers.Default)
     private val _tasksFlow: MutableStateFlow<List<Task>> = MutableStateFlow(emptyList())
     val tasksFlow = _tasksFlow.asStateFlow()
+
+    /**
+     * 应用级协程作用域：任务流需要跨越界面生命周期执行时，
+     * 应使用该作用域，而不是界面级的 viewModelScope
+     */
+    val applicationScope: CoroutineScope get() = scope
+
+    private val _taskFlowsFlow: MutableStateFlow<List<RegisteredTaskFlow>> = MutableStateFlow(emptyList())
+    /**
+     * 任务流注册表，登记当前正在执行的任务流
+     */
+    val taskFlowsFlow = _taskFlowsFlow.asStateFlow()
+
+    /**
+     * 注册任务流执行器。若当前已注册的任务流与新任务流互斥，则拒绝注册
+     * @return 是否注册成功
+     */
+    @Synchronized
+    fun registerFlow(executor: TaskFlowExecutor, registration: TaskFlowRegistration): Boolean {
+        if (hasConflictingFlow(registration.type)) return false
+        _taskFlowsFlow.update {
+            it + RegisteredTaskFlow(
+                id = executor.uuid,
+                type = registration.type,
+                title = registration.title,
+                hideable = registration.hideable,
+                logOutput = registration.logOutput,
+                executor = executor,
+                onCancel = registration.onCancel
+            )
+        }
+        return true
+    }
+
+    /**
+     * 注销任务流执行器
+     */
+    @Synchronized
+    fun unregisterFlow(id: String) {
+        _taskFlowsFlow.update { flows -> flows.filterNot { it.id == id } }
+    }
+
+    /**
+     * 设置任务流的对话框是否被用户隐藏
+     */
+    fun setFlowHidden(id: String, hidden: Boolean) {
+        _taskFlowsFlow.value.find { it.id == id }?.updateHidden(hidden)
+    }
+
+    private val _textInputRequest = MutableStateFlow<TextInputRequest?>(null)
+    /**
+     * 当前待处理的全局文本输入请求（同时至多处理一个）
+     */
+    val textInputRequest = _textInputRequest.asStateFlow()
+
+    /**
+     * 挂起等待用户在全局文本输入对话框中输入文本：
+     * 用户确认后恢复输入的文本；用户取消或协程被取消时，
+     * 请求被移除并抛出 [CancellationException]，任务流走正常取消通道结束
+     */
+    suspend fun awaitTextInput(
+        title: AndroidStringText,
+        initialValue: String = "",
+        validator: (String) -> AndroidStringText? = { null }
+    ): String = suspendCancellableCoroutine { cont ->
+        val request = TextInputRequest(title, initialValue, validator, cont)
+        // 防御性地取消上一个未被处理的请求，避免其协程永久挂起
+        _textInputRequest.getAndUpdate { request }?.cancel()
+        cont.invokeOnCancellation {
+            clearTextInputRequest(request)
+        }
+    }
+
+    /**
+     * 移除指定的文本输入请求（仅当它仍是当前请求时）
+     */
+    internal fun clearTextInputRequest(request: TextInputRequest) {
+        _textInputRequest.compareAndSet(request, null)
+    }
+
+    /**
+     * 是否已注册与 [type] 互斥的任务流，依次覆盖三种情况：
+     * 1. 任务与已注册的其他类型任务互斥（双方都在互斥池中）
+     * 2. 任务与同类型的已注册任务互斥（[TaskFlowType.exclusiveWithSelf]）
+     * 3. 找不到任何互斥任务，可以通行
+     */
+    fun hasConflictingFlow(type: TaskFlowType): Boolean {
+        return _taskFlowsFlow.value.any { it.type.conflictsWith(type) }
+    }
 
     private val allJobs = ConcurrentHashMap<String, Job>()
     private val allListeners = ConcurrentHashMap<String, () -> Unit>()
@@ -144,6 +236,8 @@ object TaskSystem {
     fun stopAll() {
         scope.cancel()
         _tasksFlow.update { emptyList() }
+        _taskFlowsFlow.update { emptyList() }
+        _textInputRequest.getAndUpdate { null }?.cancel()
         allJobs.clear()
         allListeners.clear()
         TaskKeepAlive.reset()

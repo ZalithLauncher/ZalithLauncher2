@@ -39,6 +39,9 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.movtery.zalithlauncher.R
+import com.movtery.zalithlauncher.game.version.installed.VersionsManager
+import com.movtery.zalithlauncher.ui.AndroidStringText
+import com.movtery.zalithlauncher.ui.androidText
 import com.movtery.zalithlauncher.ui.components.MarqueeText
 import com.movtery.zalithlauncher.ui.components.SimpleEditDialog
 import com.movtery.zalithlauncher.ui.components.marquee
@@ -46,9 +49,9 @@ import com.movtery.zalithlauncher.utils.file.InvalidFilenameException
 import com.movtery.zalithlauncher.utils.file.checkFilenameValidity
 import com.movtery.zalithlauncher.utils.file.formatFileSize
 import com.movtery.zalithlauncher.utils.formatDate
-import org.apache.commons.io.FileUtils
 import java.io.File
 import java.util.*
+import org.apache.commons.io.FileUtils
 
 @Composable
 fun BaseFileItem(
@@ -155,4 +158,31 @@ fun InvalidFilenameException.getInvalidSummary(): String = when {
     isInvalidLength -> stringResource(R.string.file_invalid_length, invalidLength, 255)
     isLeadingOrTrailingSpace -> stringResource(R.string.file_invalid_leading_or_trailing_space)
     else -> ""
+}
+
+/**
+ * [getInvalidSummary] 的非 Composable 变体
+ */
+fun InvalidFilenameException.getInvalidSummaryText(): AndroidStringText = when {
+    containsIllegalCharacters() -> androidText(R.string.generic_input_invalid_character, illegalCharacters)
+    isInvalidLength -> androidText(R.string.file_invalid_length, invalidLength, 255)
+    isLeadingOrTrailingSpace -> androidText(R.string.file_invalid_leading_or_trailing_space)
+    else -> androidText("")
+}
+
+/**
+ * 校验新版本名称是否合法，可在非 Composable 环境使用：
+ * 非空、文件名合法、不与已有版本重名
+ * @return 名称非法时返回对应的错误文本，合法时返回 null
+ */
+fun getVersionNameInvalidText(name: String): AndroidStringText? {
+    if (name.isEmpty()) return androidText(R.string.generic_cannot_empty)
+    try {
+        checkFilenameValidity(name)
+    } catch (e: InvalidFilenameException) {
+        return e.getInvalidSummaryText()
+    }
+    return if (VersionsManager.isVersionExists(name, true)) {
+        androidText(R.string.versions_manage_install_exists)
+    } else null
 }

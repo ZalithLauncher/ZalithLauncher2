@@ -46,10 +46,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.google.gson.JsonSyntaxException
 import com.movtery.zalithlauncher.R
+import com.movtery.zalithlauncher.coroutine.TaskFlowType
+import com.movtery.zalithlauncher.coroutine.TaskSystem
 import com.movtery.zalithlauncher.game.addons.modloader.ModLoader
 import com.movtery.zalithlauncher.game.download.game.GameDownloadInfo
 import com.movtery.zalithlauncher.game.download.game.GameInstaller
@@ -61,6 +62,7 @@ import com.movtery.zalithlauncher.game.version.download.DownloadFailedException
 import com.movtery.zalithlauncher.game.version.installed.Version
 import com.movtery.zalithlauncher.game.version.installed.VersionsManager
 import com.movtery.zalithlauncher.game.version.installed.VersionsManager.isVersionExists
+import com.movtery.zalithlauncher.ui.androidText
 import com.movtery.zalithlauncher.ui.components.AppAlertDialog
 import com.movtery.zalithlauncher.ui.components.AppDialog
 import com.movtery.zalithlauncher.ui.components.MarqueeText
@@ -71,22 +73,22 @@ import com.movtery.zalithlauncher.ui.components.TextTransition
 import com.movtery.zalithlauncher.ui.components.fadeEdge
 import com.movtery.zalithlauncher.ui.components.rememberDialogMaxHeight
 import com.movtery.zalithlauncher.ui.components.verticalScrollWithBar
-import com.movtery.zalithlauncher.ui.screens.content.elements.TitleTaskFlowDialog
 import com.movtery.zalithlauncher.ui.screens.content.elements.isFilenameInvalid
 import com.movtery.zalithlauncher.ui.screens.content.home.version.VersionCardManager
 import com.movtery.zalithlauncher.ui.theme.cardColor
 import com.movtery.zalithlauncher.ui.theme.onCardColor
 import com.movtery.zalithlauncher.utils.logging.Logger
+import com.movtery.zalithlauncher.utils.toastIfConflictingFlow
 import io.ktor.client.plugins.HttpRequestTimeoutException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.serialization.SerializationException
 import java.io.File
 import java.net.ConnectException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import java.nio.channels.UnresolvedAddressException
 import java.util.concurrent.TimeoutException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.serialization.SerializationException
 
 private const val TAG = "ModifyVersionViewModel"
 
@@ -161,22 +163,19 @@ data class ModifyDiffs(
 class ModifyVersionViewModel : ViewModel() {
     var installOperation by mutableStateOf<ModifyOperation>(ModifyOperation.None)
 
-    /**
-     * 游戏安装器
-     */
-    var installer by mutableStateOf<GameInstaller?>(null)
-
     fun modify(context: Context, payload: ModifyPayload) {
+        if (TaskSystem.toastIfConflictingFlow(context, TaskFlowType.GAME_INSTALL)) return
         installOperation = ModifyOperation.Install
-        installer = GameInstaller(
+        GameInstaller(
             context = context,
             info = payload.info,
-            scope = viewModelScope,
-            targetGameFolder = File(payload.currentVersion.getGameHome())
+            scope = TaskSystem.applicationScope,
+            targetGameFolder = File(payload.currentVersion.getGameHome()),
+            flowTitle = androidText(R.string.versions_modify_version),
+            cancelClearsTarget = false
         ).also {
             it.modifyVersion(
                 onModified = {
-                    installer = null
                     viewModelScope.launch(Dispatchers.Main) {
                         val version = payload.currentVersion
                         val gameHome = version.getGameHome()
@@ -205,22 +204,13 @@ class ModifyVersionViewModel : ViewModel() {
                     }
                 },
                 onError = { th ->
-                    installer = null
                     installOperation = ModifyOperation.Error(th)
+                },
+                onCancel = {
+                    installOperation = ModifyOperation.None
                 }
             )
         }
-    }
-
-    fun cancel() {
-        //目标是已存在的版本，取消时不能清除版本目录
-        installer?.cancelInstall(clearTarget = false)
-        installer = null
-        installOperation = ModifyOperation.None
-    }
-
-    override fun onCleared() {
-        cancel()
     }
 }
 
@@ -272,9 +262,7 @@ private fun DiffChangeItem(label: String, from: String, to: String) {
 fun ModifyVersionOperation(
     operation: ModifyOperation,
     changeOperation: (ModifyOperation) -> Unit,
-    installer: GameInstaller?,
-    onModify: (ModifyPayload) -> Unit,
-    onCancel: () -> Unit
+    onModify: (ModifyPayload) -> Unit
 ) {
     when (operation) {
         is ModifyOperation.None -> {}
@@ -425,24 +413,7 @@ fun ModifyVersionOperation(
                 }
             }
         }
-        is ModifyOperation.Install -> {
-            if (installer != null) {
-                val tasks by installer.tasksFlow.collectAsStateWithLifecycle()
-                val installLog = installer.logOutput.collectAsStateWithLifecycle()
-                if (tasks.isNotEmpty()) {
-                    //修改版本流程对话框
-                    TitleTaskFlowDialog(
-                        title = stringResource(R.string.versions_modify_version),
-                        tasks = tasks,
-                        onCancel = {
-                            onCancel()
-                            changeOperation(ModifyOperation.None)
-                        },
-                        logOutput = installLog.value
-                    )
-                }
-            }
-        }
+        is ModifyOperation.Install -> {}
         is ModifyOperation.Error -> {
             val th = operation.th
             Logger.error(TAG, "Failed to modify the version!", th)

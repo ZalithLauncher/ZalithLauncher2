@@ -50,11 +50,17 @@ class ModrinthPack(
         extractFiles: suspend (internalPath: String, outputDir: File) -> Unit
     ): ModPackInfo {
         //获取所有需要下载的模组文件
+        val targetCanonical = targetFolder.canonicalFile
         val files = manifest.files.mapNotNull { manifestFile ->
             //客户端不支持
             if (manifestFile.env?.client == "unsupported") return@mapNotNull null
+            //清单里的 path 不可信，落点必须在实例目录内
+            val outputFile = File(targetFolder, manifestFile.path).canonicalFile
+            if (!outputFile.path.startsWith(targetCanonical.path + File.separator)) {
+                return@mapNotNull null
+            }
             ModFile(
-                outputFile = File(targetFolder, manifestFile.path),
+                outputFile = outputFile,
                 downloadUrls = manifestFile.downloads.mapMCIMMirrorUrls(),
                 sha1 = manifestFile.hashes.sha1
             )

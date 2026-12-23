@@ -28,6 +28,7 @@ import com.movtery.zalithlauncher.game.download.modpack.install.ModPackInfoTask
 import com.movtery.zalithlauncher.game.download.modpack.platform.PackPlatform
 import com.movtery.zalithlauncher.ui.androidText
 import com.movtery.zalithlauncher.utils.file.copyDirectoryContents
+import com.movtery.zalithlauncher.utils.file.resolveInside
 import java.io.File
 
 /**
@@ -50,15 +51,12 @@ class ModrinthPack(
         extractFiles: suspend (internalPath: String, outputDir: File) -> Unit
     ): ModPackInfo {
         //获取所有需要下载的模组文件
-        val targetCanonical = targetFolder.canonicalFile
         val files = manifest.files.mapNotNull { manifestFile ->
             //客户端不支持
             if (manifestFile.env?.client == "unsupported") return@mapNotNull null
-            //清单里的 path 不可信，落点必须在实例目录内
-            val outputFile = File(targetFolder, manifestFile.path).canonicalFile
-            if (!outputFile.path.startsWith(targetCanonical.path + File.separator)) {
-                return@mapNotNull null
-            }
+            //防止路径穿越
+            val outputFile = File(targetFolder, manifestFile.path).resolveInside(targetFolder)
+                ?: return@mapNotNull null
             ModFile(
                 outputFile = outputFile,
                 downloadUrls = manifestFile.downloads.mapMCIMMirrorUrls(),

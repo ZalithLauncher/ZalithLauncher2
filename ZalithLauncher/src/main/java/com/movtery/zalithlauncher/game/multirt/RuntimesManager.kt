@@ -25,10 +25,16 @@ import com.movtery.zalithlauncher.path.PathManager
 import com.movtery.zalithlauncher.utils.file.child
 import com.movtery.zalithlauncher.utils.file.ensureDirectory
 import com.movtery.zalithlauncher.utils.file.ensureParentDirectory
+import com.movtery.zalithlauncher.utils.file.resolveInside
 import com.movtery.zalithlauncher.utils.logging.Logger
 import com.movtery.zalithlauncher.utils.math.findNearestPositive
 import com.movtery.zalithlauncher.utils.string.compareVersion
 import com.movtery.zalithlauncher.utils.string.extractUntilCharacter
+import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
+import java.io.InputStream
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -36,11 +42,6 @@ import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
 import org.apache.commons.compress.compressors.xz.XZCompressorInputStream
 import org.apache.commons.io.FileUtils
 import org.apache.commons.io.IOUtils
-import java.io.File
-import java.io.FileOutputStream
-import java.io.IOException
-import java.io.InputStream
-import java.util.concurrent.ConcurrentHashMap
 
 private const val TAG = "RuntimesManager"
 
@@ -314,7 +315,6 @@ object RuntimesManager {
         updateProgress: (Int, Array<Any>) -> Unit = { _, _ -> }
     ) = withContext(Dispatchers.IO) {
         dest.ensureDirectory()
-        val destCanonical = dest.canonicalFile
         val buffer = ByteArray(8192)
 
         TarArchiveInputStream(XZCompressorInputStream(inputStream)).use { tarIn ->
@@ -323,35 +323,30 @@ object RuntimesManager {
                 val tarEntryName = tarEntry.name
                 updateProgress(R.string.generic_unpacking, arrayOf(tarEntryName))
 
-                //条目名不可信：父目录解析符号链接后必须仍在 dest 内，
-                //这样 ../ 穿越和借先前条目建的符号链接写出都会被拦下
-                val rawPath = File(dest, tarEntryName).absoluteFile
-                val parentCanonical = rawPath.parentFile?.canonicalFile
-                if (parentCanonical == null ||
-                    (parentCanonical != destCanonical &&
-                        !parentCanonical.path.startsWith(destCanonical.path + File.separator))
-                ) {
+                //防止路径穿越
+                val rawPath = File(dest, tarEntryName)
+                val destPath = rawPath.resolveInside(dest)
+                if (destPath == null) {
                     Logger.warning(TAG, "Skipped tar entry outside destination: $tarEntryName")
                     return@forEach
                 }
-                val destPath = File(parentCanonical, rawPath.name).ensureParentDirectory()
+                destPath.ensureParentDirectory()
 
                 when {
                     tarEntry.isSymbolicLink -> try {
                         //符号链接目标解析后也必须在 dest 内，包内相对链接不受影响
                         val linkFile = File(tarEntry.linkName)
-                        val linkTarget = if (linkFile.isAbsolute) linkFile.canonicalFile
-                        else File(parentCanonical, tarEntry.linkName).canonicalFile
-                        if (linkTarget != destCanonical &&
-                            !linkTarget.path.startsWith(destCanonical.path + File.separator)
-                        ) {
+                        val linkTarget = if (linkFile.isAbsolute) linkFile
+                        else File(destPath.parentFile, tarEntry.linkName)
+                        if (linkTarget.resolveInside(dest) == null) {
                             Logger.warning(TAG, "Skipped symbolic link outside destination: $tarEntryName -> ${tarEntry.linkName}")
                         } else {
-                            if (destPath.exists()) destPath.delete()
-                            Os.symlink(tarEntry.linkName, destPath.absolutePath)
+                            //链接要落在条目名指定的原始位置，不能替换成解析后的规范路径
+                            if (rawPath.exists()) rawPath.delete()
+                            Os.symlink(tarEntry.linkName, rawPath.absolutePath)
                         }
                     } catch (e: Throwable) {
-                        Logger.warning(TAG, "Failed to create symbolic link: ${destPath.absolutePath} -> ${tarEntry.linkName} (${e.message})")
+                        Logger.warning(TAG, "Failed to create symbolic link: ${rawPath.absolutePath} -> ${tarEntry.linkName} (${e.message})")
                     }
 
                     tarEntry.isDirectory -> destPath.ensureDirectory()

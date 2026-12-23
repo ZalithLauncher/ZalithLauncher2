@@ -357,8 +357,12 @@ private suspend fun <T : ZipEntryBase> extractZipEntries(
             if (relative.isEmpty()) continue
 
             //防止路径穿越
-            val targetFile = File(outputDir, relative).resolveInside(outputDir)
-                ?: throw SecurityException("Illegal path outside output directory: $name")
+            val rawTarget = File(outputDir, relative)
+            val targetFile = rawTarget.resolveInside(outputDir)
+            if (targetFile == null) {
+                if (entry.isDirectory && rawTarget.canonicalFile == outputDir.canonicalFile) continue
+                throw SecurityException("Illegal path outside output directory: $name")
+            }
 
             if (entry.isDirectory) {
                 val absDir = targetFile.absolutePath

@@ -23,6 +23,7 @@ import android.net.Uri
 import com.movtery.zalithlauncher.R
 import com.movtery.zalithlauncher.context.copyLocalFile
 import com.movtery.zalithlauncher.coroutine.TaskFlowExecutor
+import com.movtery.zalithlauncher.coroutine.TaskFlowInfo
 import com.movtery.zalithlauncher.coroutine.TaskFlowRegistration
 import com.movtery.zalithlauncher.coroutine.TaskFlowType
 import com.movtery.zalithlauncher.coroutine.TaskLogOutput
@@ -31,6 +32,7 @@ import com.movtery.zalithlauncher.coroutine.buildPhase
 import com.movtery.zalithlauncher.game.download.modpack.platform.ALL_PACK_PARSER
 import com.movtery.zalithlauncher.game.download.modpack.platform.AbstractPack
 import com.movtery.zalithlauncher.game.path.GamePathManager
+import com.movtery.zalithlauncher.game.path.getVersionsHome
 import com.movtery.zalithlauncher.game.version.installed.VersionFolders
 import com.movtery.zalithlauncher.game.version.installed.VersionsManager
 import com.movtery.zalithlauncher.path.PathManager
@@ -237,6 +239,13 @@ class ModpackImporter(
                                 clearTempModPackDir()
                             },
                             logOutputHolder = _logOutput
+                        )
+                    )
+
+                    taskExecutor.updateInfo(
+                        TaskFlowInfo.InstallTarget(
+                            installDir = File(getVersionsHome()),
+                            versionFolderName = modpack.getFinalClientName()
                         )
                     )
                 }

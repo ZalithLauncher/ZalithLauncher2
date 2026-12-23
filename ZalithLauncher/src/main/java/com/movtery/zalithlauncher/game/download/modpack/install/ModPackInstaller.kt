@@ -22,6 +22,7 @@ import android.content.Context
 import com.movtery.zalithlauncher.R
 import com.movtery.zalithlauncher.coroutine.Task
 import com.movtery.zalithlauncher.coroutine.TaskFlowExecutor
+import com.movtery.zalithlauncher.coroutine.TaskFlowInfo
 import com.movtery.zalithlauncher.coroutine.TaskFlowRegistration
 import com.movtery.zalithlauncher.coroutine.TaskFlowType
 import com.movtery.zalithlauncher.coroutine.TaskLogOutput
@@ -32,6 +33,7 @@ import com.movtery.zalithlauncher.game.download.addon.platform.PlatformVersion
 import com.movtery.zalithlauncher.game.download.addon.platform.mcim.mapMCIMMirrorUrls
 import com.movtery.zalithlauncher.game.download.game.GameDownloadInfo
 import com.movtery.zalithlauncher.game.download.game.GameInstaller
+import com.movtery.zalithlauncher.game.path.getVersionsHome
 import com.movtery.zalithlauncher.game.version.installed.VersionConfig
 import com.movtery.zalithlauncher.game.version.installed.VersionFolders
 import com.movtery.zalithlauncher.game.version.installed.getVersionIconFile
@@ -232,6 +234,12 @@ class ModPackInstaller(
                 ) { task ->
                     task.updateProgress(-1f)
                     targetVersionName = waitForVersionName(modpackInfo)
+                    taskExecutor.updateInfo(
+                        TaskFlowInfo.InstallTarget(
+                            installDir = File(getVersionsHome()),
+                            versionFolderName = targetVersionName
+                        )
+                    )
                 }
 
                 //下载整合包模组文件

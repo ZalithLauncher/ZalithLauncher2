@@ -32,6 +32,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -65,6 +66,19 @@ class TaskFlowExecutor(
 
     private val _tasksFlow: MutableStateFlow<List<TitledTask>> = MutableStateFlow(emptyList())
     val tasksFlow = _tasksFlow.asStateFlow()
+
+    private val _info = MutableStateFlow<TaskFlowInfo?>(null)
+    /**
+     * 任务流在执行过程中记录的附加信息
+     */
+    val info: StateFlow<TaskFlowInfo?> = _info.asStateFlow()
+
+    /**
+     * 记录任务流的附加信息
+     */
+    fun updateInfo(info: TaskFlowInfo) {
+        _info.update { info }
+    }
 
     private var job: Job? = null
     /** 当前正在执行的任务的Job */

@@ -59,6 +59,11 @@ class RegisteredTaskFlow internal constructor(
     /** 任务流当前阶段的任务列表 */
     val tasksFlow: StateFlow<List<TitledTask>> = executor.tasksFlow
 
+    /**
+     * 任务流在执行过程中记录的附加信息
+     */
+    val info: StateFlow<TaskFlowInfo?> = executor.info
+
     /** 取消任务流 */
     val onCancel: () -> Unit = onCancel ?: {
         executor.cancel()

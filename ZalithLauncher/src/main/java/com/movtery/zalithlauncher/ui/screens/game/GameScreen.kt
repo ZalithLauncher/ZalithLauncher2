@@ -39,6 +39,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -75,6 +76,7 @@ import com.movtery.zalithlauncher.bridge.CURSOR_DISABLED
 import com.movtery.zalithlauncher.bridge.ZLBridgeStates
 import com.movtery.zalithlauncher.bridge.ZLNativeInvoker
 import com.movtery.zalithlauncher.game.input.LWJGLCharSender
+import com.movtery.zalithlauncher.game.input.mouse.MouseInputProcessor
 import com.movtery.zalithlauncher.game.keycodes.mapToKeycode
 import com.movtery.zalithlauncher.game.launch.handler.GameHandler
 import com.movtery.zalithlauncher.game.renderer.SimpleRendererInfo
@@ -692,6 +694,7 @@ fun GameScreen(
             ) {
                 //虚拟鼠标控制层
                 MouseControlLayout(
+                    mouseInput = gameHandler.mouseInput,
                     isTouchProxyEnabled = isTouchProxyEnabled,
                     modifier = Modifier.fillMaxSize(),
                     cursorMode = cursorMode,
@@ -1015,6 +1018,7 @@ private fun PreviewGameInfoBox() {
  */
 @Composable
 private fun MouseControlLayout(
+    mouseInput: MouseInputProcessor,
     isTouchProxyEnabled: Boolean,
     modifier: Modifier = Modifier,
     cursorMode: Int,
@@ -1044,6 +1048,9 @@ private fun MouseControlLayout(
                 } else Modifier
             )
     ) {
+
+        val rightClickCompatibility = ControlSettings.mouseRightClickCompatibility.state
+        SideEffect { mouseInput.buttons.rightClickCompatibility = rightClickCompatibility }
 
         val capturedSpeedFactor = ControlSettings.mouseCaptureSensitivity.state / 100f
         val capturedTapMouseAction = ControlSettings.gestureTapMouseAction.state.toAction()
@@ -1081,23 +1088,11 @@ private fun MouseControlLayout(
                     CallbackBridge.putMouseEvent(capturedLongPressMouseAction, false)
                 }
             },
-            onPointerMove = { pos ->
-                val gamePosition = displayLayoutState.current.mapToGame(pos)
-                CallbackBridge.sendCursorPos(gamePosition.x, gamePosition.y)
-            },
-            onCapturedMove = { delta ->
-                CallbackBridge.sendCursorDelta(
-                    delta.x * capturedSpeedFactor,
-                    delta.y * capturedSpeedFactor
-                )
-            },
-            onMouseScroll = { scroll ->
-                CallbackBridge.sendScroll(scroll.x.toDouble(), scroll.y.toDouble())
-            },
-            onMouseButton = { button, pressed ->
-                val code = LWJGLCharSender.getMouseButton(button) ?: return@SwitchableMouseLayout
-                CallbackBridge.sendMouseButton(code.toInt(), pressed)
-            },
+            onPointerMove = { pos -> mouseInput.moveTo(pos, displayLayoutState.current) },
+            onCapturedMove = { delta -> mouseInput.moveBy(delta, capturedSpeedFactor) },
+            onMouseScroll = mouseInput::scroll,
+            onMouseButton = mouseInput::sendButton,
+            physicalButtons = mouseInput.buttons,
             isMoveOnlyPointer = isMoveOnlyPointer,
             onOccupiedPointer = onOccupiedPointer,
             onReleasePointer = onReleasePointer,

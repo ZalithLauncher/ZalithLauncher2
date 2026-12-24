@@ -218,7 +218,7 @@ void pojavPumpEvents(void* window) {
                 if(pojav_environ->GLFW_invoke_CursorEnter) pojav_environ->GLFW_invoke_CursorEnter(window, event.i1);
                 break;
             case EVENT_TYPE_SCROLL:
-                if(pojav_environ->GLFW_invoke_Scroll) pojav_environ->GLFW_invoke_Scroll(window, event.i1, event.i2);
+                if(pojav_environ->GLFW_invoke_Scroll) pojav_environ->GLFW_invoke_Scroll(window, event.scrollX, event.scrollY);
                 break;
         }
 
@@ -310,19 +310,18 @@ Java_org_lwjgl_glfw_GLFW_glfwSetCursorPos(__attribute__((unused)) JNIEnv *env, _
 
 
 
-void sendData(int type, int i1, int i2, int i3, int i4) {
-    GLFWInputEvent *event = &pojav_environ->events[pojav_environ->inEventIndex];
-    event->type = type;
-    event->i1 = i1;
-    event->i2 = i2;
-    event->i3 = i3;
-    event->i4 = i4;
+static void enqueueEvent(GLFWInputEvent event) {
+    pojav_environ->events[pojav_environ->inEventIndex] = event;
 
     if (++pojav_environ->inEventIndex >= EVENT_WINDOW_SIZE)
         pojav_environ->inEventIndex -= EVENT_WINDOW_SIZE;
 
     atomic_fetch_add_explicit(&pojav_environ->eventCounter, 1, memory_order_release);
     gw_glfw_event_input();
+}
+
+void sendData(int type, int i1, int i2, int i3, int i4) {
+    enqueueEvent((GLFWInputEvent){ .type = type, .i1 = i1, .i2 = i2, .i3 = i3, .i4 = i4 });
 }
 
 /**
@@ -711,7 +710,10 @@ void noncritical_send_screen_size(__attribute__((unused)) JNIEnv* env, __attribu
 void critical_send_scroll(jdouble xoffset, jdouble yoffset) {
     if (pojav_environ->GLFW_invoke_Scroll && pojav_environ->isInputReady) {
         if (pojav_environ->isUseStackQueueCall) {
-            sendData(EVENT_TYPE_SCROLL, (int)xoffset, (int)yoffset, 0, 0);
+            // High-resolution wheels report fractional steps, so the offsets are queued as floats.
+            enqueueEvent((GLFWInputEvent){
+                .type = EVENT_TYPE_SCROLL, .scrollX = (float)xoffset, .scrollY = (float)yoffset
+            });
         } else {
             pojav_environ->GLFW_invoke_Scroll((void*) pojav_environ->showingWindow, (double) xoffset, (double) yoffset);
             gw_glfw_event_input();

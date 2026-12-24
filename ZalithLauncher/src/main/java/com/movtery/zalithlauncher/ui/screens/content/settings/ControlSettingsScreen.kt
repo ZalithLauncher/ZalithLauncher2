@@ -149,6 +149,14 @@ fun ControlSettingsScreen(
                         }
                     )
 
+                    SwitchSettingsCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        position = CardPosition.Middle,
+                        unit = ControlSettings.mouseRightClickCompatibility,
+                        title = stringResource(R.string.settings_control_mouse_right_click_compat_title),
+                        summary = stringResource(R.string.settings_control_mouse_right_click_compat_summary)
+                    )
+
                     var operation by remember { mutableStateOf<PhysicalKeyOperation>(PhysicalKeyOperation.None) }
                     SettingsCard(
                         modifier = Modifier.fillMaxWidth(),

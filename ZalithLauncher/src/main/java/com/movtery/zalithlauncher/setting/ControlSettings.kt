@@ -33,6 +33,9 @@ object ControlSettings : SettingsRegistry() {
      */
     val physicalMouseMode = boolSetting("physicalMouseMode", true)
 
+    /** 鼠标右键兼容模式 */
+    val mouseRightClickCompatibility = boolSetting("mouseRightClickCompatibility", true)
+
     /**
      * 按键键值，按下按键呼出输入法
      */

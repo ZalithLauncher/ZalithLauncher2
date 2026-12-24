@@ -2073,6 +2073,10 @@
     <string name="settings_control_mouse_physical_mouse_mode_summary">When a physical mouse is connected, disable the virtual mouse pointer and use the system mouse pointer for control</string>
     <!-- Tooltip on the physical mouse item in the Controls tab about mouse buttons acting as Back or Home -->
     <string name="settings_control_mouse_physical_mouse_warning">If your device interprets a physical mouse right-click as "Back" or middle-click as "Home", go to System Settings &gt; Developer Options and enable "Disable Permission Monitoring"; this will likely resolve the issue.</string>
+    <!-- Switch title in the Controls tab for the mouse right-click compatibility mode -->
+    <string name="settings_control_mouse_right_click_compat_title">Mouse Right-Click Compatibility</string>
+    <!-- Summary of the right-click compatibility switch in the Controls settings tab -->
+    <string name="settings_control_mouse_right_click_compat_summary">Some devices report a mouse\'s right button or side buttons as the generic system Back key. With this on they act as the mouse right-click; with it off they act as Mouse Side Button 4.</string>
     <!-- Switch title in the Controls tab and in-game menu to hide the virtual mouse pointer -->
     <string name="settings_control_mouse_hide_title">Hide Virtual Mouse</string>
     <!-- Summary of the hide virtual mouse switch in the Controls settings tab -->

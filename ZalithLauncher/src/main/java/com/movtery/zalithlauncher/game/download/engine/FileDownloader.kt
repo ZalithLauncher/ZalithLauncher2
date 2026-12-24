@@ -24,13 +24,19 @@ package com.movtery.zalithlauncher.game.download.engine
  */
 class FileDownloader(
     private val request: DownloadRequest,
-    private val stats: DownloadStats
+    private val stats: DownloadStats,
+    private val maxConnections: Int
 ) {
     suspend fun download() {
         Fetcher.downloadFile(
             urls = request.urls,
             targetFile = request.targetFile,
             sha1 = request.sha1,
+            speedGuard = SpeedGuard(
+                expectedSize = request.expectedSize,
+                bandwidthPeak = stats::peakSpeedBytesPerSec,
+                maxConnections = maxConnections
+            ),
             onBytes = stats::addBytes
         )
         //下载前未知大小的文件：分子已随下载计入，这里把实际大小补进分母

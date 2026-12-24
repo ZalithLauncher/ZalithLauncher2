@@ -36,6 +36,8 @@ data class BatchProgress(
  * 不做任何跨窗口平滑或外推——报出来的数字永远有对应的实际流量。
  * 热路径只有原子加法。
  * 文件/字节维度全部使用原子量，最多与并发连接数同量级的线程同时完成也不会丢计数。
+ * 另维护秒级速率的滑动窗口峰值（[peakSpeedBytesPerSec]），作为用户带宽水平的代理；
+ * 样本约 75 秒未更新即过期，批次间空闲后峰值自动归零。
  */
 class DownloadStats {
     private val downloaded = AtomicLong(0L)
@@ -97,11 +99,18 @@ class DownloadStats {
             val bytes = downloaded.get()
             currentSpeed = ((bytes - blockStartBytes) * NANOS_PER_SEC / elapsed)
                 .coerceAtLeast(0L)
+            speedPeak.record(currentSpeed)
             blockStartNanos = now
             blockStartBytes = bytes
             return currentSpeed
         }
     }
+
+    /**
+     * 窗口内的最高秒级吞吐，作为用户带宽水平的代理；
+     * 样本全部过期或为空时为 0，调用方应据此停用相对判据
+     */
+    val peakSpeedBytesPerSec: Long get() = speedPeak.peak()
 
     /** 先刷新测速再产出快照，调用方无需单独触发采样 */
     fun snapshotProgress(): BatchProgress = BatchProgress(
@@ -117,9 +126,53 @@ class DownloadStats {
 
     private var currentSpeed: Long = 0L
 
+    /** 秒级速率样本的滑动窗口峰值，驱动 [peakSpeedBytesPerSec] */
+    private val speedPeak = WindowedPeak(PEAK_WINDOW_SIZE, PEAK_SAMPLE_TTL_NANOS)
+
     companion object {
         /** 速率采样周期 */
         private const val SAMPLE_INTERVAL_NANOS = 1_000_000_000L
         private const val NANOS_PER_SEC = 1_000_000_000L
+
+        /** 峰值窗口容量：约覆盖最近 60 个秒级样本 */
+        private const val PEAK_WINDOW_SIZE = 60
+
+        /** 峰值样本有效期：稳态最老样本约 60~66s，75s 留出 tick 抖动余量；批次间空闲超过该值峰值自动归零 */
+        private const val PEAK_SAMPLE_TTL_NANOS = 75_000_000_000L
+    }
+}
+
+/**
+ * 定长滑动窗口的最大值跟踪：样本带时间戳，超过 [ttlNanos] 未更新的样本在读取时自动过期。
+ * 环形缓冲写满后按位置覆盖最旧样本。
+ */
+internal class WindowedPeak(
+    private val capacity: Int,
+    private val ttlNanos: Long,
+    private val nanoTime: () -> Long = System::nanoTime
+) {
+    private val values = LongArray(capacity)
+    private val timestamps = LongArray(capacity)
+    private var index = 0
+    private var size = 0
+
+    @Synchronized
+    fun record(value: Long) {
+        values[index] = value
+        timestamps[index] = nanoTime()
+        index = (index + 1) % capacity
+        if (size < capacity) size++
+    }
+
+    /** 窗口内未过期样本的最大值；全部过期或为空时为 0 */
+    @Synchronized
+    fun peak(): Long {
+        val now = nanoTime()
+        var max = 0L
+        for (i in 0 until size) {
+            if (now - timestamps[i] > ttlNanos) continue
+            if (values[i] > max) max = values[i]
+        }
+        return max
     }
 }

@@ -222,7 +222,7 @@
     <string name="download_addon_category_game_mechanics">Mekanisme game</string>
     <string name="download_addon_category_optimization">Optimisasi</string>
     <string name="download_addon_category_multiplayer">Multiplayer</string>
-    <string name="download_addon_category_challenging">Hardcore</string>
+    <string name="download_addon_category_challenging">Menantang</string>
     <string name="download_addon_category_combat">Pertarungan</string>
     <string name="download_addon_category_quests">Misi</string>
     <string name="download_addon_category_exploration">Eksplorasi</string>
@@ -348,7 +348,7 @@
     <string name="account_supporting_microsoft_tip_hint_t5">4. Saat ditanya Biarkan aplikasi ini mengakses info Anda?, klik Terima;\n</string>
     <string name="account_supporting_microsoft_tip_hint_t6">5. Ketika halaman web menampilkan \"Selesai!\", akun akan ditambahkan secara otomatis. Mohon tunggu sebentar.</string>
     <string name="account_supporting_microsoft_tip_hint_t7">Jika halaman web menampilkan Kesalahan atau akun gagal ditambahkan, coba lagi langkah-langkah di atas.\n</string>
-    <string name="account_supporting_microsoft_tip_hint_t8">Tips: Jika koneksi jaringanmu buruk, halaman web mungkin lambat dimuat atau tidak dapat dibuka. Coba gunakan VPN dan coba lagi.</string>
+    <string name="account_supporting_microsoft_tip_hint_t8">Tips: Jika koneksi jaringanmu buruk, situs halaman mungkin lambat dimuat atau tidak dapat dibuka. Coba gunakan VPN dan coba lagi.</string>
     <string name="account_delete_title">Hapus Akun</string>
     <string name="account_delete_message">Kamu yakin ingin menghapus akun %s dari launcher?</string>
     <string name="account_microsoft_fetch_device_code">Dapatkan kode perangkat</string>
@@ -813,7 +813,7 @@
     <string name="version_summary_fools_a_or_b">Penelitian menunjukkan pemain senang membuat pilihan, jadi kami membiarkan Anda menentukan segalanya!</string>
     <string name="version_summary_fools_potato">Selama bertahun-tahun, Poisonous Potato diabaikan dan diremehkan, jadi kami memberinya buff yang epik!</string>
     <string name="version_summary_fools_creaft_mine">Sekarang Anda dapat membuat apa saja—bahkan seluruh dunia!</string>
-    <string name="game_menu_option_switch_memory">Tampilan RAM</string>
+    <string name="game_menu_option_switch_memory">Info RAM</string>
     <string name="game_menu_option_controls_opacity">Opasitas Layout Kontrol</string>
     <string name="account_microsoft_exit_by_user">Anda meninggalkan halaman web, jadi proses login Microsoft telah dibatalkan untuk Anda.</string>
     <string name="cape_name_none">Tidak Ada</string>

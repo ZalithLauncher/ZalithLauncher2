@@ -74,11 +74,15 @@ suspend fun pingServer(
                     output.writeVarInt(STATUS_REQUEST_PACKET_ID)
 
                     // ---------- Status Response ----------
-                    input.readVarInt()          // packet length
+                    val packetLength = input.readVarInt()
+                    require(packetLength in 1..MAX_MC_STRING_LENGTH + 8) {
+                        "Invalid status packet length: $packetLength"
+                    }
                     val responsePacketId = input.readVarInt()
                     require(responsePacketId == STATUS_RESPONSE_PACKET_ID) { "Invalid status packet id: $responsePacketId" }
 
-                    val json = input.readMCString()
+                    //JSON 字符串长度不能超过包本身的长度，与包长度交叉校验
+                    val json = input.readMCString(maxLength = minOf(MAX_MC_STRING_LENGTH, packetLength))
 
                     // ---------- Ping / Pong ----------
                     val pingTime = System.currentTimeMillis()
@@ -87,7 +91,8 @@ suspend fun pingServer(
                     output.writeLong(pingTime)
 
                     // ---------- Pong Response ----------
-                    input.readVarInt() // packet length
+                    val pongPacketLength = input.readVarInt()
+                    require(pongPacketLength in 1..16) { "Invalid pong packet length: $pongPacketLength" }
                     val pongPacketId = input.readVarInt()
                     require(pongPacketId == PONG_RESPONSE_PACKET_ID) { "Invalid pong packet id: $pongPacketId" }
                     val pongTime = input.readLong()

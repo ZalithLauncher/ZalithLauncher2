@@ -73,8 +73,23 @@ fun Sink.writeMCString(value: String) {
     writeFully(bytes)
 }
 
-suspend fun ByteReadChannel.readMCString(): String {
+/**
+ * 状态响应 JSON 字符串的最大字节数。
+ * 正常服务器的状态响应（包含 64x64 favicon 的 base64）通常只有数 KB，
+ * 1 MiB 已留有充足余量，同时避免恶意/故障服务器用超大长度触发 OOM。
+ */
+const val MAX_MC_STRING_LENGTH = 1024 * 1024
+
+/**
+ * 读取一个 Minecraft 协议字符串（VarInt 长度 + UTF-8 内容）。
+ * @param maxLength 允许的最大字节数，长度为负数或超过上限时抛 [IllegalArgumentException]，
+ * 而不是按服务器给出的长度直接分配内存。
+ */
+suspend fun ByteReadChannel.readMCString(maxLength: Int = MAX_MC_STRING_LENGTH): String {
     val length = readVarInt()
+    require(length in 0..maxLength) {
+        "Invalid MC string length: $length (allowed: 0..$maxLength)"
+    }
     val bytes = ByteArray(length)
     readFully(bytes)
     return String(bytes, Charsets.UTF_8)

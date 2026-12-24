@@ -18,7 +18,10 @@
 
 package com.movtery.zalithlauncher.game.version.multiplayer
 
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.JsonPrimitive
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonArray
 import org.junit.Test
@@ -86,5 +89,30 @@ class TestStatusResponseSerializer {
 
         println(data)
         println("")
+    }
+
+    @Test
+    fun testParseNormalStatusResponse() {
+        val status = StatusResponse.parse(
+            "{\"players\":{\"max\":20,\"online\":1},\"version\":{\"name\":\"1.21\",\"protocol\":767}}"
+        )
+        assertEquals(20, status.players.max)
+        assertEquals(1, status.players.online)
+        assertEquals("1.21", status.version.name)
+        assertEquals(767, status.version.protocol)
+    }
+
+    @Test
+    fun testParseMissingPlayersFieldThrowsReadableException() {
+        assertThrows(SerializationException::class.java) {
+            StatusResponse.parse("{\"version\":{\"name\":\"1.21\",\"protocol\":767}}")
+        }
+    }
+
+    @Test
+    fun testParseMissingVersionFieldThrowsReadableException() {
+        assertThrows(SerializationException::class.java) {
+            StatusResponse.parse("{\"players\":{\"max\":20,\"online\":1}}")
+        }
     }
 }

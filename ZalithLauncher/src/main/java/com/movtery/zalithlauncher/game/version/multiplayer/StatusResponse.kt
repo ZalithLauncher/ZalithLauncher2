@@ -127,11 +127,16 @@ object StatusResponseSerializer : KSerializer<StatusResponse> {
         val jsonDecoder = decoder as? JsonDecoder ?: throw SerializationException("This serializer can only be used with Json")
         val jsonElement = jsonDecoder.decodeJsonElement()
 
-        val jsonObject = jsonElement.jsonObject
+        val jsonObject = jsonElement as? JsonObject
+            ?: throw SerializationException("Invalid status response: expected a JSON object")
 
         val description = jsonObject["description"]?.let { parseDescriptionFromJson(it) }
-        val players = GLOBAL_JSON.decodeFromJsonElement(Players.serializer(), jsonObject["players"]!!)
-        val version = GLOBAL_JSON.decodeFromJsonElement(Version.serializer(), jsonObject["version"]!!)
+        val playersElement = jsonObject["players"]
+            ?: throw SerializationException("Invalid status response: missing \"players\" field")
+        val players = GLOBAL_JSON.decodeFromJsonElement(Players.serializer(), playersElement)
+        val versionElement = jsonObject["version"]
+            ?: throw SerializationException("Invalid status response: missing \"version\" field")
+        val version = GLOBAL_JSON.decodeFromJsonElement(Version.serializer(), versionElement)
         val favicon = jsonObject["favicon"]?.let { element ->
             runCatching {
                 GLOBAL_JSON.decodeFromJsonElement(Favicon.serializer(), element)

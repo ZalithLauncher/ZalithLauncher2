@@ -21,7 +21,8 @@ package com.movtery.zalithlauncher.game.version.mod.update
 import com.movtery.zalithlauncher.R
 import com.movtery.zalithlauncher.coroutine.Task
 import com.movtery.zalithlauncher.coroutine.TaskFlowExecutor
-import com.movtery.zalithlauncher.coroutine.TitledTask
+import com.movtery.zalithlauncher.coroutine.TaskFlowRegistration
+import com.movtery.zalithlauncher.coroutine.TaskFlowType
 import com.movtery.zalithlauncher.coroutine.addTask
 import com.movtery.zalithlauncher.coroutine.buildPhase
 import com.movtery.zalithlauncher.game.addons.modloader.ModLoader
@@ -33,18 +34,17 @@ import com.movtery.zalithlauncher.game.version.mod.isDisabled
 import com.movtery.zalithlauncher.path.PathManager
 import com.movtery.zalithlauncher.ui.androidText
 import com.movtery.zalithlauncher.utils.logging.Logger
+import java.io.File
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import org.apache.commons.io.FileUtils
-import java.io.File
-import java.util.concurrent.atomic.AtomicInteger
 
 private const val TAG = "ModUpdater"
 
@@ -65,8 +65,14 @@ class ModUpdater(
     scope: CoroutineScope,
     private val waitForUserConfirm: suspend (List<ModManifest>) -> List<SelectableModManifest>
 ) {
-    private val taskExecutor = TaskFlowExecutor(scope)
-    val tasksFlow: StateFlow<List<TitledTask>> = taskExecutor.tasksFlow
+    private val taskExecutor = TaskFlowExecutor(
+        scope = scope,
+        registration = TaskFlowRegistration(
+            type = TaskFlowType.MOD_UPDATE,
+            title = androidText(R.string.mods_update),
+            onCancel = { cancel() }
+        )
+    )
 
     /**
      * 需要检查新版本的模组列表
@@ -122,7 +128,8 @@ class ModUpdater(
                     return@executePhasesAsync
                 }
                 onError(th)
-            }
+            },
+            onCancel = onCancelled
         )
     }
 

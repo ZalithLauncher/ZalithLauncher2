@@ -23,6 +23,7 @@ import com.movtery.zalithlauncher.keepalive.TaskKeepAlive
 import com.movtery.zalithlauncher.utils.logging.Logger
 import com.movtery.zalithlauncher.utils.network.isInterruptedIOException
 import com.movtery.zalithlauncher.utils.string.getMessageOrToString
+import java.util.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -31,6 +32,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -42,8 +44,13 @@ private const val TAG = "TaskFlowExecutor"
  * 动态任务流执行器，按照阶段顺序执行任务流
  */
 class TaskFlowExecutor(
-    private val scope: CoroutineScope
+    private val scope: CoroutineScope,
+    private val registration: TaskFlowRegistration? = null
 ) {
+    /**
+     * 本任务流执行器的唯一识别码，用于在 TaskSystem 中注册与注销
+     */
+    val uuid: String = UUID.randomUUID().toString()
     /**
      * 任务流阶段，包含一个阶段的所有任务
      */
@@ -59,6 +66,19 @@ class TaskFlowExecutor(
 
     private val _tasksFlow: MutableStateFlow<List<TitledTask>> = MutableStateFlow(emptyList())
     val tasksFlow = _tasksFlow.asStateFlow()
+
+    private val _info = MutableStateFlow<TaskFlowInfo?>(null)
+    /**
+     * 任务流在执行过程中记录的附加信息
+     */
+    val info: StateFlow<TaskFlowInfo?> = _info.asStateFlow()
+
+    /**
+     * 记录任务流的附加信息
+     */
+    fun updateInfo(info: TaskFlowInfo) {
+        _info.update { info }
+    }
 
     private var job: Job? = null
     /** 当前正在执行的任务的Job */
@@ -98,6 +118,50 @@ class TaskFlowExecutor(
     ) = withContext(Dispatchers.IO) {
         currentPhaseIndex = -1
 
+        val flowRegistration = registration
+        if (flowRegistration != null && !TaskSystem.registerFlow(this@TaskFlowExecutor, flowRegistration)) {
+            // 已有互斥的任务流正在运行，拒绝执行本次任务流
+            Logger.warning(TAG, "A mutually exclusive task flow is already running; aborting this task flow.")
+            onCancel()
+            return@withContext
+        }
+
+        // 任务流进入终态回调前先注销注册
+        val unregister = {
+            if (flowRegistration != null) {
+                TaskSystem.unregisterFlow(uuid)
+            }
+        }
+
+        try {
+            runPhases(
+                onComplete = {
+                    unregister()
+                    onComplete()
+                },
+                onError = {
+                    unregister()
+                    onError(it)
+                },
+                onCancel = {
+                    unregister()
+                    onCancel()
+                }
+            )
+        } finally {
+            // 任务流无论以何种方式结束，都注销注册
+            unregister()
+        }
+    }
+
+    /**
+     * 同步执行全部任务流阶段
+     */
+    private suspend fun CoroutineScope.runPhases(
+        onComplete: () -> Unit,
+        onError: (Throwable) -> Unit,
+        onCancel: () -> Unit
+    ) {
         while (true) {
             try {
                 ensureActive()
@@ -153,7 +217,7 @@ class TaskFlowExecutor(
                     Logger.warning(TAG, "An exception occurred while executing the task flow.", th)
                     onError(th)
                 }
-                return@withContext
+                return
             }
         }
 
@@ -177,6 +241,11 @@ class TaskFlowExecutor(
                 executePhases(onComplete, onError, onCancel)
             } finally {
                 TaskKeepAlive.release()
+            }
+        }.also { launched ->
+            launched.invokeOnCompletion {
+                //任务结束后释放 Job 引用，确保 isRunning() 正确反映执行状态
+                if (job === launched) job = null
             }
         }
     }

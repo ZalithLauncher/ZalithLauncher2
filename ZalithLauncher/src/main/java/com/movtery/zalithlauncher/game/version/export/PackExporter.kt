@@ -23,7 +23,8 @@ import android.net.Uri
 import com.movtery.zalithlauncher.R
 import com.movtery.zalithlauncher.context.writeLocalFile
 import com.movtery.zalithlauncher.coroutine.TaskFlowExecutor
-import com.movtery.zalithlauncher.coroutine.TitledTask
+import com.movtery.zalithlauncher.coroutine.TaskFlowRegistration
+import com.movtery.zalithlauncher.coroutine.TaskFlowType
 import com.movtery.zalithlauncher.coroutine.addTask
 import com.movtery.zalithlauncher.coroutine.buildPhase
 import com.movtery.zalithlauncher.game.version.export.platform.CurseForgePackExporter
@@ -34,12 +35,11 @@ import com.movtery.zalithlauncher.path.PathManager
 import com.movtery.zalithlauncher.ui.androidText
 import com.movtery.zalithlauncher.utils.file.zipDirectory
 import com.movtery.zalithlauncher.utils.logging.Logger
+import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
 import org.apache.commons.io.FileUtils
-import java.io.File
 
 private const val TAG = "PackExporter"
 
@@ -53,8 +53,14 @@ class PackExporter(
     val exportInfo: ExportInfo,
     private val scope: CoroutineScope,
 ) {
-    private val taskExecutor = TaskFlowExecutor(scope)
-    val taskFlow: StateFlow<List<TitledTask>> = taskExecutor.tasksFlow
+    private val taskExecutor = TaskFlowExecutor(
+        scope = scope,
+        registration = TaskFlowRegistration(
+            type = TaskFlowType.PACK_EXPORT,
+            title = androidText(R.string.versions_export),
+            onCancel = { cancel() }
+        )
+    )
 
     private val exporter: AbstractExporter = when (exportInfo.packType) {
         PackType.MCBBS -> MCBBSPackExporter()
@@ -70,7 +76,8 @@ class PackExporter(
         version: Version,
         isRunning: () -> Unit = {},
         onFinished: () -> Unit,
-        onError: (Throwable) -> Unit
+        onError: (Throwable) -> Unit,
+        onCancelled: () -> Unit = {}
     ) {
         if (taskExecutor.isRunning()) {
             isRunning()
@@ -87,7 +94,8 @@ class PackExporter(
             },
             onError = { e ->
                 onError(e)
-            }
+            },
+            onCancel = onCancelled
         )
     }
 

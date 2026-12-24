@@ -70,13 +70,14 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.movtery.zalithlauncher.R
+import com.movtery.zalithlauncher.coroutine.containsTarget
 import com.movtery.zalithlauncher.game.addons.modloader.ModLoader
 import com.movtery.zalithlauncher.game.path.GamePath
 import com.movtery.zalithlauncher.game.path.GamePathManager
+import com.movtery.zalithlauncher.game.path.getVersionsHome
 import com.movtery.zalithlauncher.game.version.installed.Version
 import com.movtery.zalithlauncher.game.version.installed.VersionsManager
 import com.movtery.zalithlauncher.game.version.installed.cleanup.CleanFailedException
-import com.movtery.zalithlauncher.game.version.installed.cleanup.GameAssetCleaner
 import com.movtery.zalithlauncher.game.versioninfo.MinecraftVersion
 import com.movtery.zalithlauncher.setting.LauncherSettings
 import com.movtery.zalithlauncher.ui.androidText
@@ -101,6 +102,7 @@ import com.movtery.zalithlauncher.utils.logging.Logger
 import com.movtery.zalithlauncher.utils.string.getMessageOrToString
 import com.movtery.zalithlauncher.utils.string.isNotEmptyOrBlank
 import com.movtery.zalithlauncher.viewmodel.ErrorViewModel
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.map
 
@@ -465,10 +467,14 @@ fun RenameVersionDialog(
         isFilenameInvalid(name)
     }
 
-    val isVersionExists = remember(name) {
+    val installTargets by rememberInstallTargets()
+    val isVersionExists = remember(name, installTargets) {
         VersionsManager.isVersionExists(name, true)
     }
-    val isError = name.isEmpty() || filenameInvalidMessage != null || isVersionExists
+    val isInstallTarget = remember(name, installTargets) {
+        installTargets.containsTarget(File(version.getVersionsFolder()), name)
+    }
+    val isError = name.isEmpty() || filenameInvalidMessage != null || isVersionExists || isInstallTarget
 
     SimpleEditDialog(
         title = stringResource(R.string.versions_manage_rename_version),
@@ -480,6 +486,7 @@ fun RenameVersionDialog(
                 name.isEmpty() -> Text(stringResource(R.string.generic_cannot_empty))
                 filenameInvalidMessage != null -> Text(filenameInvalidMessage)
                 isVersionExists -> Text(stringResource(R.string.versions_manage_install_exists))
+                isInstallTarget -> Text(stringResource(R.string.versions_manage_install_target_occupied))
             }
         },
         singleLine = true,
@@ -504,10 +511,14 @@ fun CopyVersionDialog(
         isFilenameInvalid(name)
     }
 
-    val isVersionExists = remember(name) {
+    val installTargets by rememberInstallTargets()
+    val isVersionExists = remember(name, installTargets) {
         VersionsManager.isVersionExists(name, true)
     }
-    val isError = name.isEmpty() || filenameInvalidMessage != null || isVersionExists
+    val isInstallTarget = remember(name, installTargets) {
+        installTargets.containsTarget(File(getVersionsHome()), name)
+    }
+    val isError = name.isEmpty() || filenameInvalidMessage != null || isVersionExists || isInstallTarget
 
     SimpleCheckEditDialog(
         title = stringResource(R.string.versions_manage_copy_version),
@@ -523,6 +534,7 @@ fun CopyVersionDialog(
                 name.isEmpty() -> Text(stringResource(R.string.generic_cannot_empty))
                 filenameInvalidMessage != null -> Text(filenameInvalidMessage)
                 isVersionExists -> Text(stringResource(R.string.versions_manage_install_exists))
+                isInstallTarget -> Text(stringResource(R.string.versions_manage_install_target_occupied))
             }
         },
         singleLine = true,
@@ -582,9 +594,7 @@ fun DeleteVersionDialog(
 fun CleanupOperation(
     operation: CleanupOperation,
     changeOperation: (CleanupOperation) -> Unit,
-    cleaner: GameAssetCleaner?,
     onClean: () -> Unit,
-    onCancel: () -> Unit,
     submitError: (ErrorViewModel.ThrowableMessage) -> Unit
 ) {
     when(operation) {
@@ -604,22 +614,7 @@ fun CleanupOperation(
                 onCancel = { changeOperation(CleanupOperation.None) }
             )
         }
-        is CleanupOperation.Clean -> {
-            if (cleaner != null) {
-                val tasks = cleaner.tasksFlow.collectAsStateWithLifecycle()
-                if (tasks.value.isNotEmpty()) {
-                    //清理无用游戏文件流程对话框
-                    TitleTaskFlowDialog(
-                        title = stringResource(R.string.versions_manage_cleanup),
-                        tasks = tasks.value,
-                        onCancel = {
-                            onCancel()
-                            changeOperation(CleanupOperation.None)
-                        }
-                    )
-                }
-            }
-        }
+        is CleanupOperation.Clean -> {}
         is CleanupOperation.Error -> {
             val error = operation.error
             if (error is CleanFailedException) {

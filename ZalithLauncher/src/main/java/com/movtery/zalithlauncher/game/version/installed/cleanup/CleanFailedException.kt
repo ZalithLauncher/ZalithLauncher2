@@ -28,3 +28,22 @@ import java.io.IOException
 class CleanFailedException(
     val files: List<File>
 ) : IOException()
+
+/**
+ * 清理被主动中止异常
+ * @param reason 中止原因，用于向用户展示可读提示
+ */
+class CleanupAbortedException(
+    val reason: Reason
+) : IOException() {
+    enum class Reason {
+        /** 版本列表正在刷新，尚不可靠 */
+        VERSIONS_REFRESHING,
+
+        /** 没有已安装的版本，无法判断哪些文件是冗余的 */
+        NO_VERSIONS,
+
+        /** 未能收集到任何版本所需的游戏文件，无法判断哪些文件是冗余的 */
+        NO_GAME_FILES
+    }
+}

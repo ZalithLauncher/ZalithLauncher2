@@ -76,6 +76,7 @@ import com.movtery.zalithlauncher.game.path.GamePathManager
 import com.movtery.zalithlauncher.game.version.installed.Version
 import com.movtery.zalithlauncher.game.version.installed.VersionsManager
 import com.movtery.zalithlauncher.game.version.installed.cleanup.CleanFailedException
+import com.movtery.zalithlauncher.game.version.installed.cleanup.CleanupAbortedException
 import com.movtery.zalithlauncher.game.version.installed.cleanup.GameAssetCleaner
 import com.movtery.zalithlauncher.game.versioninfo.MinecraftVersion
 import com.movtery.zalithlauncher.setting.LauncherSettings
@@ -622,7 +623,20 @@ fun CleanupOperation(
         }
         is CleanupOperation.Error -> {
             val error = operation.error
-            if (error is CleanFailedException) {
+            if (error is CleanupAbortedException) {
+                SimpleAlertDialog(
+                    title = stringResource(R.string.versions_manage_cleanup),
+                    text = stringResource(
+                        when (error.reason) {
+                            CleanupAbortedException.Reason.VERSIONS_REFRESHING -> R.string.versions_manage_cleanup_aborted_refreshing
+                            CleanupAbortedException.Reason.NO_VERSIONS -> R.string.versions_manage_cleanup_aborted_no_versions
+                            CleanupAbortedException.Reason.NO_GAME_FILES -> R.string.versions_manage_cleanup_aborted_no_game_files
+                        }
+                    )
+                ) {
+                    changeOperation(CleanupOperation.None)
+                }
+            } else if (error is CleanFailedException) {
                 AppAlertDialog(
                     onDismissRequest = {},
                     title = {

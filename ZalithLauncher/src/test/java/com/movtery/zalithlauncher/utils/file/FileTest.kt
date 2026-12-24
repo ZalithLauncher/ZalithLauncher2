@@ -21,6 +21,8 @@ package com.movtery.zalithlauncher.utils.file
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.jackhuang.hmcl.util.DigestUtils
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
@@ -34,6 +36,33 @@ class FileTest {
             println("sha1 1 = $sha11")
             val sha12 = DigestUtils.digestToString("SHA-1", file.toPath())
             println("sha1 2 = $sha12")
+        }
+    }
+
+    @Test
+    fun testFindRedundantFilesEmptyTargetDeletesNothing() {
+        val sourceFiles = listOf(
+            File("assets/objects/ab/abcdef"),
+            File("assets/indexes/1.21.json")
+        )
+        runBlocking {
+            //目标集为空（版本列表未就绪）时不应把任何文件判为冗余
+            assertTrue(findRedundantFiles(sourceFiles, emptyList()).isEmpty())
+        }
+    }
+
+    @Test
+    fun testFindRedundantFilesProtectedFilesAreKept() {
+        val usedFile = File("assets/objects/ab/abcdef")
+        val indexFile = File("assets/indexes/1.21.json")
+        val redundantFile = File("assets/objects/cd/ghijkl")
+        runBlocking {
+            val redundant = findRedundantFiles(
+                sourceFiles = listOf(usedFile, indexFile, redundantFile),
+                targetFiles = listOf(usedFile),
+                protectedFiles = listOf(indexFile)
+            )
+            assertEquals(listOf(redundantFile), redundant)
         }
     }
 }

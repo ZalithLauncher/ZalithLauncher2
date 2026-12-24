@@ -1450,6 +1450,12 @@
     <string name="versions_manage_cleanup_failed_files">The following files could not be cleaned up due to unknown reasons:</string>
     <!-- Result message after cleanup; %1$d is the file count, %2$s the total size -->
     <string name="versions_manage_cleanup_success">Successfully cleared %1$d files, total size: %2$s</string>
+    <!-- Message shown when cleanup is aborted because the version list is still refreshing -->
+    <string name="versions_manage_cleanup_aborted_refreshing">Cleanup was cancelled because the version list is still refreshing. Please wait for the refresh to finish and try again. No files were deleted.</string>
+    <!-- Message shown when cleanup is aborted because no versions are installed -->
+    <string name="versions_manage_cleanup_aborted_no_versions">Cleanup was cancelled because no installed versions were found, so it cannot be determined which files are unused. No files were deleted.</string>
+    <!-- Message shown when cleanup is aborted because no required game files could be collected -->
+    <string name="versions_manage_cleanup_aborted_no_game_files">Cleanup was cancelled because the game files required by the installed versions could not be collected, so it cannot be determined which files are unused. No files were deleted.</string>
     <!-- Title of the version overview page in version settings -->
     <string name="versions_settings_overview">Overview</string>
     <!-- Section header above the management buttons on the version overview page -->

@@ -62,6 +62,11 @@ class GameAssetCleaner(
     private val allGameFiles = mutableListOf<File>()
 
     /**
+     * 受保护的文件，无论是否被版本引用都不应被清理（如 assets/indexes 下的索引文件）
+     */
+    private val protectedFiles = mutableListOf<File>()
+
+    /**
      * 所有冗余文件
      */
     private lateinit var allRedundantFiles: List<File>
@@ -117,6 +122,7 @@ class GameAssetCleaner(
 
         allFiles.clear()
         allGameFiles.clear()
+        protectedFiles.clear()
         failedFiles.clear()
         cleanedFileCount = 0
         cleanedSize = 0L
@@ -133,6 +139,9 @@ class GameAssetCleaner(
 
 //                    collectFiles(libraryFolder) { allFiles.add(it.alsoProgress(task)) }
                     collectFiles(assetsFolder) { allFiles.add(it.alsoProgress(task)) }
+                    //assets/indexes 下的索引文件不由 loadAssetsDownload 收集，
+                    //若不保护，每次清理都会被误判为冗余而删除
+                    collectFiles(File(assetsFolder, "indexes")) { protectedFiles.add(it) }
                 }
 
                 //收集所有版本所需的游戏文件
@@ -143,7 +152,15 @@ class GameAssetCleaner(
                 ) { task ->
                     task.updateProgress(-1f)
 
+                    //版本列表刷新中会被先置空（见 VersionsManager.refresh），
+                    //此时收集到的所需文件不完整，继续清理会误删仍在使用的文件
+                    if (VersionsManager.isRefreshing.value) {
+                        throw CleanupAbortedException(CleanupAbortedException.Reason.VERSIONS_REFRESHING)
+                    }
                     val allVersions = VersionsManager.versions.value
+                    if (allVersions.isEmpty()) {
+                        throw CleanupAbortedException(CleanupAbortedException.Reason.NO_VERSIONS)
+                    }
                     allVersions.forEach { version ->
                         ensureActive()
 
@@ -173,6 +190,12 @@ class GameAssetCleaner(
                             addGameFile(targetFile)
                         }
                     }
+
+                    //全部版本都未能提供 assetIndex 等信息时，所需文件集为空，
+                    //无法判断哪些文件是冗余的，中止清理以避免误删全部 assets
+                    if (allGameFiles.isEmpty()) {
+                        throw CleanupAbortedException(CleanupAbortedException.Reason.NO_GAME_FILES)
+                    }
                 }
 
                 //对比出无用的文件
@@ -183,9 +206,15 @@ class GameAssetCleaner(
                 ) { task ->
                     task.updateProgress(-1f)
 
+                    //收集期间版本列表可能开始刷新，删除前再确认一次
+                    if (VersionsManager.isRefreshing.value) {
+                        throw CleanupAbortedException(CleanupAbortedException.Reason.VERSIONS_REFRESHING)
+                    }
+
                     allRedundantFiles = findRedundantFiles(
                         sourceFiles = allFiles,
                         targetFiles = allGameFiles,
+                        protectedFiles = protectedFiles
                     ).filter { it.exists() }
                 }
 

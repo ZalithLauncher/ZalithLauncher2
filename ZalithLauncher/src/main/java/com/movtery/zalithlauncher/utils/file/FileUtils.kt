@@ -516,14 +516,21 @@ fun collectFiles(
 
 /**
  * 在[sourceFiles]中找出[targetFiles]中不存在的文件
+ * @param protectedFiles 无论是否在[targetFiles]中都不应被判定为冗余的文件
  */
-suspend fun findRedundantFiles(sourceFiles: List<File>, targetFiles: List<File>): List<File> {
+suspend fun findRedundantFiles(
+    sourceFiles: List<File>,
+    targetFiles: List<File>,
+    protectedFiles: List<File> = emptyList()
+): List<File> {
     return withContext(Dispatchers.IO) {
-        if (targetFiles.isEmpty()) return@withContext sourceFiles
+        //目标集为空通常意味着版本列表尚未就绪，此时无法判断哪些文件是冗余的，
+        //为避免误删全部文件，直接返回空列表
+        if (targetFiles.isEmpty()) return@withContext emptyList()
         if (sourceFiles.isEmpty()) return@withContext emptyList()
 
-        val targetPaths = targetFiles.mapTo(
-            HashSet(targetFiles.size)
+        val targetPaths = (targetFiles + protectedFiles).mapTo(
+            HashSet(targetFiles.size + protectedFiles.size)
         ) {
             ensureActive()
             it.absolutePath

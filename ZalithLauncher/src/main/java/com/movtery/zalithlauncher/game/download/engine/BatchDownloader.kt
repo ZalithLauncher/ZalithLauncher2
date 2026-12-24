@@ -19,6 +19,12 @@
 package com.movtery.zalithlauncher.game.download.engine
 
 import com.movtery.zalithlauncher.utils.logging.Logger
+import java.io.IOException
+import java.net.SocketTimeoutException
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -32,12 +38,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withTimeout
-import java.io.IOException
-import java.net.SocketTimeoutException
-import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.atomic.AtomicInteger
-import java.util.concurrent.atomic.AtomicReference
-import kotlin.time.Duration.Companion.milliseconds
 
 /** 整批下载结束后仍有未成功（且未被 [BatchDownloader.onFailureFilter] 接受）的文件 */
 class BatchDownloadException(summary: String, cause: Throwable? = null) : IOException(summary, cause)
@@ -161,10 +161,10 @@ class BatchDownloader(
         repeat(retryRounds + 1) {
             try {
                 if (fileTimeoutMillis == null) {
-                    FileDownloader(request, stats).download()
+                    FileDownloader(request, stats, maxConnections).download()
                 } else {
                     withTimeout(fileTimeoutMillis.milliseconds) {
-                        FileDownloader(request, stats).download()
+                        FileDownloader(request, stats, maxConnections).download()
                     }
                 }
                 onFileSuccess?.invoke(request)

@@ -18,14 +18,14 @@
 
 package com.movtery.zalithlauncher.game.download.engine
 
+import java.util.concurrent.atomic.AtomicLong
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import java.util.concurrent.atomic.AtomicLong
-import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * 引擎的单一文件便捷入口，适合独立的小批量场景；大规模批量请使用 [BatchDownloader]。
@@ -44,7 +44,7 @@ object DownloadEngine {
         if (request.expectedSize > 0) stats.registerFile(request.expectedSize)
 
         if (sizeCallback === defaultCallback) {
-            FileDownloader(request, stats).download()
+            FileDownloader(request, stats, maxConnections = 1).download()
             stats.markFileFinished()
             return
         }
@@ -58,7 +58,7 @@ object DownloadEngine {
                 }
             }
             try {
-                FileDownloader(request, stats).download()
+                FileDownloader(request, stats, maxConnections = 1).download()
                 stats.markFileFinished()
                 drain(reported, stats, sizeCallback)
             } finally {

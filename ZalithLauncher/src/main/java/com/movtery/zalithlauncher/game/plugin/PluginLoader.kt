@@ -20,7 +20,6 @@ package com.movtery.zalithlauncher.game.plugin
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.content.Intent
 import android.content.pm.PackageManager
 import com.movtery.zalithlauncher.game.plugin.driver.DriverPluginManager
 import com.movtery.zalithlauncher.game.plugin.ffmpeg.FFmpegPluginManager
@@ -57,13 +56,14 @@ object PluginLoader {
         RendererV2PluginManager.clearPlugin()
         NativePluginManager.clearPlugin()
 
-        val queryIntentActivities =
-            context.packageManager.queryIntentActivities(
-                Intent(Intent.ACTION_MAIN),
-                PACKAGE_FLAGS
-            )
-        queryIntentActivities.forEach { resolve ->
-            val applicationInfo = resolve.activityInfo.applicationInfo
+        // Scan all installed applications instead of only apps with a MAIN activity.
+        // Some renderer plugins may not expose a visible MAIN activity (e.g. when
+        // installed inside Samsung Secure Folder / a secondary profile), so
+        // restricting the scan to queryIntentActivities() can miss them entirely.
+        // Mirrors ZalithLauncher-Reborn's PluginLoader.loadInstalledApkPlugins().
+        val installedApplications =
+            context.packageManager.getInstalledApplications(PACKAGE_FLAGS)
+        installedApplications.forEach { applicationInfo ->
             runCatching {
                 DriverPluginManager.parseApkPlugin(context, applicationInfo) { apkPluginList.add(it) }
                 RendererV2PluginManager.parseApkPlugin(context, applicationInfo) { apkPluginList.add(it) }

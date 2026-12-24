@@ -40,6 +40,11 @@ fun isGyroscopeAvailable(context: Context): Boolean {
 }
 
 /**
+ * 转角（弧度）到视角增量的换算系数，对齐旧实现按传感器满速率累计时的等效灵敏度
+ */
+private const val RAD_TO_DELTA_SCALE = 500f
+
+/**
  * 读取陀螺仪传感器数据
  *
  * @param xEvent x轴转动增量回调（弧度）
@@ -105,13 +110,14 @@ private fun GyroscopeReaderMain(
     var yTotal = 0f
     var zTotal = 0f
     var lastSensorTimestamp = 0L
+    var hasLastTimestamp = false
 
     fun resetBuffer() {
         historyIndex = -1
         xTotal = 0f
         yTotal = 0f
         zTotal = 0f
-        lastSensorTimestamp = 0L
+        hasLastTimestamp = false
         angleBuffer.forEach { it.fill(0f) }
     }
 
@@ -119,8 +125,9 @@ private fun GyroscopeReaderMain(
         resetBuffer()
         val listener = object : SensorEventListener {
             override fun onSensorChanged(event: SensorEvent) {
-                if (lastSensorTimestamp == 0L) {
+                if (!hasLastTimestamp) {
                     lastSensorTimestamp = event.timestamp
+                    hasLastTimestamp = true
                     return
                 }
                 val dT = (event.timestamp - lastSensorTimestamp) * 1e-9f
@@ -153,9 +160,9 @@ private fun GyroscopeReaderMain(
                 }
 
                 //阈值过滤角速度，避免微小抖动
-                if (abs(x) > threshold) xEvent(x * dT)
-                if (abs(y) > threshold) yEvent(y * dT)
-                if (abs(z) > threshold) zEvent(z * dT)
+                if (abs(x) > threshold) xEvent(x * dT * RAD_TO_DELTA_SCALE)
+                if (abs(y) > threshold) yEvent(y * dT * RAD_TO_DELTA_SCALE)
+                if (abs(z) > threshold) zEvent(z * dT * RAD_TO_DELTA_SCALE)
             }
 
             override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}

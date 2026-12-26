@@ -20,12 +20,12 @@ package com.movtery.zalithlauncher.game.version.multiplayer
 
 import com.movtery.zalithlauncher.utils.logging.Logger
 import com.movtery.zalithlauncher.utils.network.ServerAddress
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.UnknownHostException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 private const val TAG = "ServerAddressResolver"
 
@@ -33,15 +33,18 @@ data class ResolvedServerAddress(
     val hostName: String,
     val hostIp: String?,
     val port: Int,
-    val address: InetSocketAddress
+    val address: InetSocketAddress,
+    /** 玩家填写的原始地址 */
+    val original: ServerAddress
 )
 
-private fun InetSocketAddress.toData(): ResolvedServerAddress {
+private fun InetSocketAddress.toData(original: ServerAddress): ResolvedServerAddress {
     return ResolvedServerAddress(
         hostName = address.hostName,
         hostIp = address.hostAddress,
         port = port,
-        address = this
+        address = this,
+        original = original
     )
 }
 
@@ -55,7 +58,7 @@ suspend fun ServerAddress.resolve(): ResolvedServerAddress {
             return try {
                 val resolvedAddress = InetAddress.getByName(getASCIIHost(""))
                 val address = InetSocketAddress(resolvedAddress, port)
-                address.toData()
+                address.toData(this@resolve)
             } catch (e: UnknownHostException) {
                 Logger.warning(TAG, "Couldn't resolve server $host address", e)
                 null

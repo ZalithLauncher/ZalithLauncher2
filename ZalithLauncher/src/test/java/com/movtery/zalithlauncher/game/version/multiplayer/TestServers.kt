@@ -57,7 +57,8 @@ class TestServers {
                 hostName = "localhost",
                 hostIp = "127.0.0.1",
                 port = server.localPort,
-                address = InetSocketAddress("127.0.0.1", server.localPort)
+                address = InetSocketAddress("127.0.0.1", server.localPort),
+                original = ServerAddress("localhost", server.localPort)
             )
 
             runBlocking {
@@ -73,7 +74,8 @@ class TestServers {
                 hostName = "localhost",
                 hostIp = "127.0.0.1",
                 port = server.localPort,
-                address = InetSocketAddress("127.0.0.1", server.localPort)
+                address = InetSocketAddress("127.0.0.1", server.localPort),
+                original = ServerAddress("localhost", server.localPort)
             )
 
             runBlocking {

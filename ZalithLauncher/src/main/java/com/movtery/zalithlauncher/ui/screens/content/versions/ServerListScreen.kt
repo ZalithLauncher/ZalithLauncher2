@@ -142,6 +142,7 @@ import com.movtery.zalithlauncher.utils.copyText
 import com.movtery.zalithlauncher.utils.logging.Logger
 import com.movtery.zalithlauncher.utils.string.isEmptyOrBlank
 import com.movtery.zalithlauncher.utils.string.stripColorCodes
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -152,7 +153,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import java.io.File
 
 private const val TAG = "ServerList"
 
@@ -818,36 +818,49 @@ private fun ServerItem(
                         //显示服务器的延迟、在线人数
                         if (ot is ServerData.Operation.Loaded) {
                             val undefined = stringResource(R.string.servers_list_undefined)
+                            val unknownPlayers = stringResource(R.string.servers_list_unknown_players)
 
-                            //服务器延迟显示部分
-                            val signalStrength = remember(ot) {
-                                val pingMs = ot.result.pingMs
-                                if (pingMs < 150L) 5
-                                else if (pingMs < 300L) 4
-                                else if (pingMs < 600L) 3
-                                else if (pingMs < 1000L) 2
-                                else 1
-                            }
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                ServerSignalIcon(
-                                    modifier = Modifier.size(16.dp),
-                                    signalStrength = signalStrength
-                                )
+                            // 服务器延迟显示部分
+                            // 旧协议的服务器无法测量延迟，显示为版本不兼容
+                            val pingMs = ot.result.pingMs
+                            val legacy = ot.result.legacy
+                            if (legacy != null) {
                                 Text(
                                     modifier = alphaModifier,
-                                    text = "${ot.result.pingMs} ms",
-                                    style = MaterialTheme.typography.labelSmall
+                                    text = stringResource(R.string.servers_list_incompatible_version, legacy.gameVersion),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.error
                                 )
+                            } else if (pingMs != null) {
+                                val signalStrength = remember(ot) {
+                                    if (pingMs < 150L) 5
+                                    else if (pingMs < 300L) 4
+                                    else if (pingMs < 600L) 3
+                                    else if (pingMs < 1000L) 2
+                                    else 1
+                                }
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    ServerSignalIcon(
+                                        modifier = Modifier.size(16.dp),
+                                        signalStrength = signalStrength
+                                    )
+                                    Text(
+                                        modifier = alphaModifier,
+                                        text = "$pingMs ms",
+                                        style = MaterialTheme.typography.labelSmall
+                                    )
+                                }
                             }
 
                             //在线人数显示部分
                             val playerFull = stringResource(R.string.servers_list_players_full)
 
                             val onlineStatus = remember(ot) {
-                                val players = ot.result.status.players
+                                // 服务器未报告玩家信息
+                                val players = ot.result.status.players ?: return@remember unknownPlayers
 
                                 buildString {
                                     val max = players.max
@@ -1110,7 +1123,8 @@ private fun ServerIcon(
     val density = LocalDensity.current
     val pxSize = with(density) { size.roundToPx() }
 
-    val imageRequest = remember(server, server.refreshUI, pxSize) {
+    val refresh = server.refreshUI
+    val imageRequest = remember(server, refresh, pxSize) {
         ImageRequest.Builder(context)
             .data(server.icon)
             .size(pxSize) //固定大小

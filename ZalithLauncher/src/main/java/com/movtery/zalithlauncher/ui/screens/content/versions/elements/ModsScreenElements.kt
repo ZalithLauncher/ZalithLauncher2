@@ -62,7 +62,6 @@ import com.movtery.zalithlauncher.game.download.jvm_server.JvmCrashException
 import com.movtery.zalithlauncher.game.download.jvm_server.isProcessStartRefused
 import com.movtery.zalithlauncher.game.version.download.DownloadFailedException
 import com.movtery.zalithlauncher.game.version.mod.RemoteMod
-import com.movtery.zalithlauncher.game.version.mod.update.ModUpdater
 import com.movtery.zalithlauncher.game.version.mod.update.SelectableModManifest
 import com.movtery.zalithlauncher.ui.components.AppAlertDialog
 import com.movtery.zalithlauncher.ui.components.AppDialog
@@ -72,19 +71,18 @@ import com.movtery.zalithlauncher.ui.components.fadeEdge
 import com.movtery.zalithlauncher.ui.components.rememberDialogMaxHeight
 import com.movtery.zalithlauncher.ui.components.verticalScrollWithBar
 import com.movtery.zalithlauncher.ui.screens.content.download.addon.elements.AddonIcon
-import com.movtery.zalithlauncher.ui.screens.content.elements.TitleTaskFlowDialog
 import com.movtery.zalithlauncher.ui.theme.cardColor
 import com.movtery.zalithlauncher.ui.theme.itemColor
 import com.movtery.zalithlauncher.ui.theme.onCardColor
 import com.movtery.zalithlauncher.ui.theme.onItemColor
 import com.movtery.zalithlauncher.utils.logging.Logger
 import io.ktor.client.plugins.HttpRequestTimeoutException
-import kotlinx.serialization.SerializationException
 import java.net.ConnectException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import java.nio.channels.UnresolvedAddressException
 import java.util.concurrent.TimeoutException
+import kotlinx.serialization.SerializationException
 
 sealed interface ModsOperation {
     data object None : ModsOperation
@@ -139,9 +137,7 @@ fun ModsOperation(
 fun ModsUpdateOperation(
     operation: ModsUpdateOperation,
     changeOperation: (ModsUpdateOperation) -> Unit,
-    modsUpdater: ModUpdater?,
     onUpdate: (List<RemoteMod>) -> Unit,
-    onCancel: () -> Unit
 ) {
     when (operation) {
         is ModsUpdateOperation.None -> {}
@@ -163,22 +159,7 @@ fun ModsUpdateOperation(
                 }
             )
         }
-        is ModsUpdateOperation.Update -> {
-            if (modsUpdater != null) {
-                val tasks = modsUpdater.tasksFlow.collectAsStateWithLifecycle()
-                if (tasks.value.isNotEmpty()) {
-                    //更新模组流程对话框
-                    TitleTaskFlowDialog(
-                        title = stringResource(R.string.mods_update),
-                        tasks = tasks.value,
-                        onCancel = {
-                            onCancel()
-                            changeOperation(ModsUpdateOperation.None)
-                        }
-                    )
-                }
-            }
-        }
+        is ModsUpdateOperation.Update -> {}
         is ModsUpdateOperation.Error -> {
             val th = operation.th
             Logger.error("UpdateMods", "Failed to update the mods", th)

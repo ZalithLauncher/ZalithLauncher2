@@ -37,6 +37,7 @@
     <string name="generic_setting">Settings</string>
     <string name="generic_expand">Expand</string>
     <string name="generic_collapse">Collapse</string>
+    <string name="generic_hide">Hide</string>
     <string name="generic_main_menu">Main Menu</string>
     <string name="generic_download">Download</string>
     <string name="generic_done">Done</string>
@@ -311,6 +312,8 @@
     <string name="launch_check_environment">Checking game environment</string>
     <!-- Title of the side panel listing running download and install tasks -->
     <string name="main_task_menu">Task Menu</string>
+    <!-- Toast shown when starting a task flow while another mutually exclusive task flow is running -->
+    <string name="task_flow_another_task_running">Another task is running. Please wait for it to finish and try again.</string>
     <!-- Category on the download page that opens the game version downloads -->
     <string name="download_category_game">Game</string>
     <!-- Category on the download page for modpacks; also used as a filter label -->
@@ -1366,6 +1369,8 @@
     <string name="versions_manage_pin">Pin</string>
     <!-- Error shown when the chosen version name already exists, e.g. when downloading -->
     <string name="versions_manage_install_exists">Version name already exists!</string>
+    <!-- Error shown when the chosen version name is occupied by an ongoing installation task -->
+    <string name="versions_manage_install_target_occupied">This name is being used by an ongoing installation!</string>
     <!-- Title of the modify version screen; also its dialogs and the entry in version settings -->
     <string name="versions_modify_version">Modify Version</string>
     <!-- Button on the modify version screen to start applying the changes -->

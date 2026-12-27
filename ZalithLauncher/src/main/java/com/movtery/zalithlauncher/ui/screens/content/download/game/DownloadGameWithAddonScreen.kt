@@ -54,6 +54,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.movtery.zalithlauncher.R
+import com.movtery.zalithlauncher.coroutine.containsTarget
 import com.movtery.zalithlauncher.game.addons.modloader.ModLoader
 import com.movtery.zalithlauncher.game.addons.modloader.fabriclike.fabric.FabricAPIVersions
 import com.movtery.zalithlauncher.game.addons.modloader.fabriclike.fabric.FabricVersions
@@ -67,6 +68,7 @@ import com.movtery.zalithlauncher.game.addons.modloader.forgelike.neoforge.NeoFo
 import com.movtery.zalithlauncher.game.addons.modloader.optifine.OptiFineVersion
 import com.movtery.zalithlauncher.game.addons.modloader.optifine.OptiFineVersions
 import com.movtery.zalithlauncher.game.download.game.GameDownloadInfo
+import com.movtery.zalithlauncher.game.path.getVersionsHome
 import com.movtery.zalithlauncher.game.version.installed.VersionsManager.isVersionExists
 import com.movtery.zalithlauncher.game.versioninfo.MinecraftVersion
 import com.movtery.zalithlauncher.ui.base.BaseScreen
@@ -80,9 +82,11 @@ import com.movtery.zalithlauncher.ui.screens.NormalNavKey
 import com.movtery.zalithlauncher.ui.screens.TitledNavKey
 import com.movtery.zalithlauncher.ui.screens.content.elements.getGameVersionIconRes
 import com.movtery.zalithlauncher.ui.screens.content.elements.isFilenameInvalid
+import com.movtery.zalithlauncher.ui.screens.content.elements.rememberInstallTargets
 import com.movtery.zalithlauncher.ui.theme.cardColor
 import com.movtery.zalithlauncher.ui.theme.onCardColor
 import com.movtery.zalithlauncher.utils.animation.getAnimateTween
+import java.io.File
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
@@ -521,17 +525,22 @@ private fun ScreenHeader(
 
             val emptyError = stringResource(R.string.generic_cannot_empty)
             val existsError = stringResource(R.string.versions_manage_install_exists)
+            val installTargetError = stringResource(R.string.versions_manage_install_target_occupied)
 
             val filenameInvalidMessage = key(nameValue) {
                 isFilenameInvalid(nameValue)
             }
-            //目标版本已存在时，阻止安装
-            val isVersionExists = remember(nameValue, refreshErrorCheck) {
+            val installTargets by rememberInstallTargets()
+            // 目标版本已存在时，阻止安装
+            val isVersionExists = remember(nameValue, refreshErrorCheck, installTargets) {
                 isVersionExists(nameValue, true)
             }
+            val isInstallTarget = remember(nameValue, installTargets) {
+                installTargets.containsTarget(File(getVersionsHome()), nameValue)
+            }
 
-            val isError = remember(nameValue, refreshErrorCheck) {
-                nameValue.isEmpty() || filenameInvalidMessage != null || isVersionExists
+            val isError = remember(nameValue, refreshErrorCheck, installTargets) {
+                nameValue.isEmpty() || filenameInvalidMessage != null || isVersionExists || isInstallTarget
             }
 
             Spacer(modifier = Modifier.width(12.dp))
@@ -567,7 +576,7 @@ private fun ScreenHeader(
 
                 if (isError) {
                     val message = filenameInvalidMessage
-                        ?: (if (isVersionExists) existsError else emptyError)
+                        ?: (if (isVersionExists) existsError else if (isInstallTarget) installTargetError else emptyError)
 
                     Text(
                         modifier = Modifier

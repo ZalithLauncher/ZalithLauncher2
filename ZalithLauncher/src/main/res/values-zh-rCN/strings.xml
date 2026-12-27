@@ -17,6 +17,7 @@
     <string name="generic_setting">设置</string>
     <string name="generic_expand">展开</string>
     <string name="generic_collapse">收起</string>
+    <string name="generic_hide">隐藏</string>
     <string name="generic_main_menu">主菜单</string>
     <string name="generic_download">下载</string>
     <string name="generic_done">完成</string>
@@ -189,6 +190,7 @@
     <string name="main_launch_game">启动游戏</string>
     <string name="launch_check_environment">检查游戏环境</string>
     <string name="main_task_menu">任务菜单</string>
+    <string name="task_flow_another_task_running">正在执行另一个任务，请等待其结束后再试</string>
     <!--  下载  -->
     <string name="download_category_game">游戏</string>
     <string name="download_category_modpack">整合包</string>
@@ -729,6 +731,7 @@
     <string name="versions_manage_category_modloader">可安装模组</string>
     <string name="versions_manage_pin">置顶</string>
     <string name="versions_manage_install_exists">此名称的版本已经存在！</string>
+    <string name="versions_manage_install_target_occupied">该名称正在被正在进行的安装任务使用！</string>
     <string name="versions_modify_version">修改版本</string>
     <string name="versions_modify_start">开始修改</string>
     <string name="versions_modify_select_mc">选择 Minecraft 版本</string>

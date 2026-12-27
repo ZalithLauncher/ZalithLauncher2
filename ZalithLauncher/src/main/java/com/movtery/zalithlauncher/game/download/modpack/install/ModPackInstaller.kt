@@ -22,6 +22,9 @@ import android.content.Context
 import com.movtery.zalithlauncher.R
 import com.movtery.zalithlauncher.coroutine.Task
 import com.movtery.zalithlauncher.coroutine.TaskFlowExecutor
+import com.movtery.zalithlauncher.coroutine.TaskFlowInfo
+import com.movtery.zalithlauncher.coroutine.TaskFlowRegistration
+import com.movtery.zalithlauncher.coroutine.TaskFlowType
 import com.movtery.zalithlauncher.coroutine.TaskLogOutput
 import com.movtery.zalithlauncher.coroutine.TitledTask
 import com.movtery.zalithlauncher.coroutine.addTask
@@ -30,6 +33,7 @@ import com.movtery.zalithlauncher.game.download.addon.platform.PlatformVersion
 import com.movtery.zalithlauncher.game.download.addon.platform.mcim.mapMCIMMirrorUrls
 import com.movtery.zalithlauncher.game.download.game.GameDownloadInfo
 import com.movtery.zalithlauncher.game.download.game.GameInstaller
+import com.movtery.zalithlauncher.game.path.getVersionsHome
 import com.movtery.zalithlauncher.game.version.installed.VersionConfig
 import com.movtery.zalithlauncher.game.version.installed.VersionFolders
 import com.movtery.zalithlauncher.game.version.installed.getVersionIconFile
@@ -42,14 +46,12 @@ import com.movtery.zalithlauncher.utils.network.downloadFile
 import com.movtery.zalithlauncher.utils.network.downloadFileFromSources
 import com.movtery.zalithlauncher.utils.network.isUsingMobileData
 import com.movtery.zalithlauncher.utils.network.withSpeedReport
+import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import org.apache.commons.io.FileUtils
-import java.io.File
 
 private const val TAG = "ModPackInstaller"
 
@@ -69,12 +71,17 @@ class ModPackInstaller(
     private val waitForVersionName: suspend (ModPackInfo) -> String,
     private val waitForConfirmMobileData: suspend () -> Boolean,
 ) {
-    private val taskExecutor = TaskFlowExecutor(scope)
-    val tasksFlow: StateFlow<List<TitledTask>> = taskExecutor.tasksFlow
-
     private val _logOutput = MutableStateFlow<TaskLogOutput?>(null)
-    /** 安装 JVM 实时日志输出 */
-    val logOutput: StateFlow<TaskLogOutput?> = _logOutput.asStateFlow()
+
+    private val taskExecutor = TaskFlowExecutor(
+        scope = scope,
+        registration = TaskFlowRegistration(
+            type = TaskFlowType.GAME_INSTALL,
+            title = androidText(R.string.download_modpack_install_title),
+            logOutput = _logOutput,
+            onCancel = { cancelInstall() }
+        )
+    )
 
     /**
      * 整合包文件解析出的信息
@@ -125,7 +132,8 @@ class ModPackInstaller(
                     return@executePhasesAsync
                 }
                 onError(e)
-            }
+            },
+            onCancel = onCancelled
         )
     }
 
@@ -226,6 +234,12 @@ class ModPackInstaller(
                 ) { task ->
                     task.updateProgress(-1f)
                     targetVersionName = waitForVersionName(modpackInfo)
+                    taskExecutor.updateInfo(
+                        TaskFlowInfo.InstallTarget(
+                            installDir = File(getVersionsHome()),
+                            versionFolderName = targetVersionName
+                        )
+                    )
                 }
 
                 //下载整合包模组文件

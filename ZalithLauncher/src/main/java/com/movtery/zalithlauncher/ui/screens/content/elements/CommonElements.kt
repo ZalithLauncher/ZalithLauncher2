@@ -27,32 +27,21 @@ import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -72,42 +61,29 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.DialogProperties
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.movtery.zalithlauncher.R
 import com.movtery.zalithlauncher.context.copyLocalFile
 import com.movtery.zalithlauncher.context.getFileName
 import com.movtery.zalithlauncher.contract.extensionToMimeType
 import com.movtery.zalithlauncher.coroutine.Task
-import com.movtery.zalithlauncher.coroutine.TaskLogOutput
-import com.movtery.zalithlauncher.coroutine.TaskStage
-import com.movtery.zalithlauncher.coroutine.TitledTask
-import com.movtery.zalithlauncher.ui.AndroidStringText
 import com.movtery.zalithlauncher.ui.androidText
-import com.movtery.zalithlauncher.ui.components.AppDialog
 import com.movtery.zalithlauncher.ui.components.IconTextButton
 import com.movtery.zalithlauncher.ui.components.MarqueeText
-import com.movtery.zalithlauncher.ui.components.TaskLogCard
-import com.movtery.zalithlauncher.ui.components.fadeEdge
-import com.movtery.zalithlauncher.ui.components.rememberDialogMaxHeight
 import com.movtery.zalithlauncher.ui.screens.TitledNavKey
-import com.movtery.zalithlauncher.ui.theme.cardColor
-import com.movtery.zalithlauncher.ui.theme.onCardColor
 import com.movtery.zalithlauncher.utils.file.checkExtensionOrThrow
-import com.movtery.zalithlauncher.utils.file.formatFileSize
 import com.movtery.zalithlauncher.utils.platform.bytesToMB
 import com.movtery.zalithlauncher.utils.platform.getTotalMemory
 import com.movtery.zalithlauncher.utils.platform.getUsedMemory
 import com.movtery.zalithlauncher.utils.string.getMessageOrToString
 import com.movtery.zalithlauncher.viewmodel.ErrorViewModel
+import java.io.File
+import java.io.IOException
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
-import java.io.File
-import java.io.IOException
-import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * [androidx.compose.material3.DisabledAlpha]
@@ -356,207 +332,6 @@ fun <I, O> ImportFileButton(
         painter = painter,
         text = text
     )
-}
-
-@Composable
-fun TitleTaskFlowDialog(
-    title: String,
-    tasks: List<TitledTask>,
-    onCancel: () -> Unit = {},
-    logOutput: TaskLogOutput? = null
-) {
-    AppDialog(
-        onDismissRequest = {},
-        properties = DialogProperties(
-            dismissOnClickOutside = false,
-            usePlatformDefaultWidth = logOutput == null
-        )
-    ) {
-        BoxWithConstraints(
-            modifier = Modifier
-                .heightIn(max = rememberDialogMaxHeight())
-                .fillMaxHeight(),
-            contentAlignment = Alignment.Center
-        ) {
-            Surface(
-                modifier = Modifier
-                    .padding(all = 6.dp)
-                    .heightIn(max = (maxHeight - 12.dp).coerceAtMost(rememberDialogMaxHeight()))
-                    .wrapContentHeight()
-                    .then(
-                        if (logOutput != null) {
-                            Modifier.fillMaxWidth(0.8f)
-                        } else Modifier
-                    ),
-                shape = MaterialTheme.shapes.extraLarge,
-                color = cardColor(false),
-                contentColor = onCardColor(),
-                shadowElevation = 6.dp
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    if (logOutput == null) {
-                        TaskFlowListColumn(
-                            title = title,
-                            tasks = tasks,
-                            modifier = Modifier.weight(1f, fill = false)
-                        )
-                    } else {
-                        Row(
-                            modifier = Modifier.weight(1f),
-                            horizontalArrangement = Arrangement.spacedBy(16.dp)
-                        ) {
-                            TaskFlowListColumn(
-                                title = title,
-                                tasks = tasks,
-                                modifier = Modifier.weight(1f)
-                            )
-                            TaskLogCard(
-                                logOutput = logOutput,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight()
-                            )
-                        }
-                    }
-
-                    Button(
-                        modifier = Modifier.fillMaxWidth(),
-                        onClick = onCancel
-                    ) {
-                        MarqueeText(text = stringResource(R.string.generic_cancel))
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun TaskFlowListColumn(
-    title: String,
-    tasks: List<TitledTask>,
-    modifier: Modifier = Modifier
-) {
-    Column(
-        modifier = modifier,
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleMedium
-        )
-
-        val scrollState = rememberLazyListState()
-        LazyColumn(
-            modifier = Modifier
-                .fadeEdge(state = scrollState)
-                .weight(1f, fill = false),
-            state = scrollState
-        ) {
-            items(tasks, key = { it.task.id }) { task ->
-                InstallingTaskItem(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 6.dp),
-                    title = task.title,
-                    runningIcon = task.runningIcon,
-                    task = task.task
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun InstallingTaskItem(
-    modifier: Modifier = Modifier,
-    title: AndroidStringText,
-    @DrawableRes
-    runningIcon: Int? = null,
-    task: Task
-) {
-    val taskStage by task.stage.collectAsStateWithLifecycle()
-    val taskProgress by task.progress.collectAsStateWithLifecycle()
-    val taskMessage by task.message.collectAsStateWithLifecycle()
-    val rateBytesPerSec by task.rateBytesPerSec.collectAsStateWithLifecycle()
-
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        val icon = when (taskStage) {
-            TaskStage.PREPARING -> R.drawable.ic_schedule_outlined
-            TaskStage.RUNNING -> runningIcon ?: R.drawable.ic_download
-            TaskStage.COMPLETED -> R.drawable.ic_check
-        }
-        Icon(
-            modifier = Modifier.size(24.dp),
-            painter = painterResource(icon),
-            contentDescription = null
-        )
-
-        Column(modifier = modifier.weight(1f)) {
-            AndroidStringText(
-                text = title,
-                style = MaterialTheme.typography.labelLarge
-            )
-            if (taskStage == TaskStage.RUNNING) {
-                taskMessage?.let { message ->
-                    AndroidStringText(
-                        modifier = Modifier.padding(top = 4.dp),
-                        text = message,
-                        style = MaterialTheme.typography.labelMedium,
-                    )
-                }
-                @Composable
-                fun RateBytesPerSecText() {
-                    rateBytesPerSec?.let { bytes ->
-                        val text = remember(bytes) { "${formatFileSize(bytes)}/s" }
-                        Text(
-                            text = text,
-                            style = MaterialTheme.typography.labelMedium
-                        )
-                    }
-                }
-                if (taskProgress < 0) { //负数则代表不确定
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        LinearProgressIndicator(
-                            modifier = Modifier.weight(1f)
-                        )
-                        RateBytesPerSecText()
-                    }
-                } else {
-                    val progressText = "${(taskProgress * 100).toInt()}%"
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        LinearProgressIndicator(
-                            progress = { taskProgress },
-                            modifier = Modifier
-                                .weight(1f)
-                                .align(Alignment.CenterVertically)
-                        )
-                        RateBytesPerSecText()
-                        Text(
-                            text = progressText,
-                            style = MaterialTheme.typography.labelMedium
-                        )
-                    }
-                }
-            }
-        }
-    }
 }
 
 /**

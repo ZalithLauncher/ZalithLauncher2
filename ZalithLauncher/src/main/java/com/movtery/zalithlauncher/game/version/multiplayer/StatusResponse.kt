@@ -37,6 +37,7 @@ import java.nio.charset.StandardCharsets
 import java.util.*
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.KSerializer
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.descriptors.SerialDescriptor
@@ -44,7 +45,6 @@ import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonDecoder
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -54,10 +54,15 @@ import kotlinx.serialization.json.jsonPrimitive
 
 @Serializable
 data class StatusResponse(
+    @SerialName("description")
     val description: ServerDescription? = null,
+    @SerialName("players")
     val players: Players?,
+    @SerialName("version")
     val version: Version?,
+    @SerialName("favicon")
     val favicon: Favicon? = null,
+    @SerialName("enforcesSecureChat")
     val enforcesSecureChat: Boolean = false
 ) {
     companion object {
@@ -85,20 +90,27 @@ data class StatusResponse(
  */
 @Serializable
 data class Players(
+    @SerialName("max")
     val max: Int,
+    @SerialName("online")
     val online: Int,
+    @SerialName("sample")
     val sample: List<PlayerSample> = emptyList()
 )
 
 @Serializable
 data class PlayerSample(
+    @SerialName("name")
     val name: String,
+    @SerialName("id")
     val id: String
 )
 
 @Serializable
 data class Version(
+    @SerialName("name")
     val name: String,
+    @SerialName("protocol")
     val protocol: Int
 )
 
@@ -161,21 +173,6 @@ private fun isValidIcon(bytes: ByteArray): Boolean {
     if (bitDepth !in VALID_BIT_DEPTHS) return false
     if (colorType !in VALID_COLOR_TYPES) return false
     return width in 1..MAX_ICON_SIZE && height in 1..MAX_ICON_SIZE
-}
-
-object StatusResponseSerializer : KSerializer<StatusResponse> {
-    private val delegateSerializer = StatusResponse.serializer()
-
-    override val descriptor: SerialDescriptor = delegateSerializer.descriptor
-
-    override fun deserialize(decoder: Decoder): StatusResponse {
-        val jsonDecoder = decoder as? JsonDecoder ?: throw SerializationException("This serializer can only be used with Json")
-        return parseStatusResponse(jsonDecoder.decodeJsonElement())
-    }
-
-    override fun serialize(encoder: Encoder, value: StatusResponse) {
-        delegateSerializer.serialize(encoder, value)
-    }
 }
 
 private fun parseStatusResponse(jsonElement: JsonElement): StatusResponse {

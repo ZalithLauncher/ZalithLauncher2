@@ -53,6 +53,11 @@
 -keep class com.movtery.zalithlauncher.game.input.CriticalNativeTest {
     *;
 }
+# Parcelable.Creator must stay a nested class: the Android 13 typed getParcelable(key, Class) checks
+# creator.getClass().getEnclosingClass(), which is null once R8 merges the creators (b/232589966).
+# R8 only keeps a class's InnerClasses attribute when both it and its outer class are pinned.
+-keep,allowobfuscation,allowshrinking class * implements android.os.Parcelable$Creator
+-keep,allowobfuscation,allowshrinking class * implements android.os.Parcelable
 
 # Libraries
 -keep class com.github.steveice10.opennbt.** { *; }

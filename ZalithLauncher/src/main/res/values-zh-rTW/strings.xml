@@ -1184,6 +1184,8 @@
     <string name="servers_list_failed_to_connect">無法連線至伺服器</string>
     <string name="servers_list_undefined">未定義</string>
     <string name="servers_list_players_full">已滿員</string>
+    <string name="servers_list_old_version">舊版本</string>
+    <string name="servers_list_incompatible_version">版本不相容（%1$s）</string>
     <string name="servers_list_add_server">新增伺服器</string>
     <string name="servers_list_add_server_name">伺服器名稱</string>
     <string name="servers_list_add_server_default_name">Minecraft 伺服器</string>

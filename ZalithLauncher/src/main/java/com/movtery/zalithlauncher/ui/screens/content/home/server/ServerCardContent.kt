@@ -378,9 +378,11 @@ private fun HoverTooltip(card: ServerCardState?, content: @Composable () -> Unit
 
 @Composable
 private fun tooltipText(card: ServerCardState): String? {
-    val result = (card.ping as? ServerCardPingStatus.Loaded)?.result
+    val result = (card.ping as? ServerCardPingStatus.Loaded)?.result ?: return null
+    // 服务器未报告版本时显示为旧版本
+    val oldVersion = stringResource(R.string.servers_list_old_version)
     return remember(result) {
-        result?.status?.version?.name?.stripColorCodes()
+        result.status.version?.name?.stripColorCodes() ?: oldVersion
     }
 }
 
@@ -419,6 +421,7 @@ private fun StatusInfoRow(card: ServerCardState?) {
         is ServerCardPingStatus.Loaded -> {
             val undefined = stringResource(R.string.servers_list_undefined)
             val playerFull = stringResource(R.string.servers_list_players_full)
+            val unknownPlayers = stringResource(R.string.servers_list_unknown_players)
             FlowRow(
                 modifier = Modifier.alpha(0.7f),
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -427,14 +430,25 @@ private fun StatusInfoRow(card: ServerCardState?) {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    ServerSignalIcon(
-                        modifier = Modifier.size(16.dp),
-                        signalStrength = signalStrengthOf(ping.result.pingMs)
-                    )
-                    Text(
-                        text = "${ping.result.pingMs} ms",
-                        style = MaterialTheme.typography.labelSmall
-                    )
+                    // 旧协议的服务器无法测量延迟，显示为版本不兼容
+                    val pingMs = ping.result.pingMs
+                    val legacy = ping.result.legacy
+                    if (legacy != null) {
+                        Text(
+                            text = stringResource(R.string.servers_list_incompatible_version, legacy.gameVersion),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    } else if (pingMs != null) {
+                        ServerSignalIcon(
+                            modifier = Modifier.size(16.dp),
+                            signalStrength = signalStrengthOf(pingMs)
+                        )
+                        Text(
+                            text = "$pingMs ms",
+                            style = MaterialTheme.typography.labelSmall
+                        )
+                    }
                 }
 
                 Row(
@@ -447,7 +461,7 @@ private fun StatusInfoRow(card: ServerCardState?) {
                         contentDescription = null
                     )
                     Text(
-                        text = playersText(ping.result.status.players, undefined, playerFull),
+                        text = playersText(ping.result.status.players, undefined, playerFull, unknownPlayers),
                         style = MaterialTheme.typography.labelSmall
                     )
                 }
@@ -600,7 +614,9 @@ private fun signalStrengthOf(pingMs: Long): Int = when {
     else -> 1
 }
 
-private fun playersText(players: Players, undefined: String, full: String): String {
+private fun playersText(players: Players?, undefined: String, full: String, unknown: String): String {
+    // 服务器未报告玩家信息
+    players ?: return unknown
     val online = players.online
     val max = players.max
     return when {
@@ -907,6 +923,7 @@ private fun RefreshDialogItem(
 ) {
     val context = LocalContext.current
     val inFlight by ServerCardManager.inFlightCards.collectAsStateWithLifecycle()
+    val refreshFailedText = stringResource(R.string.home_server_card_refresh_failed)
 
     MenuTextButton(
         modifier = modifier,
@@ -914,11 +931,7 @@ private fun RefreshDialogItem(
         onClick = {
             ServerCardManager.refresh(cardId, manual = true) { success ->
                 if (!success) {
-                    Toast.makeText(
-                        context,
-                        context.getString(R.string.home_server_card_refresh_failed),
-                        Toast.LENGTH_SHORT
-                    ).show()
+                    Toast.makeText(context, refreshFailedText, Toast.LENGTH_SHORT).show()
                 }
             }
         },

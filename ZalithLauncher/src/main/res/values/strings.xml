@@ -1794,6 +1794,12 @@
     <string name="servers_list_undefined">Undefined</string>
     <!-- Shown as the player count in the server list and server cards when the server is full -->
     <string name="servers_list_players_full">Full</string>
+    <!-- Shown in place of the online player count in lists and cards when the server status has no player info -->
+    <string name="servers_list_unknown_players" translatable="false">\?\?\?</string>
+    <!-- Tooltip on the home server card when the server does not report its version -->
+    <string name="servers_list_old_version">Old</string>
+    <!-- Shown in place of the ping in lists and cards for servers that only answer the pre-1.7 ping; %1$s is the game version -->
+    <string name="servers_list_incompatible_version">Incompatible (%1$s)</string>
     <!-- Button at the bottom of the server list to add a server; also the title of the add server dialog -->
     <string name="servers_list_add_server">Add Server</string>
     <!-- Label of the server name field in the add and edit server dialogs; also in the server card settings -->

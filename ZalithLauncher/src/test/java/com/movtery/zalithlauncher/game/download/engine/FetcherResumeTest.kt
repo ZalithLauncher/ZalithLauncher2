@@ -29,11 +29,13 @@ import okio.Buffer
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 import java.nio.file.Files
+import java.security.MessageDigest
 import java.util.Random
 import java.util.concurrent.TimeUnit
 
@@ -91,12 +93,14 @@ class FetcherResumeTest {
         return builder.build()
     }
 
-    private fun resumedSlice(request: RecordedRequest): MockResponse {
+    private fun resumedSlice(request: RecordedRequest, etag: String? = null): MockResponse {
         val start = RANGE_PATTERN.find(request.headers["Range"]!!)!!.groupValues[1].toLong()
-        return MockResponse.Builder()
+        val builder = MockResponse.Builder()
             .code(206)
             .addHeader("accept-ranges", "bytes")
             .addHeader("Content-Range", "bytes $start-${content.size - 1}/${content.size}")
+        if (etag != null) builder.addHeader("ETag", etag)
+        return builder
             .body(Buffer().write(content, start.toInt(), content.size - start.toInt()))
             .build()
     }
@@ -220,6 +224,79 @@ class FetcherResumeTest {
             if (index + 1 < requests.size) {
                 assertNull(requests[index + 1].headers["Range"])
             }
+        }
+    }
+
+    private fun sha1(bytes: ByteArray): String =
+        MessageDigest.getInstance("SHA-1").digest(bytes).joinToString(separator = "") { "%02x".format(it) }
+
+    // ---- 宽松续传（sha1 已知的文件）：校验头放宽，由最终哈希兜底 ----
+
+    @Test
+    fun `lenient resume accepts a replica 206 with different validators`() = runBlocking {
+        withTimeout(60_000) {
+            val requests = mutableListOf<RecordedRequest>()
+            val dispatcher = object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest): MockResponse {
+                    requests.add(request)
+                    return when {
+                        //另一个副本的 206：ETag 与首次响应不同，但字节区间自洽——宽松模式必须接受
+                        request.headers["Range"] != null -> resumedSlice(request, "\"etag-replica-B\"")
+                        requests.size == 1 -> interruptedResponse(listOf("ETag" to "\"etag-replica-A\""))
+                        else -> completeResponse(listOf("ETag" to "\"etag-replica-A\""))
+                    }
+                }
+            }
+            val server = startServer(dispatcher)
+            val target = File(newWorkDir(), "out.bin")
+
+            Fetcher.downloadFile(listOf(server.url("/f").toString()), target, sha1(content))
+
+            assertArrayEquals(content, target.readBytes())
+            val rangeRequest = requests.firstOrNull { it.headers["Range"] != null }
+            assertNotNull(rangeRequest)
+            //宽松模式：续传请求不携带 If-Range
+            assertNull(rangeRequest!!.headers["If-Range"])
+        }
+    }
+
+    @Test
+    fun `lenient resume still rejects an inconsistent content range`() = runBlocking {
+        withTimeout(60_000) {
+            val (dispatcher, requests) = handler(listOf("ETag" to etag)) { request ->
+                //字节区间不自洽：即使宽松模式也必须拒绝续传
+                val claimedStart = request.rangeStart!! + 1024
+                MockResponse.Builder()
+                    .code(206)
+                    .addHeader("accept-ranges", "bytes")
+                    .addHeader("Content-Range", "bytes $claimedStart-${content.size}/${content.size}")
+                    .body(Buffer().write(content))
+                    .build()
+            }
+            val server = startServer(dispatcher)
+            val target = File(newWorkDir(), "out.bin")
+
+            Fetcher.downloadFile(listOf(server.url("/f").toString()), target, sha1(content))
+
+            assertArrayEquals(content, target.readBytes())
+            assertRangeEmittedAtMostOnce(requests)
+        }
+    }
+
+    @Test
+    fun `weak etag allows lenient resume without if-range`() = runBlocking {
+        withTimeout(60_000) {
+            val (dispatcher, requests) = handler(listOf("ETag" to "W/\"weak-42\"")) { resumedSlice(it) }
+            val server = startServer(dispatcher)
+            val target = File(newWorkDir(), "out.bin")
+
+            Fetcher.downloadFile(listOf(server.url("/f").toString()), target, sha1(content))
+
+            //弱 ETag 源在宽松模式下仍可续传：Range 发出、If-Range 不携带、206 被接受
+            val rangeRequest = requests.firstOrNull { it.headers["Range"] != null }
+            assertNotNull(rangeRequest)
+            assertNull(rangeRequest!!.headers["If-Range"])
+            assertArrayEquals(content, target.readBytes())
         }
     }
 

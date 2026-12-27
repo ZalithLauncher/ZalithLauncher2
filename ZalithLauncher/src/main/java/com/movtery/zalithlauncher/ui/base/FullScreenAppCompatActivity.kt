@@ -170,7 +170,7 @@ private class FullScreenWindow(
     }
 
     /**
-     * 以“窗口局部坐标 + 窗口在屏幕上的起点”重建触摸事件，统一 raw 坐标与局部坐标的坐标系。
+     * 以“窗口局部坐标 + 窗口在屏幕上的起点”重建触摸事件，使 raw 坐标与局部坐标处于同一坐标系，局部坐标保持不变。
      */
     private fun MotionEvent.copyWithConsistentCoordinates(): MotionEvent {
         val origin = IntArray(2)
@@ -181,7 +181,7 @@ private class FullScreenWindow(
             getPointerProperties(index, properties[index])
             getPointerCoords(index, coordinates[index])
             // obtain 创建的事件 raw 坐标恒等于局部坐标；
-            // offsetLocation 只平移局部坐标、不影响 raw 坐标，因此必须预先移位
+            // offsetLocation 只平移局部坐标、不影响 raw 坐标，因此必须预先移位，obtain 后再还原局部坐标
             coordinates[index].x += origin[0]
             coordinates[index].y += origin[1]
         }
@@ -200,7 +200,10 @@ private class FullScreenWindow(
             edgeFlags,
             source,
             flags,
-        )
+        ).also { corrected ->
+            // 预移位让局部坐标也带上了窗口起点，这里平移回窗口局部坐标系
+            corrected.offsetLocation(-origin[0].toFloat(), -origin[1].toFloat())
+        }
     }
 
     /**

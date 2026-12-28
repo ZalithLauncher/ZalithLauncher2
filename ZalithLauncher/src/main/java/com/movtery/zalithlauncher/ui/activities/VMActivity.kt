@@ -30,8 +30,8 @@ import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.Display
-import android.view.InputDevice
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.Surface
 import android.view.TextureView
 import android.view.TextureView.SurfaceTextureListener
@@ -62,7 +62,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -75,6 +78,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntOffset
@@ -131,6 +135,10 @@ import com.movtery.zalithlauncher.ui.control.input.HidableInputLayout
 import com.movtery.zalithlauncher.ui.control.input.InputMagnifier
 import com.movtery.zalithlauncher.ui.control.input.InputMagnifierState
 import com.movtery.zalithlauncher.ui.control.input.TextInputMode
+import com.movtery.zalithlauncher.ui.control.mouse.LocalMouseCapture
+import com.movtery.zalithlauncher.ui.control.mouse.MouseCaptureController
+import com.movtery.zalithlauncher.ui.control.mouse.isMouseSource
+import com.movtery.zalithlauncher.ui.control.mouse.rememberTextInputActive
 import com.movtery.zalithlauncher.ui.screens.EmptyLoadingScreen
 import com.movtery.zalithlauncher.ui.screens.game.elements.OpenFolderLayer
 import com.movtery.zalithlauncher.ui.screens.game.elements.OpenFolderOperation
@@ -139,7 +147,6 @@ import com.movtery.zalithlauncher.ui.theme.backgroundColor
 import com.movtery.zalithlauncher.ui.toAndroidString
 import com.movtery.zalithlauncher.utils.computeGameDisplayLayout
 import com.movtery.zalithlauncher.utils.computeGameRenderSize
-import com.movtery.zalithlauncher.utils.device.PhysicalMouseChecker
 import com.movtery.zalithlauncher.utils.getDisplayFriendlyRes
 import com.movtery.zalithlauncher.utils.getParcelableSafely
 import com.movtery.zalithlauncher.utils.rememberGameRenderSize
@@ -202,7 +209,7 @@ class VMViewModel : ViewModel() {
     /**
      * 是否允许VMActivity处理按键
      */
-    var keyHandle = true
+    var keyHandle by mutableStateOf(true)
 
     private val _screenSize = MutableStateFlow(IntSize.Zero)
     /** 屏幕大小 */
@@ -452,6 +459,7 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener {
 
     /** View used to locate the layout hosting SDL's text input bridge. */
     private var gameTextureView: TextureView? = null
+    private var mouseCapture: MouseCaptureController? = null
 
     // 当前可用的 SurfaceTexture 及其代次，用于取消尚未执行的旧启动尝试
     private var availableSurfaceTexture: SurfaceTexture? = null
@@ -492,9 +500,6 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         noteWeaverViewModel.attach(this)
-
-        //初始化物理鼠标连接检查器
-        PhysicalMouseChecker.initChecker(this)
 
         //启动前台服务，防止后台网络中断
         runCatching {
@@ -540,6 +545,7 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener {
                     }
                     is EventViewModel.Event.Game.KeyHandle -> {
                         vmViewModel.keyHandle = event.handle
+                        if (!event.handle) mouseCapture?.setGameEnabled(false)
                     }
                     is EventViewModel.Event.ShowToast -> {
                         Toast.makeText(
@@ -587,7 +593,22 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener {
 
                 val operation by vmViewModel.operation.collectAsStateWithLifecycle()
                 Screen(operation = operation) { layout ->
-                    layout.session.handler.ComposableLayout(vmViewModel.textInputMode)
+                    val view = LocalView.current
+                    val capture = remember(view) { MouseCaptureController(view) }
+                    val folder by vmViewModel.openFolderOperation.collectAsStateWithLifecycle()
+                    val textInputActive = rememberTextInputActive()
+                    val allowMouse = vmViewModel.keyHandle && !textInputActive &&
+                        vmViewModel.textInputMode == TextInputMode.DISABLE &&
+                        noteWeaverViewModel.operation == NoteWeaverOperation.None &&
+                        folder == OpenFolderOperation.None
+                    DisposableEffect(capture) {
+                        mouseCapture = capture
+                        onDispose { mouseCapture = null }
+                    }
+                    SideEffect { capture.setGameEnabled(allowMouse) }
+                    CompositionLocalProvider(LocalMouseCapture provides capture) {
+                        layout.session.handler.ComposableLayout(vmViewModel.textInputMode)
+                    }
 
                     if (vmViewModel.textInputMode == TextInputMode.ENABLE) {
                         //输入栏控制区域
@@ -613,10 +634,9 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener {
                         if (cursorMode == CURSOR_DISABLED) vmViewModel.disableInputMode()
                     }
 
-                    val operation by vmViewModel.openFolderOperation.collectAsStateWithLifecycle()
                     OpenFolderLayer(
                         modifier = Modifier.fillMaxSize(),
-                        operation = operation,
+                        operation = folder,
                         requestClose = {
                             vmViewModel.clearFolder()
                         },
@@ -769,6 +789,7 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener {
         super.onWindowFocusChanged(hasFocus)
         nativeWindowFocused = if (hasFocus) 1 else 0
         if (!hasFocus && vmViewModel.currentLayout != null) {
+            mouseCapture?.onWindowFocusChanged(false)
             CallbackBridge.resetInputState()
         }
         applyNativeWindowState()
@@ -925,6 +946,21 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener {
         }
     }
 
+    override fun onPointerCaptureChanged(hasCapture: Boolean) {
+        super.onPointerCaptureChanged(hasCapture)
+        mouseCapture?.onCaptureChanged(hasCapture)
+    }
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        val input = mouseCapture?.activeGameInput ?: return super.dispatchTouchEvent(event)
+        return input.dispatchWindowTouch(event) { super.dispatchTouchEvent(event) }
+    }
+
+    override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
+        if (mouseCapture?.activeGameInput?.onGenericMotion(event) == true) return true
+        return super.dispatchGenericMotionEvent(event)
+    }
+
     @SuppressLint("RestrictedApi")
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val layout = vmViewModel.currentLayout ?: return super.dispatchKeyEvent(event)
@@ -932,8 +968,9 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener {
             return super.dispatchKeyEvent(event)
         }
 
-        val isPressed = event.action == KeyEvent.ACTION_DOWN
+        if (mouseCapture?.activeGameInput?.onKey(event) == true) return true
 
+        val isPressed = event.action == KeyEvent.ACTION_DOWN
         val code = ControlSettings.physicalKeyImeCode.flow.value
         if (isPressed && code != null && event.keyCode == code) {
             //用户按下了绑定呼出输入法的按键
@@ -965,20 +1002,14 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener {
             //否则输入法的一些功能键会失效
             return super.dispatchKeyEvent(event)
         }
-        event.device?.let {
-            val source = event.source
-            if (source and InputDevice.SOURCE_MOUSE_RELATIVE == InputDevice.SOURCE_MOUSE_RELATIVE ||
-                source and InputDevice.SOURCE_MOUSE == InputDevice.SOURCE_MOUSE) {
-
-                if (event.keyCode == KeyEvent.KEYCODE_BACK) {
-                    //一些系统会将鼠标右键当成KEYCODE_BACK来处理，需要在这里进行拦截
-                    //然后发送真实的鼠标右键
-                    layout.session.handler.sendMouseRight(isPressed)
-                    return false
-                }
-            }
+        val handler = layout.session.handler
+        if (handler is JVMHandler && event.source.isMouseSource() &&
+            event.keyCode == KeyEvent.KEYCODE_BACK && event.device != null
+        ) {
+            handler.sendMouseRight(isPressed)
+            return false
         }
-        if (layout.session.handler.shouldIgnoreKeyEvent(event)) {
+        if (handler.shouldIgnoreKeyEvent(event)) {
             return super.dispatchKeyEvent(event)
         }
         return true

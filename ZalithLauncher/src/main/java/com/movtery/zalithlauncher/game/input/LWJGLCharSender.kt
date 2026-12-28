@@ -19,7 +19,6 @@
 package com.movtery.zalithlauncher.game.input
 
 import android.view.KeyEvent
-import android.view.MotionEvent
 import com.movtery.inputmap.keycodes.LwjglGlfwKeycode
 import org.lwjgl.glfw.CallbackBridge
 
@@ -91,17 +90,5 @@ object LWJGLCharSender : CharacterSenderStrategy {
         val keycode = LwjglGlfwKeycode.GLFW_KEY_LEFT_CONTROL.toInt()
         CallbackBridge.sendKeyPress(keycode, CallbackBridge.getCurrentMods(), press)
         CallbackBridge.setModifiers(keycode, press)
-    }
-
-    /**
-     * 获取 LWJGL 鼠标点击事件
-     */
-    fun getMouseButton(button: Int): Short? {
-        return when (button) {
-            MotionEvent.BUTTON_PRIMARY -> LwjglGlfwKeycode.GLFW_MOUSE_BUTTON_LEFT
-            MotionEvent.BUTTON_SECONDARY, MotionEvent.BUTTON_STYLUS_SECONDARY -> LwjglGlfwKeycode.GLFW_MOUSE_BUTTON_RIGHT
-            MotionEvent.BUTTON_TERTIARY -> LwjglGlfwKeycode.GLFW_MOUSE_BUTTON_MIDDLE
-            else -> null
-        }
     }
 }

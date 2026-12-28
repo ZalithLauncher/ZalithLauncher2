@@ -14,8 +14,9 @@
 
 typedef struct {
     int type;
-    int i1;
-    int i2;
+    /* i1 and i2 double as float scroll offsets for scroll events */
+    union { int i1; float scrollX; };
+    union { int i2; float scrollY; };
     int i3;
     int i4;
 } GLFWInputEvent;

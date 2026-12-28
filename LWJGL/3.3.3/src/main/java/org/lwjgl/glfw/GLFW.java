@@ -1433,12 +1433,11 @@ public class GLFW
     public static native void nglfwGetCursorPos(@NativeType("GLFWwindow *") long window, @Nullable @NativeType("double *") DoubleBuffer xpos, @Nullable @NativeType("double *") DoubleBuffer ypos);
     public static native void nglfwGetCursorPosA(@NativeType("GLFWwindow *") long window, @Nullable @NativeType("double *") double[] xpos, @Nullable @NativeType("double *") double[] ypos);
 
-    public static native void glfwSetCursorPos(@NativeType("GLFWwindow *") long window, double xpos, double ypos); /*{
-        mGLFWCursorX = mGLFWCursorLastX = xpos;
-        mGLFWCursorY = mGLFWCursorLastY = ypos;
+    public static void glfwSetCursorPos(@NativeType("GLFWwindow *") long window, double xpos, double ypos) {
+        nglfwSetCursorPos(window, xpos, ypos);
+    }
 
-        CallbackBridge.sendGrabbing(mGLFWIsGrabbing, (int) xpos, (int) ypos);
-    }*/
+    private static native void nglfwSetCursorPos(@NativeType("GLFWwindow *") long window, double xpos, double ypos);
 
     public static long glfwCreateCursor(@NativeType("const GLFWimage *") GLFWImage image, int xhot, int yhot) {
         return CursorRegistry.getDefaultCursor();

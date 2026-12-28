@@ -88,6 +88,8 @@ internal class MouseCaptureController(
     private var wantsCapture = false
     // 已发出请求，系统尚未回应
     private var requestPending = false
+    // 已主动释放实际捕获，系统尚未确认
+    private var selfReleasePending = false
     // 本轮已发出的请求数，含首次
     private var attempts = 0
     private var loggedExhaustion = false
@@ -135,6 +137,7 @@ internal class MouseCaptureController(
     fun detach() {
         setResumed(false)
         wantsCapture = false
+        selfReleasePending = false
         manager?.unregisterInputDeviceListener(this)
         view.viewTreeObserver.removeOnWindowFocusChangeListener(this)
         adapter = null
@@ -155,10 +158,9 @@ internal class MouseCaptureController(
 
     fun setCaptureRequested(request: Boolean) {
         if (wantsCapture != request) {
-            // 捕获方式切换时清掉按键状态，不留上一个方式下按住的键
-            releaseCapture()
-            adapter?.reset()
+            // 正常切换坐标分发方式时保留按键，让跨游戏 GUI 的长按继续
             wantsCapture = request
+            if (!request) releaseCapture()
         }
         syncCapture()
     }
@@ -175,22 +177,31 @@ internal class MouseCaptureController(
     fun onCaptureChanged(captured: Boolean) {
         if (adapter == null) return
         val lostCapture = !captured && _state.value.captured
-        val failedRequest = !captured && requestPending
+        val expectedRelease = !captured && selfReleasePending
+        val failedRequest = !captured && requestPending && !expectedRelease
         // 捕获稳定过一阵再丢失，说明系统允许捕获，重置重试额度；
         // 刚拿到就被收回则不重置，避免无限请求
         if (lostCapture && uptimeMillis() - capturedAt >= STABLE_CAPTURE_MILLIS) {
             attempts = 0
             loggedExhaustion = false
         }
-        requestPending = false
-        view.removeCallbacks(captureTimeout)
+        // 主动释放的确认不属于当前重新请求，不能清掉新请求的等待状态
+        if (!expectedRelease) {
+            requestPending = false
+            view.removeCallbacks(captureTimeout)
+        }
         if (captured) {
+            selfReleasePending = false
             view.removeCallbacks(retryCapture)
             retryScheduled = false
         }
-        updateCapture(captured)
+        val transition = updateCapture(captured)
+        if (expectedRelease) selfReleasePending = false
         if (captured && (!enabled || !wantsCapture)) {
             releaseCapture()
+        } else if (transition.recaptureImmediately) {
+            // 主动释放的确认晚于重新请求，跳过重试退避
+            syncCapture()
         } else if ((lostCapture || failedRequest) && enabled && wantsCapture) {
             scheduleRetry()
         }
@@ -229,22 +240,33 @@ internal class MouseCaptureController(
 
     private fun releaseCapture() {
         // 请求还没得到回应时也释放一次，免得稍后被授予
-        val release = view.hasPointerCapture() || requestPending
+        val captured = view.hasPointerCapture()
+        val release = captured || requestPending
         requestPending = false
         retryScheduled = false
         attempts = 0
         loggedExhaustion = false
         view.removeCallbacks(captureTimeout)
         view.removeCallbacks(retryCapture)
-        if (release) view.releasePointerCapture()
+        if (release) {
+            if (captured) selfReleasePending = true
+            view.releasePointerCapture()
+        }
     }
 
-    private fun updateCapture(captured: Boolean) {
+    private fun updateCapture(captured: Boolean): MouseCaptureTransition {
+        val transition = resolveMouseCaptureTransition(
+            captured = captured,
+            captureRequested = wantsCapture,
+            enabled = enabled,
+            selfReleasePending = selfReleasePending
+        )
         if (captured) requestPending = false
-        if (_state.value.captured == captured) return
-        // 捕获丢失后事件的坐标方式变了，清掉按键状态
-        if (captured) capturedAt = uptimeMillis() else adapter?.reset()
+        if (_state.value.captured == captured) return transition
+        // 主动释放的确认即使晚于重新请求，也不能当成意外丢失清掉按键
+        if (captured) capturedAt = uptimeMillis() else if (transition.resetButtons) adapter?.reset()
         _state.value = _state.value.copy(captured = captured)
+        return transition
     }
 
     private fun updateDevice(id: Int) {

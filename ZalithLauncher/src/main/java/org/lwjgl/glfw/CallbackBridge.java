@@ -173,7 +173,7 @@ public class CallbackBridge {
     }
 
 
-    public static void sendCursorPos(float x, float y) {
+    public static synchronized void sendCursorPos(float x, float y) {
         mouseX = x;
         mouseY = y;
         deltaX = 0f;
@@ -183,7 +183,7 @@ public class CallbackBridge {
         SDLActivity.onNativeMouse(0, MotionEvent.ACTION_MOVE, x, y, false);
     }
 
-    public static void sendCursorDelta(float x, float y) {
+    public static synchronized void sendCursorDelta(float x, float y) {
         deltaX = x;
         deltaY = y;
         mouseX += x;
@@ -471,6 +471,17 @@ public class CallbackBridge {
         }, 16);
     }
 
+    //Called from native after the game warps the cursor
+    @SuppressWarnings("unused")
+    @Keep
+    private static synchronized void onCursorPosChanged(double x, double y) {
+        mouseX = (float) x;
+        mouseY = (float) y;
+        deltaX = 0f;
+        deltaY = 0f;
+        nativeSyncCursorPos(x, y);
+    }
+
     //Called from JRE side
     @SuppressWarnings("unused")
     @Keep
@@ -543,6 +554,7 @@ public class CallbackBridge {
     @Keep @CriticalNative private static native void nativeSendKey(int key, int scancode, int action, int mods);
     // private static native void nativeSendCursorEnter(int entered);
     @Keep @CriticalNative private static native void nativeSendCursorPos(float x, float y);
+    @Keep @CriticalNative private static native void nativeSyncCursorPos(double x, double y);
     @Keep @CriticalNative private static native void nativeSendMouseButton(int button, int action, int mods);
     @Keep @CriticalNative private static native void nativeResetInputState();
     @Keep @CriticalNative private static native void nativeSendScroll(double xoffset, double yoffset);

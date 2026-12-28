@@ -41,13 +41,10 @@ import com.movtery.zalithlauncher.utils.file.ensureDirectory
 import com.movtery.zalithlauncher.utils.file.extractEntryToFile
 import com.movtery.zalithlauncher.utils.file.extractFromZip
 import com.movtery.zalithlauncher.utils.file.readText
+import com.movtery.zalithlauncher.utils.file.resolveInside
 import com.movtery.zalithlauncher.utils.json.parseToJson
 import com.movtery.zalithlauncher.utils.logging.Logger
 import com.movtery.zalithlauncher.utils.string.isBiggerOrEqualTo
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.withContext
-import org.jackhuang.hmcl.util.DigestUtils
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
@@ -58,6 +55,10 @@ import java.util.jar.Attributes
 import java.util.jar.JarFile
 import java.util.zip.ZipFile
 import kotlin.io.path.name
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.withContext
+import org.jackhuang.hmcl.util.DigestUtils
 
 private const val TAG = "Install.ForgeLike"
 
@@ -247,7 +248,8 @@ private suspend fun installOldForge(
             val artifact = installProfile["install"].asJsonObject["path"].asString
             val jarPath = getLibraryPath(artifact, baseFolder = tempMinecraftDir.absolutePath)
 
-            val jarFile = File(jarPath)
+            val jarFile = File(jarPath).resolveInside(File(tempMinecraftDir, "libraries"))
+                ?: throw IOException("Illegal installer artifact path: $artifact")
             if (jarFile.exists()) jarFile.delete()
 
             //解压 Jar 文件

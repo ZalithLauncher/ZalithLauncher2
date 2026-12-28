@@ -390,7 +390,6 @@
     <string name="account_label_password">كلمة المرور</string>
     <string name="account_change_skin">تغيير المظهر</string>
     <string name="account_change_skin_failed_to_import">تعذر تخزين الملف الهدف</string>
-    <string name="account_change_skin_invalid">حجم بكسلات المظهر غير صالح، يجب أن يكون 64x32 بكسل أو 64x64 بكسل</string>
     <string name="account_change_skin_uploading">جارِ رفع ملف المظهر</string>
     <string name="account_change_skin_failed_to_upload">(%d) فشل رفع ملف المظهر</string>
     <string name="account_change_skin_update_local">تحديث المظهر المحلي</string>

@@ -24,6 +24,7 @@ import com.movtery.zalithlauncher.coroutine.Task
 import com.movtery.zalithlauncher.coroutine.TaskSystem
 import com.movtery.zalithlauncher.game.account.Account
 import com.movtery.zalithlauncher.game.account.AccountLoginException
+import com.movtery.zalithlauncher.game.account.AccountType
 import com.movtery.zalithlauncher.game.account.AccountsManager
 import com.movtery.zalithlauncher.game.account.LoginError
 import com.movtery.zalithlauncher.game.account.LoginStage
@@ -106,7 +107,7 @@ class AuthServerHelper(
             this.otherBaseUrl = baseUrl
             this.otherAccount = email
             this.otherPassword = password
-            this.accountType = serverName
+            this.accountType = AccountType.Auth(serverName)
             this.username = userName
             this.profileId = profileId
         }
@@ -157,7 +158,7 @@ class AuthServerHelper(
      * 从账号管理中查找同一个配置Id的账号（当前账号类型）
      */
     private fun loadFromProfileID(profileId: String): Account {
-        return AccountsManager.loadFromProfileID(profileId, serverName) ?: Account()
+        return AccountsManager.loadFromProfileID(profileId, AccountType.Auth(serverName)) ?: Account()
     }
 
     /**

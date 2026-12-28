@@ -25,6 +25,8 @@ import android.opengl.EGL14
 import android.opengl.EGLConfig
 import android.opengl.GLES20
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.Process
 import android.util.Log
 import android.view.KeyEvent
@@ -33,6 +35,8 @@ import com.google.gson.GsonBuilder
 import com.movtery.zalithlauncher.BuildConfig
 import com.movtery.zalithlauncher.BuildKeys
 import com.movtery.zalithlauncher.R
+import com.movtery.zalithlauncher.coroutine.TaskFlowType
+import com.movtery.zalithlauncher.coroutine.TaskSystem
 import com.movtery.zalithlauncher.utils.device.Architecture
 import com.movtery.zalithlauncher.utils.logging.Logger
 import com.xhinliang.lunarcalendar.LunarCalendar
@@ -49,9 +53,7 @@ import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
 import java.time.temporal.ChronoUnit
-import java.util.Date
-import java.util.Locale
-import java.util.TimeZone
+import java.util.*
 import kotlin.math.floor
 
 private const val TAG = "LocalUtils"
@@ -222,6 +224,23 @@ fun Locale.compareLangTag(
     } else {
         language == targetTag
     }
+}
+
+/**
+ * 检查是否存在与 [type] 互斥的已注册任务流
+ * 存在时弹出 Toast 提示用户（保证在主线程弹出）并返回 true
+ */
+fun TaskSystem.toastIfConflictingFlow(context: Context, type: TaskFlowType): Boolean {
+    if (!hasConflictingFlow(type)) return false
+    val show = {
+        Toast.makeText(context, context.getString(R.string.task_flow_another_task_running), Toast.LENGTH_SHORT).show()
+    }
+    if (Looper.myLooper() == Looper.getMainLooper()) {
+        show()
+    } else {
+        Handler(Looper.getMainLooper()).post(show)
+    }
+    return true
 }
 
 /**

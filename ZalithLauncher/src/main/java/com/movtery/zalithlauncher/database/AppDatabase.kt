@@ -34,7 +34,7 @@ import com.movtery.zalithlauncher.game.path.GamePathDao
 
 @Database(
     entities = [Account::class, AuthServer::class, GamePath::class],
-    version = 2,
+    version = 4,
     exportSchema = false //默认不支持导出
 )
 @TypeConverters(Converters::class)
@@ -64,6 +64,48 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `accounts_new` (" +
+                        "`uniqueUUID` TEXT NOT NULL, " +
+                        "`accessToken` TEXT NOT NULL, " +
+                        "`expiresAt` INTEGER NOT NULL, " +
+                        "`clientToken` TEXT NOT NULL, " +
+                        "`username` TEXT NOT NULL, " +
+                        "`profileId` TEXT NOT NULL, " +
+                        "`refreshToken` TEXT NOT NULL, " +
+                        "`xUid` TEXT, " +
+                        "`otherBaseUrl` TEXT, " +
+                        "`otherAccount` TEXT, " +
+                        "`otherPassword` TEXT, " +
+                        "`accountType` TEXT, " +
+                        "PRIMARY KEY(`uniqueUUID`))"
+                )
+                db.execSQL(
+                    "INSERT INTO `accounts_new` (" +
+                        "`uniqueUUID`, `accessToken`, `expiresAt`, `clientToken`, `username`, " +
+                        "`profileId`, `refreshToken`, `xUid`, `otherBaseUrl`, `otherAccount`, " +
+                        "`otherPassword`, `accountType`) " +
+                        "SELECT `uniqueUUID`, `accessToken`, `expiresAt`, `clientToken`, `username`, " +
+                        "`profileId`, `refreshToken`, `xUid`, `otherBaseUrl`, `otherAccount`, " +
+                        "`otherPassword`, `accountType` FROM `accounts`"
+                )
+                db.execSQL("DROP TABLE `accounts`")
+                db.execSQL("ALTER TABLE `accounts_new` RENAME TO `accounts`")
+            }
+        }
+
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "UPDATE `accounts` SET `accountType` = 'auth:' || `accountType` " +
+                        "WHERE `accountType` IS NOT NULL " +
+                        "AND `accountType` != 'Microsoft' AND `accountType` != 'Local'"
+                )
+            }
+        }
+
         /**
          * 获取全局数据库实例
          */
@@ -74,7 +116,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "launcher_data.db"
                 )
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                 .build()
                 INSTANCE = instance
                 instance

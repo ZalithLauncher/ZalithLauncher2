@@ -35,17 +35,18 @@ import com.movtery.zalithlauncher.utils.GSON
 import com.movtery.zalithlauncher.utils.file.ensureDirectory
 import com.movtery.zalithlauncher.utils.file.extractEntryToFile
 import com.movtery.zalithlauncher.utils.file.readText
+import com.movtery.zalithlauncher.utils.file.resolveInside
 import com.movtery.zalithlauncher.utils.json.merge
 import com.movtery.zalithlauncher.utils.json.parseToJson
 import com.movtery.zalithlauncher.utils.logging.Logger
 import com.movtery.zalithlauncher.utils.network.fetchStringFromUrls
 import com.movtery.zalithlauncher.utils.network.withRetry
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.zip.ZipFile
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 private const val TAG = "Analyse.ForgeLike"
 
@@ -120,6 +121,7 @@ private suspend fun analyseNewForge(
                     val path = artifactToPath(library) ?: continue
                     zip.getEntry("maven/$path")?.let { entry ->
                         val dest = File(tempMinecraftFolder, "libraries/$path")
+                            .resolveInside(File(tempMinecraftFolder, "libraries")) ?: return@let
                         zip.extractEntryToFile(entry, dest)
                     }
                 }
@@ -129,6 +131,7 @@ private suspend fun analyseNewForge(
                 val libraryPath = getLibraryPath(path.asString)
                 zip.getEntry("maven/$libraryPath")?.let { entry ->
                     val dest = File(tempMinecraftFolder, "libraries/$libraryPath")
+                        .resolveInside(File(tempMinecraftFolder, "libraries")) ?: return@let
                     zip.extractEntryToFile(entry, dest)
                 }
             }
@@ -273,7 +276,9 @@ private suspend fun parseProcessors(
                 ).parseTo(GameManifest::class.java)
             }
             manifest.downloads?.clientMappings?.let { mappings ->
-                schedule(mappings.url.mapBMCLMirrorUrls(), mappings.sha1, File(output), mappings.size)
+                val targetFile = File(output).resolveInside(baseDir)
+                    ?: throw Exception("Illegal mappings output path: $output")
+                schedule(mappings.url.mapBMCLMirrorUrls(), mappings.sha1, targetFile, mappings.size)
                 Logger.info(TAG, "Mappings: ${mappings.url} (SHA1: ${mappings.sha1})")
             } ?: throw Exception("client_mappings download info not found")
         }

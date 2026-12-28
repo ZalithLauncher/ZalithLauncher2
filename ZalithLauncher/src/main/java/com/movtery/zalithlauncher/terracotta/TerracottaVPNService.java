@@ -32,6 +32,7 @@ import android.net.VpnService;
 import android.os.Build;
 import android.os.ParcelFileDescriptor;
 import android.util.Log;
+import android.widget.Toast;
 
 import com.movtery.zalithlauncher.R;
 import com.movtery.zalithlauncher.notification.NotificationChannelData;
@@ -136,7 +137,17 @@ public class TerracottaVPNService extends VpnService {
             stopSelf();
             return Service.START_NOT_STICKY;
         }
-        vpnInterface = request.startVpnService(vpnBuilder);
+
+        try {
+            vpnInterface = request.startVpnService(vpnBuilder);
+        } catch (Exception e) {
+            Log.w(TAG, "Cannot establish VPN connection.", e);
+            Toast.makeText(this, R.string.terracotta_permission_vpn, Toast.LENGTH_SHORT).show();
+            request.reject();
+            Terracotta.INSTANCE.setWaiting(false);
+            stopSelf();
+            return Service.START_NOT_STICKY;
+        }
 
         return Service.START_STICKY;
     }

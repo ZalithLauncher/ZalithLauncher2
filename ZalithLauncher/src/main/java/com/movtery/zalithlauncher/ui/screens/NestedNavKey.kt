@@ -23,6 +23,7 @@ import com.movtery.zalithlauncher.game.download.addon.platform.Platform
 import com.movtery.zalithlauncher.game.download.addon.platform.PlatformClasses
 import com.movtery.zalithlauncher.game.version.installed.Version
 import com.movtery.zalithlauncher.ui.androidText
+import com.movtery.zalithlauncher.ui.screens.content.FirstLoginMenu
 import com.movtery.zalithlauncher.ui.screens.splash.SplashOperation
 import kotlinx.serialization.Contextual
 import kotlinx.serialization.Serializable
@@ -47,6 +48,15 @@ sealed interface NestedNavKey {
     @Serializable class Settings : BackStackNavKey<TitledNavKey>(androidText(R.string.generic_setting)) {
         init {
             backStack.addIfEmpty(NormalNavKey.Settings.Renderer)
+        }
+    }
+    /** 账号管理屏幕 */
+    @Serializable
+    class AccountManager(
+        val loginMenu: FirstLoginMenu = FirstLoginMenu.NONE
+    ) : BackStackNavKey<TitledNavKey>(androidText(R.string.page_title_account_manage)) {
+        init {
+            backStack.addIfEmpty(NormalNavKey.AccountManager.AccountList)
         }
     }
     /** 版本详细设置屏幕 */

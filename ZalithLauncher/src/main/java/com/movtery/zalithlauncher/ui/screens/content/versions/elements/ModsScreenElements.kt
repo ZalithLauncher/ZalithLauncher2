@@ -18,7 +18,6 @@
 
 package com.movtery.zalithlauncher.ui.screens.content.versions.elements
 
-import android.content.Context
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -62,43 +61,33 @@ import com.movtery.zalithlauncher.game.download.addon.utils.getMcmodTitle
 import com.movtery.zalithlauncher.game.download.jvm_server.JvmCrashException
 import com.movtery.zalithlauncher.game.download.jvm_server.isProcessStartRefused
 import com.movtery.zalithlauncher.game.version.download.DownloadFailedException
-import com.movtery.zalithlauncher.game.version.mod.LocalMod
 import com.movtery.zalithlauncher.game.version.mod.RemoteMod
-import com.movtery.zalithlauncher.game.version.mod.isEnabled
-import com.movtery.zalithlauncher.game.version.mod.update.ModUpdater
 import com.movtery.zalithlauncher.game.version.mod.update.SelectableModManifest
 import com.movtery.zalithlauncher.ui.components.AppAlertDialog
 import com.movtery.zalithlauncher.ui.components.AppDialog
 import com.movtery.zalithlauncher.ui.components.MarqueeText
-import com.movtery.zalithlauncher.ui.components.ProgressDialog
 import com.movtery.zalithlauncher.ui.components.SimpleAlertDialog
 import com.movtery.zalithlauncher.ui.components.fadeEdge
 import com.movtery.zalithlauncher.ui.components.rememberDialogMaxHeight
 import com.movtery.zalithlauncher.ui.components.verticalScrollWithBar
 import com.movtery.zalithlauncher.ui.screens.content.download.addon.elements.AddonIcon
-import com.movtery.zalithlauncher.ui.screens.content.elements.TitleTaskFlowDialog
-import com.movtery.zalithlauncher.ui.screens.content.versions.elements.ModStateFilter.All
-import com.movtery.zalithlauncher.ui.screens.content.versions.elements.ModStateFilter.Disabled
-import com.movtery.zalithlauncher.ui.screens.content.versions.elements.ModStateFilter.Enabled
 import com.movtery.zalithlauncher.ui.theme.cardColor
 import com.movtery.zalithlauncher.ui.theme.itemColor
 import com.movtery.zalithlauncher.ui.theme.onCardColor
 import com.movtery.zalithlauncher.ui.theme.onItemColor
 import com.movtery.zalithlauncher.utils.logging.Logger
 import io.ktor.client.plugins.HttpRequestTimeoutException
-import kotlinx.serialization.SerializationException
 import java.net.ConnectException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import java.nio.channels.UnresolvedAddressException
 import java.util.concurrent.TimeoutException
+import kotlinx.serialization.SerializationException
 
 sealed interface ModsOperation {
     data object None : ModsOperation
-    /** 执行任务中 */
-    data object Progress : ModsOperation
     /** 删除模组对话框 */
-    data class Delete(val mod: LocalMod) : ModsOperation
+    data class Delete(val mod: RemoteMod) : ModsOperation
 }
 
 sealed interface ModsUpdateOperation {
@@ -123,18 +112,15 @@ sealed interface ModsConfirmOperation {
 fun ModsOperation(
     modsOperation: ModsOperation,
     updateOperation: (ModsOperation) -> Unit,
-    onDelete: (LocalMod) -> Unit
+    onDelete: (RemoteMod) -> Unit
 ) {
     when (modsOperation) {
         is ModsOperation.None -> {}
-        is ModsOperation.Progress -> {
-            ProgressDialog()
-        }
         is ModsOperation.Delete -> {
             val mod = modsOperation.mod
             SimpleAlertDialog(
                 title = stringResource(R.string.generic_warning),
-                text = stringResource(R.string.mods_manage_delete_warning, mod.name),
+                text = stringResource(R.string.mods_manage_delete_warning, mod.localMod.name),
                 onDismiss = {
                     updateOperation(ModsOperation.None)
                 },
@@ -151,9 +137,7 @@ fun ModsOperation(
 fun ModsUpdateOperation(
     operation: ModsUpdateOperation,
     changeOperation: (ModsUpdateOperation) -> Unit,
-    modsUpdater: ModUpdater?,
     onUpdate: (List<RemoteMod>) -> Unit,
-    onCancel: () -> Unit
 ) {
     when (operation) {
         is ModsUpdateOperation.None -> {}
@@ -175,22 +159,7 @@ fun ModsUpdateOperation(
                 }
             )
         }
-        is ModsUpdateOperation.Update -> {
-            if (modsUpdater != null) {
-                val tasks = modsUpdater.tasksFlow.collectAsStateWithLifecycle()
-                if (tasks.value.isNotEmpty()) {
-                    //更新模组流程对话框
-                    TitleTaskFlowDialog(
-                        title = stringResource(R.string.mods_update),
-                        tasks = tasks.value,
-                        onCancel = {
-                            onCancel()
-                            changeOperation(ModsUpdateOperation.None)
-                        }
-                    )
-                }
-            }
-        }
+        is ModsUpdateOperation.Update -> {}
         is ModsUpdateOperation.Error -> {
             val th = operation.th
             Logger.error("UpdateMods", "Failed to update the mods", th)
@@ -436,28 +405,4 @@ enum class ModStateFilter(val textRes: Int) {
     All(R.string.generic_all),
     Enabled(R.string.generic_enabled),
     Disabled(R.string.generic_disabled)
-}
-
-/**
- * 根据名称，筛选模组
- */
-fun List<RemoteMod>.filterMods(
-    nameFilter: String,
-    stateFilter: ModStateFilter = All,
-    context: Context? = null
-) = this.filter { mod ->
-    val matchesName = nameFilter.isEmpty() || (
-            mod.localMod.file.name.contains(nameFilter, true) ||
-            mod.localMod.name.contains(nameFilter, true) ||
-            mod.projectInfo?.title?.contains(nameFilter, true) == true ||
-            mod.mcMod?.getMcmodTitle(mod.localMod.name, context)?.contains(nameFilter, true) == true
-    )
-
-    val matchesState = when (stateFilter) {
-        All -> true
-        Enabled -> mod.localMod.file.isEnabled()
-        Disabled -> !mod.localMod.file.isEnabled()
-    }
-
-    matchesName && matchesState
 }

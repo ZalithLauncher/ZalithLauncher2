@@ -648,7 +648,6 @@
     <string name="account_logging_xbox_underage">アカウントの生年月日によるとユーザーは18歳以下です。保護者がこのアカウントをファミリーグループに追加して使えるようにしてください。</string>
     <string name="account_logging_frequent">ログインの試行が多すぎます。後ほどお試しください。</string>
     <string name="account_change_skin_failed_to_import">対象ファイルのキャッシュに失敗しました</string>
-    <string name="account_change_skin_invalid">スキンのピクセルサイズが無効です、64x32ピクセルまたは64x64ピクセルにしてください</string>
     <string name="account_change_skin_uploading">スキンファイルをアップロード中</string>
     <string name="account_change_skin_failed_to_upload">(%d) スキンファイルのアップロードに失敗しました</string>
     <string name="account_microsoft_getting_access_token">アクセストークンをリクエスト</string>

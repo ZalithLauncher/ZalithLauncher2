@@ -292,4 +292,104 @@ class FetcherHttpTest {
         assertTrue(dir.listFiles().isEmpty())
         assertFalse(target.exists())
     }
+
+    @Test
+    fun `rotates to the next candidate when the source stays too slow`() = runBlocking<Unit> {
+        val bigPayload = ByteArray(2 * 1024 * 1024).also { Random(11).nextBytes(it) }
+        //限速 16KB/s 的滴漏源：永不超时，但 2MB 文件 ETA 约 128s
+        val slow = ScriptedSource { _, _ ->
+            MockResponse.Builder()
+                .code(200)
+                .body(Buffer().write(bigPayload))
+                .throttleBody(8 * 1024, 500, TimeUnit.MILLISECONDS)
+                .build()
+        }
+        val fast = ScriptedSource { _, _ -> scriptedResponse(200, bigPayload) }
+        val slowServer = startServer(slow)
+        val fastServer = startServer(fast)
+        val target = File(newWorkDir(), "big.bin")
+
+        //峰值带宽 100MB/s：该文件全速只需 0.02s，K=64 阈值约 1.3s，滴漏源远不达标
+        Fetcher.downloadFile(
+            urls = listOf(slowServer.url("/f").toString(), fastServer.url("/f").toString()),
+            targetFile = target,
+            sha1 = sha1(bigPayload),
+            speedGuard = SpeedGuard(
+                expectedSize = bigPayload.size.toLong(),
+                bandwidthPeak = { 100L * 1024 * 1024 },
+                maxConnections = 1
+            )
+        )
+
+        assertArrayEquals(bigPayload, target.readBytes())
+        //滴漏源只被尝试一次（慢速切换不消耗重试），随后由备用源完成
+        assertEquals(1, slow.requests.size)
+        assertEquals(1, fast.requests.size)
+    }
+
+    @Test
+    fun `stays on a healthy source during a long transfer without rotating`() = runBlocking<Unit> {
+        val bigPayload = ByteArray(12 * 1024 * 1024).also { Random(13).nextBytes(it) }
+        //1MiB/s 的健康源：12MB 要约 12 秒，但任何时刻速率都达标，不应触发切换
+        val healthy = ScriptedSource { _, _ ->
+            MockResponse.Builder()
+                .code(200)
+                .body(Buffer().write(bigPayload))
+                .throttleBody(1024 * 1024, 1, TimeUnit.SECONDS)
+                .build()
+        }
+        val fallback = ScriptedSource { _, _ -> scriptedResponse(200, bigPayload) }
+        val healthyServer = startServer(healthy)
+        val fallbackServer = startServer(fallback)
+        val target = File(newWorkDir(), "big.bin")
+
+        Fetcher.downloadFile(
+            urls = listOf(healthyServer.url("/f").toString(), fallbackServer.url("/f").toString()),
+            targetFile = target,
+            sha1 = sha1(bigPayload),
+            speedGuard = SpeedGuard(
+                expectedSize = bigPayload.size.toLong(),
+                bandwidthPeak = { 8L * 1024 * 1024 },
+                maxConnections = 8
+            )
+        )
+
+        assertArrayEquals(bigPayload, target.readBytes())
+        assertEquals(1, healthy.requests.size)
+        assertEquals(0, fallback.requests.size)
+    }
+
+    @Test
+    fun `reconnects the last candidate on slow drip with a bounded count`() = runBlocking<Unit> {
+        val payload = ByteArray(2 * 1024 * 1024).also { Random(23).nextBytes(it) }
+        //前两次尝试限速 16KB/s 滴漏，第三次起全速：慢速重连应恰好发生 2 次，第三次不再监控
+        val source = ScriptedSource { index, _ ->
+            if (index < 2) {
+                MockResponse.Builder()
+                    .code(200)
+                    .body(Buffer().write(payload))
+                    .throttleBody(8 * 1024, 500, TimeUnit.MILLISECONDS)
+                    .build()
+            } else {
+                scriptedResponse(200, payload)
+            }
+        }
+        val server = startServer(source)
+        val target = File(newWorkDir(), "last.bin")
+
+        //单候选（即最后一源）：判慢后无处可切，放弃当次尝试重连换路
+        Fetcher.downloadFile(
+            urls = listOf(server.url("/f").toString()),
+            targetFile = target,
+            sha1 = sha1(payload),
+            speedGuard = SpeedGuard(
+                expectedSize = payload.size.toLong(),
+                bandwidthPeak = { 100L * 1024 * 1024 },
+                maxConnections = 1
+            )
+        )
+
+        assertArrayEquals(payload, target.readBytes())
+        assertEquals(3, source.requests.size)
+    }
 }

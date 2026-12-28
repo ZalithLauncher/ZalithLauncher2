@@ -44,25 +44,24 @@ import com.movtery.petlib.PetPreview
 import com.movtery.petlib.PetTapReaction
 
 /**
- * 设置皮肤，若皮肤数据传 null，则在 assets 中加载默认皮肤
- * @param skin PNG 皮肤数据
+ * 应用皮肤
+ * @param skin PNG 皮肤数据，为 null 时加载臂型对应的默认皮肤（Steve/Alex）
  * @param arm 手臂模型类别，为 null 则自动检测类型
  * @param onError 失败时在渲染线程的回调
  */
-fun PetController.setSkinDefaultable(
+private fun PetController.setSkinOrDefault(
     context: Context,
     skin: ByteArray?,
     arm: ArmModel?,
     onError: ((String) -> Unit)? = null
 ) {
-    val nonNullSkin = skin ?: context.loadDefaultSkin(arm)
-    setSkin(nonNullSkin, arm, onError)
+    setSkin(skin ?: context.loadDefaultSkin(arm), arm, onError)
 }
 
 private fun Context.loadDefaultSkin(arm: ArmModel?): ByteArray = if (arm == ArmModel.Slim) {
-    assets.open("skin/alex.png")
+    assets.open("wardrobe/slim/alex.png")
 } else {
-    assets.open("skin/steve.png")
+    assets.open("wardrobe/wide/steve.png")
 }.use { it.readBytes() }
 
 /** 原生默认取景的参考框（模型像素），用于换算相对摄像机距离。 */
@@ -114,7 +113,7 @@ internal fun calculatePetCameraDistance(width: Int, height: Int, safeAreaPx: Flo
  * 玩家模型预览的中介组件：内部组装控制器生命周期、皮肤与披风加载、
  * 全局鼠标视线跟随与手势交互，调用端只需提供渲染数据。
  *
- * @param skin 皮肤数据，null 时使用按臂型区分的默认皮肤
+ * @param skin 皮肤数据，null 表示加载臂型对应的默认皮肤（Steve/Alex）
  * @param cape 披风数据，null 时无披风
  * @param arm 手臂模型类别，null 按皮肤自动检测
  * @param yaw 整体偏航角（弧度），参数变化时模型转向该角度
@@ -130,6 +129,8 @@ internal fun calculatePetCameraDistance(width: Int, height: Int, safeAreaPx: Flo
  * 独立窗口中的预览与事件泵不同坐标系，应传 false
  * @param safeArea 人物四周预留的安全距离
  * @param useGpu 是否启用 GPU 直出原型，初始化或渲染失败时回退 CPU
+ * @param nameTag 头顶名称，null 时不显示
+ * @param nameTagClearance 是否为 NameTag 让位（画面整体平滑下移）
  */
 @Composable
 fun PetModelView(
@@ -149,6 +150,8 @@ fun PetModelView(
     gazeEnabled: Boolean = true,
     safeArea: Dp = 8.dp,
     useGpu: Boolean = true,
+    nameTag: String? = null,
+    nameTagClearance: Boolean = false,
 ) {
     val context = LocalContext.current
     val petController = remember(useGpu) {
@@ -166,11 +169,21 @@ fun PetModelView(
         onDispose { petController.close() }
     }
 
+    var appliedSkin by remember(petController) { mutableStateOf(skin) }
+    var appliedArm by remember(petController) { mutableStateOf(arm) }
     LaunchedEffect(petController, skin, arm) {
-        petController.setSkinDefaultable(context, skin, arm)
+        val skinUnchanged = skin === appliedSkin ||
+            (skin != null && appliedSkin != null && skin.contentEquals(appliedSkin))
+        if (skinUnchanged && arm == appliedArm) return@LaunchedEffect
+        petController.setSkinOrDefault(context, skin, arm)
+        appliedSkin = skin
+        appliedArm = arm
     }
     LaunchedEffect(petController, cape) {
         petController.setCape(cape)
+    }
+    LaunchedEffect(petController, nameTag) {
+        petController.setNameTag(nameTag)
     }
     LaunchedEffect(petController, animation, animationSpeed) {
         if (animation != null) {
@@ -180,8 +193,11 @@ fun PetModelView(
     LaunchedEffect(petController, yaw) {
         petController.setModelYaw(yaw)
     }
-    LaunchedEffect(petController, lightAzimuth, lightElevation, lightBrightness, lightSoftness, lightSoftness) {
-        petController.setLighting(lightAzimuth, lightElevation, lightBrightness, lightSoftness,)
+    LaunchedEffect(petController, nameTagClearance) {
+        petController.setNameTagClearance(nameTagClearance)
+    }
+    LaunchedEffect(petController, lightAzimuth, lightElevation, lightBrightness, lightSoftness) {
+        petController.setLighting(lightAzimuth, lightElevation, lightBrightness, lightSoftness)
     }
 
     var previewBounds by remember { mutableStateOf<Rect?>(null) }
@@ -189,7 +205,11 @@ fun PetModelView(
     val safeAreaPx = with(LocalDensity.current) { safeArea.toPx() }
     LaunchedEffect(petController, previewSize, safeAreaPx) {
         petController.setCameraDistance(
-            calculatePetCameraDistance(previewSize.width, previewSize.height, safeAreaPx)
+            calculatePetCameraDistance(
+                previewSize.width,
+                previewSize.height,
+                safeAreaPx
+            )
         )
     }
     DisposableEffect(petController, gazeEnabled) {

@@ -25,15 +25,22 @@ import android.graphics.PorterDuffXfermode
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
+import android.os.Process
 import android.util.Log
 import android.view.Choreographer
 import android.view.Surface
 import androidx.annotation.FloatRange
 import androidx.core.graphics.createBitmap
+import com.movtery.petlib.engine.LightingParams
+import com.movtery.petlib.engine.PetEngine
+import com.movtery.petlib.engine.PetModel
+import com.movtery.petlib.engine.Vec2
+import com.movtery.petlib.engine.wrapPi
+import java.nio.ByteBuffer
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
-import kotlin.math.PI
 
 private const val TAG = "PetLib"
 
@@ -45,17 +52,6 @@ private const val SURFACE_FAILURE_LIMIT = 10
  */
 private const val MIN_FRAME_INTERVAL_NANOS = 1_000_000_000L / 60L * 9L / 10L
 
-/** 归一化到 (-π, π]，供最短路径回正 */
-private fun wrapPi(angle: Float): Float {
-    val twoPi = (2 * PI).toFloat()
-    val a = angle % twoPi
-    return when {
-        a > PI.toFloat() -> a - twoPi
-        a < -PI.toFloat() -> a + twoPi
-        else -> a
-    }
-}
-
 /**
  * PetLib 控制器
  *
@@ -66,7 +62,7 @@ private fun wrapPi(angle: Float): Float {
  * @param arm 手臂模型，null 自动检测
  * @param defaultYaw 默认偏航角（弧度），回正回到该角度
  * @throws IllegalArgumentException 皮肤非法或解析失败
- * @see create 皮肤非法或原生库不可用时返回 null 的容错版本
+ * @see create 皮肤非法或引擎初始化失败时返回 null 的容错版本
  */
 class PetController(
     skin: ByteArray,
@@ -74,12 +70,11 @@ class PetController(
     private val defaultYaw: Float = 0f,
     private val useGpu: Boolean = false
 ) : AutoCloseable {
-    private val thread = HandlerThread("PetLibRender").apply { start() }
+    private val thread = HandlerThread("PetLibRender", Process.THREAD_PRIORITY_URGENT_DISPLAY).apply { start() }
     private val handler = Handler(thread.looper)
     private val mainHandler = Handler(Looper.getMainLooper())
 
-    @Volatile
-    private var ptr: Long = PetLibNative.nativeCreate(skin, ArmModel.codeOf(arm))
+    private val model: PetModel = PetModel.create(skin, arm)
 
     @Volatile
     private var released = false
@@ -87,6 +82,11 @@ class PetController(
     // 偏航目标角的调用侧镜像，供增量旋转直接累加
     @Volatile
     private var yawTarget = 0f
+
+    @Volatile
+    private var nameTagText: String? = null
+
+    private val nameTagGeneration = AtomicLong(0)
 
     private var frameCallback: Choreographer.FrameCallback? = null
     // 双缓冲：光栅写后台缓冲，提交展示前台缓冲，锁画布的等待期不再把
@@ -126,9 +126,11 @@ class PetController(
         onError: ((String) -> Unit)? = null
     ) {
         post {
-            PetLibNative.nativeSetSkin(ptr, skin, ArmModel.codeOf(arm))?.let { error ->
-                Log.w(TAG, "Skin rejected: $error")
-                onError?.invoke(error)
+            try {
+                model.setSkin(skin, arm)
+            } catch (error: IllegalArgumentException) {
+                Log.w(TAG, "Skin rejected: ${error.message}")
+                onError?.invoke(error.message ?: "Failed to apply skin.")
             }
         }
     }
@@ -143,9 +145,64 @@ class PetController(
         onError: ((String) -> Unit)? = null
     ) {
         post {
-            PetLibNative.nativeSetCape(ptr, cape)?.let { error ->
-                Log.w(TAG, "Cape rejected: $error")
-                onError?.invoke(error)
+            try {
+                model.setCape(cape)
+            } catch (error: IllegalArgumentException) {
+                Log.w(TAG, "Cape rejected: ${error.message}")
+                onError?.invoke(error.message ?: "Failed to apply cape.")
+            }
+        }
+    }
+
+    /**
+     * 设置单行 NameTag
+     */
+    fun setNameTag(
+        text: String?,
+        onError: ((String) -> Unit)? = null
+    ) {
+        val normalized = text?.replace('\r', ' ')?.replace('\n', ' ')?.takeUnless { it.isBlank() }
+        updateNameTag(normalized, onError)
+    }
+
+    /** 清除 NameTag */
+    fun clearNameTag() {
+        updateNameTag(null, null)
+    }
+
+    @Synchronized
+    private fun updateNameTag(
+        text: String?,
+        onError: ((String) -> Unit)?
+    ) {
+        val previousText = nameTagText
+        if (previousText == text) return
+        nameTagText = text
+        val generation = nameTagGeneration.incrementAndGet()
+        post {
+            if (generation != nameTagGeneration.get()) return@post
+            try {
+                if (previousText != text) {
+                    model.setNameTag(null)
+                }
+                val png = text?.let { PetNameTagBitmap.compose(it) }
+                if (generation != nameTagGeneration.get()) return@post
+                try {
+                    model.setNameTag(png)
+                } catch (error: IllegalArgumentException) {
+                    if (generation == nameTagGeneration.get()) {
+                        nameTagText = if (previousText != text) null else previousText
+                        Log.w(TAG, "NameTag rejected: ${error.message}")
+                        onError?.invoke(error.message ?: "Failed to apply NameTag.")
+                    }
+                    return@post
+                }
+            } catch (error: Exception) {
+                if (generation == nameTagGeneration.get()) {
+                    nameTagText = if (previousText != text) null else previousText
+                    Log.w(TAG, "NameTag composition failed", error)
+                    onError?.invoke(error.message ?: "NameTag composition failed.")
+                }
             }
         }
     }
@@ -163,7 +220,7 @@ class PetController(
         brightness: Float,
         softness: Float
     ) {
-        post { PetLibNative.nativeSetLighting(ptr, azimuth, elevation, brightness, softness) }
+        post { model.setLighting(LightingParams(azimuth, elevation, brightness, softness)) }
     }
 
     /**
@@ -171,7 +228,7 @@ class PetController(
      * @param value 系数
      */
     fun setSuperSample(@FloatRange(0.5, 2.0) value: Float) {
-        post { PetLibNative.nativeSetSuperSample(ptr, value) }
+        post { model.setSuperSample(value) }
     }
 
     /**
@@ -179,14 +236,19 @@ class PetController(
      * @param distance 1 为原始取景，值越大模型越小
      */
     fun setCameraDistance(@FloatRange(from = 0.001) distance: Float) {
-        post { PetLibNative.nativeSetCameraDistance(ptr, distance) }
+        post { model.setCameraDistance(distance) }
+    }
+
+    /** 是否为 NameTag 让位（画面整体下移） */
+    fun setNameTagClearance(enabled: Boolean) {
+        post { model.setNameTagClearance(enabled) }
     }
 
     /**
      * 是否开启双层皮肤
      */
     fun setOuterLayer(enabled: Boolean) {
-        post { PetLibNative.nativeSetOuterLayer(ptr, enabled) }
+        post { model.setOuterLayer(enabled) }
     }
 
     /**
@@ -202,7 +264,7 @@ class PetController(
         anim: Float,
         recenter: Float
     ) {
-        post { PetLibNative.nativeSetTau(ptr, gaze, yaw, anim, recenter) }
+        post { model.setTau(gaze, yaw, anim, recenter) }
     }
 
     /**
@@ -214,12 +276,12 @@ class PetController(
         x: Float,
         y: Float
     ) {
-        post { PetLibNative.nativeSetHeadRange(ptr, x, y) }
+        post { model.setHeadRange(x, y) }
     }
 
     /** 设置压扁动画深度百分比 */
     fun setSquashDepth(@FloatRange(.0, 30.0) depth: Float) {
-        post { PetLibNative.nativeSetSquashDepth(ptr, depth) }
+        post { model.setSquashDepth(depth) }
     }
 
     /**
@@ -227,18 +289,14 @@ class PetController(
      */
     fun setGaze(target: Pair<Float, Float>?) {
         post {
-            if (target == null) {
-                PetLibNative.nativeSetGaze(ptr, 0f, 0f, false)
-            } else {
-                PetLibNative.nativeSetGaze(ptr, target.first, target.second, true)
-            }
+            model.setGaze(target?.let { Vec2(it.first, it.second) })
         }
     }
 
     /** 整体偏航目标角（弧度） */
     fun setModelYaw(yaw: Float) {
         yawTarget = yaw
-        post { PetLibNative.nativeSetYaw(ptr, yaw) }
+        post { model.setModelYaw(yaw) }
     }
 
     /**
@@ -248,22 +306,22 @@ class PetController(
     fun rotateYaw(delta: Float) {
         val next = yawTarget + delta
         yawTarget = next
-        post { PetLibNative.nativeSetYaw(ptr, next) }
+        post { model.setModelYaw(next) }
     }
 
     /** 回正：从当前姿态以最短路径转回默认偏航角 */
     fun recenterYaw() {
         post {
-            val current = PetLibNative.nativeGetYaw(ptr)
+            val current = model.modelYaw()
             val next = current + wrapPi(defaultYaw - current)
             yawTarget = next
-            PetLibNative.nativeSetYaw(ptr, next)
+            model.setModelYaw(next)
         }
     }
 
     /** 查询当前偏航角 */
     fun getModelYaw(onResult: (Float) -> Unit) {
-        post { onResult(PetLibNative.nativeGetYaw(ptr)) }
+        post { onResult(model.modelYaw()) }
     }
 
     /**
@@ -273,12 +331,12 @@ class PetController(
      * @param headFollow 播放期间头部是否追随注视输入
      */
     fun playAnimation(animation: PetAnimation, speed: Float = 1f, headFollow: Boolean = true) {
-        post { PetLibNative.nativePlayAnimation(ptr, animation.id, speed, headFollow) }
+        post { model.playAnimation(animation, speed, headFollow) }
     }
 
     /** 停止动画 */
     fun stopAnimation() {
-        post { PetLibNative.nativeStopAnimation(ptr) }
+        post { model.stopAnimation() }
     }
 
     /**
@@ -286,7 +344,7 @@ class PetController(
      * @param now 兼容保留；内部按帧间隔计时，不读取该值
      */
     fun squashTap(now: Float) {
-        post { PetLibNative.nativeSquashTap(ptr, now) }
+        post { model.squashTap(now) }
     }
 
     /**
@@ -294,14 +352,14 @@ class PetController(
      * @param now 兼容保留；内部按帧间隔计时，不读取该值
      */
     fun playSwing(now: Float) {
-        post { PetLibNative.nativePlaySwing(ptr, now) }
+        post { model.playSwing(now) }
     }
 
     /**
      * 播放点击反应动画，播放中重复调用时无效果
      */
     fun playInteract() {
-        post { PetLibNative.nativePlayInteract(ptr) }
+        post { model.playInteract() }
     }
 
     /**
@@ -311,7 +369,7 @@ class PetController(
      * @param onResult 命中结果回调，在渲染线程上执行
      */
     fun hitTest(x: Float, y: Float, onResult: (Boolean) -> Unit) {
-        post { onResult(PetLibNative.nativeHitTest(ptr, x, y)) }
+        post { onResult(model.hitTestCurrent(x, y)) }
     }
 
     /** 渲染循环控制 */
@@ -365,8 +423,6 @@ class PetController(
             surfaceRef.set(null)
             attachedSurface = null
             releaseGpuResources()
-            PetLibNative.nativeDestroy(ptr)
-            ptr = 0
             backBuffer = null
             frontBuffer = null
         }
@@ -374,8 +430,8 @@ class PetController(
     }
 
     private fun releaseGpuResources() {
-        if (useGpu && ptr != 0L) {
-            PetLibNative.nativeGlRelease(ptr)
+        if (useGpu) {
+            model.releaseGl()
         }
         glContext?.release()
         glContext = null
@@ -386,7 +442,7 @@ class PetController(
         if (released) return
 
         handler.post {
-            if (!released && ptr != 0L) block()
+            if (!released) block()
         }
     }
 
@@ -477,11 +533,12 @@ class PetController(
         try {
             var back = backBuffer
             if (back == null || back.bitmap.width != width || back.bitmap.height != height) {
-                back = FrameBuffer(createBitmap(width, height))
+                back = FrameBuffer(createBitmap(width, height), width, height)
                 backBuffer = back
             }
-            // 渲染直写位图像素，位图为预乘 RGBA，随 SRC 模式整幅覆写画布
-            PetLibNative.nativeRender(ptr, width, height, startedNanos / 1_000_000_000f, dt, back.bitmap)
+            // 引擎直写像素缓冲，位图为预乘 RGBA，随 SRC 模式整幅覆写画布
+            model.render(width, height, startedNanos / 1_000_000_000f, dt, back.pixels)
+            back.bitmap.copyPixelsFromBuffer(ByteBuffer.wrap(back.pixels))
             // 交换：刚完成的帧转为待提交，旧的前台缓冲留给下一轮光栅
             val previousFront = frontBuffer
             frontBuffer = back
@@ -489,7 +546,7 @@ class PetController(
             canvas.drawBitmap(back.bitmap, 0f, 0f, overwritePaint)
             surface.unlockCanvasAndPost(canvas)
         } catch (e: IllegalArgumentException) {
-            // 原生渲染失败或 surface 在锁画布与提交之间被废弃。先释放画布锁，
+            // 渲染失败或 surface 在锁画布与提交之间被废弃。先释放画布锁，
             // 单帧失败不得级联堵死后续帧，再按 surface 故障计数处理。
             try {
                 surface.unlockCanvasAndPost(canvas)
@@ -514,7 +571,7 @@ class PetController(
     private fun renderOneGlFrame(surface: Surface, width: Int, height: Int, dt: Float): Boolean {
         return try {
             val gl = glContext ?: PetGlContext.create(surface).also { glContext = it }
-            PetLibNative.nativeGlRender(ptr, width, height, dt)?.let { error ->
+            model.renderGl(width, height, dt)?.let { error ->
                 throw IllegalStateException(error)
             }
             check(gl.swapBuffers()) { "eglSwapBuffers failed" }
@@ -539,13 +596,15 @@ class PetController(
         }
     }
 
-    /** 帧缓冲：原生侧渲染结果直接落入位图像素 */
-    private class FrameBuffer(val bitmap: Bitmap)
+    /** 帧缓冲：引擎渲染结果落入像素缓冲，再原样拷入位图提交 */
+    private class FrameBuffer(val bitmap: Bitmap, width: Int, height: Int) {
+        val pixels = ByteArray(width * height * 4)
+    }
 
     companion object {
         /**
          * 创建控制器的容错版本
-         * @return 原生库不可用、初始化失败或皮肤非法时返回 null 而不是抛出
+         * @return 引擎初始化失败或皮肤非法时返回 null 而不是抛出
          */
         fun create(
             skin: ByteArray,
@@ -553,20 +612,21 @@ class PetController(
             defaultYaw: Float = 0f,
             useGpu: Boolean = false
         ): PetController? {
-            if (!PetLibNative.isAvailable()) {
-                Log.w(TAG, "Native library unavailable, pet preview disabled", PetLibNative.loadError())
-                return null
-            }
+            installEngineHooks(useGpu)
             return try {
                 PetController(skin, arm, defaultYaw, useGpu)
-            } catch (e: LinkageError) {
-                // loadLibrary 成功但首次调用解析 JNI 符号失败等边界情况
-                Log.w(TAG, "Native initialization failed, pet preview disabled", e)
-                null
             } catch (e: IllegalArgumentException) {
                 Log.w(TAG, "Skin rejected on creation, pet preview disabled", e)
                 null
             }
         }
+    }
+}
+
+/** 引擎宿主接线：解码器与 GPU 后端工厂全进程安装一次。 */
+internal fun installEngineHooks(useGpu: Boolean) {
+    PetEngine.decoder = AndroidImageDecoder
+    if (useGpu && PetEngine.glRendererFactory == null) {
+        PetEngine.glRendererFactory = com.movtery.petlib.engine.GlRendererFactory { PetGlRenderer.create() }
     }
 }

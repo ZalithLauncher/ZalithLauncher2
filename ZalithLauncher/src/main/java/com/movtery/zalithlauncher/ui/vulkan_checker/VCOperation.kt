@@ -18,8 +18,8 @@
 
 package com.movtery.zalithlauncher.ui.vulkan_checker
 
-import com.movtery.zalithlauncher.game.version.installed.Version
 import com.movtery.zalithlauncher.utils.device.VulkanCapabilities
+import com.movtery.zalithlauncher.utils.device.VulkanCheckRequest
 
 /**
  * Vulkan 检查器 UI 操作状态
@@ -30,14 +30,16 @@ sealed interface VCOperation {
     /**
      * Vulkan 检查提示对话框
      */
-    data class Tip(val version: Version): VCOperation
+    data class Tip(val request: VulkanCheckRequest): VCOperation
 
     /**
      * @param data 检查结果
-     * @param useTurnip 是否使用了 Turnip
+     * @param driverName 所选驱动名，使用系统驱动检测时为 null
+     * @param usedCustomDriver 检测结果是否来自所选驱动
      */
     data class Result(
         val data: VulkanCapabilities?,
-        val useTurnip: Boolean = false
+        val driverName: String? = null,
+        val usedCustomDriver: Boolean = false
     ): VCOperation
 }

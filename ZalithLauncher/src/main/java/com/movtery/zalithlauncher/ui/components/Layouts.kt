@@ -24,6 +24,7 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.padding
@@ -149,6 +150,7 @@ fun LittleTextLabel(
     color: Color = MaterialTheme.colorScheme.tertiary,
     contentColor: Color = MaterialTheme.colorScheme.onTertiary,
     shape: Shape = MaterialTheme.shapes.large,
+    contentPadding: PaddingValues = PaddingValues(horizontal = 4.dp, vertical = 2.dp),
     textStyle: TextStyle = MaterialTheme.typography.labelMedium
 ) {
     Surface(
@@ -160,7 +162,7 @@ fun LittleTextLabel(
         Text(
             modifier = Modifier
                 .let { if (singleLine) it.marquee() else it }
-                .padding(horizontal = 4.dp, vertical = 2.dp),
+                .padding(contentPadding),
             text = text,
             style = textStyle,
             maxLines = if (singleLine) 1 else Int.MAX_VALUE

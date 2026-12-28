@@ -471,6 +471,10 @@ void sdlBridgeSetPrimaryWindow(struct SDL_Window *window) {
     sSdlPrimaryWindow = window;
 }
 
+bool sdlBridgeIsRenderActive(void) {
+    return sSdlPrimaryWindow != NULL;
+}
+
 static void sdlTextInputMainThreadCallback(void *userdata) {
     void *handle = dlopen("libSDL3.so", RTLD_NOW);
     if (handle == NULL) return;
@@ -490,7 +494,7 @@ static void sdlTextInputMainThreadCallback(void *userdata) {
 JNIEXPORT jboolean JNICALL
 Java_com_movtery_zalithlauncher_game_sdl_SdlBridge_isSdlRenderActive(__attribute__((unused)) JNIEnv* env, __attribute__((unused)) jclass clazz) {
     // SDL 渲染路径以首个 SDL 窗口创建为标志；仅手柄子系统初始化 SDL（MC 26.2 挂 Controlify）时无窗口
-    return sSdlPrimaryWindow != NULL ? JNI_TRUE : JNI_FALSE;
+    return sdlBridgeIsRenderActive() ? JNI_TRUE : JNI_FALSE;
 }
 
 JNIEXPORT jboolean JNICALL

@@ -98,7 +98,7 @@ python script/validate_glb.py out\rig-export.glb
 
 ### 守门样例：五份参考剪辑
 
-Rust 门禁（下方 `cargo test` 命令）需要含 idle + interact 的守门样例。
+JVM 门禁（下方 `gradlew` 测试命令）需要含 idle + interact 的守门样例。
 参考剪辑不住在 blend 里，直接从 classic GLB 纯 Python 采样（与内置模型渲染逐位一致）：
 
 ```bat
@@ -107,7 +107,7 @@ rem classic GLB → JSON（5 条）
 python script/reference_clips.py "%REPO_ROOT%"
 rem 合并为 out/rig-export.glb
 python script/merge_channels.py "%REPO_ROOT%"
-cargo test --manifest-path "%REPO_ROOT%\PetLib\rust\Cargo.toml" --lib rig_tool
+gradlew :PetLib:testDebugUnitTest --tests "com.movtery.petlib.engine.PetModelTests"
 ```
 
 ### 皮肤纹理预览
@@ -166,7 +166,7 @@ Blender 的 glTF 导出器对"骨父级网格 + NLA 动画"的序列化与 PetLi
 | 文件 | 作用 |
 |------|------|
 | `rig.blend` | 纯骨架工作区（生成产物，入 git）：骨架 + 参考网格，零剪辑、60fps |
-| `script/build_rig.py` | 从 `../../rust/src/assets/classic-player.glb` 重建 rig.blend（自检：世界矩阵不变、顶点世界不变、立正对称、方向） |
+| `script/build_rig.py` | 从 `../../src/main/resources/com/movtery/petlib/model/classic-player.glb` 重建 rig.blend（自检：世界矩阵不变、顶点世界不变、立正对称、方向） |
 | `script/rebuild_actions.py` | 把 classic 参考剪辑逐帧重建进 rig.blend（魔改起点；用完删轨道） |
 | `script/export_base.py` | 基准 GLB：节点树/网格/静止 TRS |
 | `script/sample_clips.py` | 按名采样 rig.blend 的 NLA 轨道 → JSON（单动画出口） |

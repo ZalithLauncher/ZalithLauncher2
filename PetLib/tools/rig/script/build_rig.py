@@ -317,7 +317,7 @@ def check_orientation() -> None:
 def main() -> int:
     argv = sys.argv[sys.argv.index("--") + 1:]
     root = Path(argv[0]).resolve()
-    src = root / "PetLib/rust/src/assets/classic-player.glb"
+    src = root / "PetLib/src/main/resources/com/movtery/petlib/model/classic-player.glb"
     out = root / "PetLib/tools/rig/rig.blend"
 
     bpy.ops.wm.read_factory_settings(use_empty=True)

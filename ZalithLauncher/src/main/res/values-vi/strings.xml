@@ -736,7 +736,6 @@
     <string name="microphone_check_no_permissions">Chưa cấp quyền mic</string>
     <string name="game_menu_option_replacement_control">Đổi layout</string>
     <string name="account_change_skin_failed_to_import">Không lưu được file</string>
-    <string name="account_change_skin_invalid">Skin phải 64x32 hoặc 64x64</string>
     <string name="account_change_skin_uploading">Đang gửi skin</string>
     <string name="account_change_skin_failed_to_upload">(%d) Gửi skin thất bại</string>
     <string name="account_change_skin_update_local">Cập nhật skin</string>
@@ -1024,7 +1023,6 @@
     <string name="download_install_warning_mobile_data">Đang dùng mạng di động, tốn data đó.</string>
     <string name="game_vulkan_check_title">Kiểm tra Vulkan</string>
     <string name="game_vulkan_check_version">Vulkan: %s</string>
-    <string name="game_vulkan_check_turnip">Dùng Turnip: %s</string>
     <string name="game_vulkan_check_versions">Hỗ trợ theo phiên bản:</string>
     <string name="game_vulkan_check_profile_supp">Được hỗ trợ</string>
     <string name="game_vulkan_check_profile_unsupp">Không được hỗ trợ</string>

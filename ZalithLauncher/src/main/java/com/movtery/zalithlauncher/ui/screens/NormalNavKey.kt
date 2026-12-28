@@ -24,7 +24,6 @@ import com.movtery.zalithlauncher.game.download.addon.platform.PlatformClasses
 import com.movtery.zalithlauncher.game.versioninfo.MinecraftVersion
 import com.movtery.zalithlauncher.ui.AndroidStringText
 import com.movtery.zalithlauncher.ui.androidText
-import com.movtery.zalithlauncher.ui.screens.content.FirstLoginMenu
 import kotlinx.serialization.Contextual
 import kotlinx.serialization.Serializable
 
@@ -37,11 +36,18 @@ sealed interface NormalNavKey : TitledNavKey {
 
     /** 启动器主页屏幕 */
     @Serializable data object LauncherMain : NormalNavKey
-    /** 账号管理屏幕 */
-    @Serializable data class AccountManager(
-        val loginMenu: FirstLoginMenu = FirstLoginMenu.NONE
-    ) : NormalNavKey {
-        @Contextual override val title: AndroidStringText = androidText(R.string.page_title_account_list)
+    /** 账号管理嵌套子屏幕 */
+    @Serializable
+    sealed interface AccountManager : NormalNavKey {
+        @Serializable
+        data object AccountList : AccountManager {
+            @Contextual override val title: AndroidStringText = androidText(R.string.page_title_account_list)
+        }
+
+        @Serializable
+        data class Wardrobe(val accountId: String) : AccountManager {
+            @Contextual override val title: AndroidStringText = androidText(R.string.account_wardrobe)
+        }
     }
     /** Web屏幕 */
     @Serializable data class WebScreen(val url: String) : NormalNavKey

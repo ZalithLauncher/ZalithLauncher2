@@ -18,10 +18,10 @@
 
 package com.movtery.zalithlauncher.ui.screens.content
 
-import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -29,16 +29,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.MaterialExpressiveTheme
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
-import androidx.compose.material3.nonInteractiveScrollbar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,46 +39,51 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation3.runtime.entryProvider
 import com.movtery.zalithlauncher.R
 import com.movtery.zalithlauncher.context.COPY_LABEL_ACCOUNT_UUID
 import com.movtery.zalithlauncher.game.account.Account
 import com.movtery.zalithlauncher.game.account.AccountsManager
 import com.movtery.zalithlauncher.game.account.auth_server.data.AuthServer
-import com.movtery.zalithlauncher.game.account.isAuthServerAccount
 import com.movtery.zalithlauncher.game.account.isMicrosoftAccount
 import com.movtery.zalithlauncher.game.account.isMicrosoftLogging
-import com.movtery.zalithlauncher.game.account.wardrobe.toArmModel
-import com.movtery.zalithlauncher.game.account.yggdrasil.PlayerProfile
+import com.movtery.zalithlauncher.game.account.wardrobe.cape.AccountCapeStore
+import com.movtery.zalithlauncher.game.account.wardrobe.skin.AccountSkinStore
+import com.movtery.zalithlauncher.game.account.wardrobe.skin.ResolvedAccountSkin
+import com.movtery.zalithlauncher.game.account.wardrobe.skin.toArmModel
+import com.movtery.zalithlauncher.game.download.addon.platform.Platform
+import com.movtery.zalithlauncher.game.download.addon.platform.PlatformClasses
 import com.movtery.zalithlauncher.ui.AndroidStringText
 import com.movtery.zalithlauncher.ui.androidText
 import com.movtery.zalithlauncher.ui.base.BaseScreen
 import com.movtery.zalithlauncher.ui.components.AnimatedDirection
-import com.movtery.zalithlauncher.ui.components.BackgroundCard
 import com.movtery.zalithlauncher.ui.components.MarqueeText
 import com.movtery.zalithlauncher.ui.components.PetModelView
 import com.movtery.zalithlauncher.ui.components.ScalingActionButton
-import com.movtery.zalithlauncher.ui.components.ScalingLabel
 import com.movtery.zalithlauncher.ui.components.SimpleAlertDialog
 import com.movtery.zalithlauncher.ui.components.SimpleEditDialog
 import com.movtery.zalithlauncher.ui.components.SimpleListDialog
 import com.movtery.zalithlauncher.ui.components.SimpleListItem
 import com.movtery.zalithlauncher.ui.components.animated
 import com.movtery.zalithlauncher.ui.components.rememberAnimatedContext
+import com.movtery.zalithlauncher.ui.screens.NestedNavDisplay
+import com.movtery.zalithlauncher.ui.screens.NestedNavKey
 import com.movtery.zalithlauncher.ui.screens.NormalNavKey
-import com.movtery.zalithlauncher.ui.screens.content.elements.AccountItem
+import com.movtery.zalithlauncher.ui.screens.TitledNavKey
+import com.movtery.zalithlauncher.ui.screens.content.account.AccountList
+import com.movtery.zalithlauncher.ui.screens.content.account.WardrobeCabinet
+import com.movtery.zalithlauncher.ui.screens.content.account.WardrobeCapeUiState
+import com.movtery.zalithlauncher.ui.screens.content.account.WardrobeContent
+import com.movtery.zalithlauncher.ui.screens.content.account.WardrobeShellUiState
+import com.movtery.zalithlauncher.ui.screens.content.account.WardrobeSkinUiState
 import com.movtery.zalithlauncher.ui.screens.content.elements.AccountOperation
-import com.movtery.zalithlauncher.ui.screens.content.elements.AccountSkinOperation
-import com.movtery.zalithlauncher.ui.screens.content.elements.ChangeSkinDialog
 import com.movtery.zalithlauncher.ui.screens.content.elements.LocalLoginDialog
 import com.movtery.zalithlauncher.ui.screens.content.elements.LocalLoginOperation
 import com.movtery.zalithlauncher.ui.screens.content.elements.LoginMenuDialog
@@ -98,15 +96,22 @@ import com.movtery.zalithlauncher.ui.screens.content.elements.OtherAccountRelogi
 import com.movtery.zalithlauncher.ui.screens.content.elements.OtherLoginOperation
 import com.movtery.zalithlauncher.ui.screens.content.elements.OtherServerLoginDialog
 import com.movtery.zalithlauncher.ui.screens.content.elements.ServerOperation
+import com.movtery.zalithlauncher.ui.screens.navigateTo
+import com.movtery.zalithlauncher.ui.screens.onBack
+import com.movtery.zalithlauncher.ui.screens.rememberTransitionSpec
 import com.movtery.zalithlauncher.utils.copyText
+import com.movtery.zalithlauncher.utils.logging.Logger
 import com.movtery.zalithlauncher.viewmodel.AccountManageIntent
 import com.movtery.zalithlauncher.viewmodel.AccountManageViewModel
 import com.movtery.zalithlauncher.viewmodel.ErrorViewModel
 import com.movtery.zalithlauncher.viewmodel.EventViewModel
-import com.movtery.zalithlauncher.viewmodel.LocalBackgroundViewModel
 import com.movtery.zalithlauncher.viewmodel.ScreenBackStackViewModel
+import com.movtery.zalithlauncher.viewmodel.WardrobeEvent
+import com.movtery.zalithlauncher.viewmodel.WardrobeViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+
+private const val TAG = "AccountManageScreen"
 
 /**
  * 封装账号界面 UI 交互的回调函数
@@ -151,7 +156,7 @@ enum class FirstLoginMenu {
  */
 @Composable
 fun AccountManageScreen(
-    key: NormalNavKey.AccountManager,
+    key: NestedNavKey.AccountManager,
     backStackViewModel: ScreenBackStackViewModel,
     backToMainScreen: () -> Unit,
     openLink: (url: String) -> Unit,
@@ -159,6 +164,9 @@ fun AccountManageScreen(
     eventViewModel: EventViewModel
 ) {
     val viewModel: AccountManageViewModel = hiltViewModel { factory: AccountManageViewModel.Factory ->
+        factory.create(eventViewModel, submitError)
+    }
+    val wardrobeViewModel: WardrobeViewModel = hiltViewModel { factory: WardrobeViewModel.Factory ->
         factory.create(eventViewModel, submitError)
     }
 
@@ -201,10 +209,13 @@ fun AccountManageScreen(
         currentKey = backStackViewModel.mainScreen.currentKey
     ) { isVisible ->
         AccountManageContent(
+            key = key,
+            backStackViewModel = backStackViewModel,
             isVisible = isVisible,
             loginUiState = loginUiState,
             profileUiState = profileUiState,
             operationUiState = operationUiState,
+            wardrobeViewModel = wardrobeViewModel,
             actions = actions
         )
     }
@@ -215,39 +226,105 @@ fun AccountManageScreen(
  */
 @Composable
 private fun AccountManageContent(
+    key: NestedNavKey.AccountManager,
+    backStackViewModel: ScreenBackStackViewModel,
     isVisible: Boolean,
     loginUiState: AccountManageViewModel.LoginUiState,
     profileUiState: AccountManageViewModel.ProfileUiState,
     operationUiState: AccountManageViewModel.OperationUiState,
-    actions: AccountActions,
+    wardrobeViewModel: WardrobeViewModel,
+    actions: AccountActions
 ) {
-    Row(
-        modifier = Modifier.fillMaxSize()
-    ) {
-        ActionsLayout(
-            isVisible = isVisible,
-            modifier = Modifier
-                .fillMaxHeight()
-                .padding(all = 12.dp)
-                .weight(3f),
-            currentAccount = profileUiState.currentAccount,
-            actions = actions
-        )
+    val contentKey = key.backStack.lastOrNull()
+    val wardrobeShellState by wardrobeViewModel.shellUiState.collectAsStateWithLifecycle()
+    val wardrobeSkinState by wardrobeViewModel.skins.uiState.collectAsStateWithLifecycle()
+    val wardrobeCapeState by wardrobeViewModel.capes.uiState.collectAsStateWithLifecycle()
+    val wardrobeMode = contentKey is NormalNavKey.AccountManager.Wardrobe
+    val activeShellState = wardrobeShellState.takeIf { wardrobeMode }
+    val activeSkinState = wardrobeSkinState.takeIf { wardrobeMode }
+    val activeCapeState = wardrobeCapeState.takeIf { wardrobeMode }
 
-        AccountsLayout(
-            isVisible = isVisible,
-            modifier = Modifier
-                .fillMaxHeight()
-                .padding(top = 12.dp, end = 12.dp, bottom = 12.dp)
-                .weight(7f),
-            accounts = profileUiState.accounts,
-            currentAccount = profileUiState.currentAccount,
-            accountOperation = operationUiState.accountOp,
-            accountSkinOperation = operationUiState.accountSkinOp,
-            accountSkinDialogState = operationUiState.accountSkinDialogState,
-            accountCapes = profileUiState.accountCapeOpMap,
-            actions = actions
+    // 跨域事件：凭据不可恢复时进入微软重新登录流程
+    LaunchedEffect(wardrobeViewModel, actions) {
+        wardrobeViewModel.events.collect { event ->
+            when (event) {
+                is WardrobeEvent.ReloginRequired ->
+                    actions.onIntent(
+                        AccountManageIntent.UpdateAccountOp(AccountOperation.OnRelogin(event.account))
+                    )
+            }
+        }
+    }
+
+    val openProjectPage = { projectId: String, platform: Platform ->
+        backStackViewModel.mainScreen.removeAndNavigateTo(
+            NestedNavKey.AddonInfo::class,
+            NestedNavKey.AddonInfo(platform, projectId, PlatformClasses.MOD)
         )
+    }
+
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val wide = maxWidth >= 600.dp
+        if (wide) {
+            Row(modifier = Modifier.fillMaxSize()) {
+                ActionsLayout(
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .padding(all = 12.dp)
+                        .weight(3f),
+                    isVisible = isVisible,
+                    currentAccount = profileUiState.currentAccount,
+                    shellState = activeShellState,
+                    skinState = activeSkinState,
+                    capeState = activeCapeState,
+                    onApplyWardrobe = wardrobeViewModel::applyCurrentSelection,
+                    actions = actions
+                )
+                AccountNavigation(
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .weight(7f),
+                    key = key,
+                    mainScreenKey = backStackViewModel.mainScreen.currentKey,
+                    onExit = { onBack(backStackViewModel.mainScreen.backStack) },
+                    profileUiState = profileUiState,
+                    wardrobeViewModel = wardrobeViewModel,
+                    shellState = wardrobeShellState,
+                    onOpenProjectPage = openProjectPage,
+                    actions = actions
+                )
+            }
+        } else {
+            Column(modifier = Modifier.fillMaxSize()) {
+                ActionsLayout(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(all = 12.dp)
+                        .weight(2f),
+                    isVisible = isVisible,
+                    currentAccount = profileUiState.currentAccount,
+                    shellState = activeShellState,
+                    skinState = activeSkinState,
+                    capeState = activeCapeState,
+                    onApplyWardrobe = wardrobeViewModel::applyCurrentSelection,
+                    actions = actions
+                )
+                AccountNavigation(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 12.dp)
+                        .weight(3f),
+                    key = key,
+                    mainScreenKey = backStackViewModel.mainScreen.currentKey,
+                    onExit = { onBack(backStackViewModel.mainScreen.backStack) },
+                    profileUiState = profileUiState,
+                    wardrobeViewModel = wardrobeViewModel,
+                    shellState = wardrobeShellState,
+                    onOpenProjectPage = openProjectPage,
+                    actions = actions
+                )
+            }
+        }
     }
 
     LoginMenuOperation(loginUiState.menuOp, actions, profileUiState.authServers)
@@ -255,6 +332,7 @@ private fun AccountManageContent(
     LocalLoginOperation(loginUiState.localOp, actions)
     OtherLoginOperation(loginUiState.otherOp, actions)
     ServerTypeOperation(operationUiState.serverOp, actions)
+    AccountOperation(operationUiState.accountOp, actions)
 }
 
 /**
@@ -265,53 +343,147 @@ private fun ActionsLayout(
     isVisible: Boolean,
     modifier: Modifier = Modifier,
     currentAccount: Account?,
+    shellState: WardrobeShellUiState?,
+    skinState: WardrobeSkinUiState?,
+    capeState: WardrobeCapeUiState?,
+    onApplyWardrobe: () -> Unit,
     actions: AccountActions
 ) {
     val ctx = rememberAnimatedContext(isVisible = isVisible)
+    val context = LocalContext.current
+    val account = shellState?.account ?: currentAccount
+    val refreshWardrobe by AccountsManager.refreshWardrobe.collectAsStateWithLifecycle()
+    val accountSkin by produceState<ResolvedAccountSkin?>(null, account, refreshWardrobe) {
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                account?.let(AccountSkinStore::currentSkin)
+            }.onFailure {
+                Logger.error(TAG, "Failed to resolve the account skin", it)
+            }.getOrNull()
+        }
+    }
 
     Column(
         modifier = modifier
             .animated(ctx, from = AnimatedDirection.Left)
             .fillMaxHeight()
     ) {
-        //玩家模型预览
-        val refreshWardrobe by AccountsManager.refreshWardrobe.collectAsStateWithLifecycle()
-        val armModel = currentAccount?.skinModelType?.toArmModel()
-        val skinStamp = currentAccount?.getSkinFile()?.lastModified()
-        val capeStamp = currentAccount?.getCapeFile()?.lastModified()
-        val skinBytes by produceState<ByteArray?>(
-            null, currentAccount, refreshWardrobe, skinStamp, armModel
-        ) {
-            value = withContext(Dispatchers.IO) {
-                currentAccount?.getSkinFile()?.takeIf { it.exists() }
-                    ?.inputStream()?.use { it.readBytes() }
+        val previewBytes = shellState?.preview?.bytes
+        val previewFile = shellState?.preview?.file
+        val previewAsset = shellState?.preview?.assetPath
+
+        val skinStamp = previewFile?.lastModified()
+        var skinBytes by remember { mutableStateOf<ByteArray?>(null) }
+        LaunchedEffect(previewBytes, previewFile, previewAsset, accountSkin, skinStamp) {
+            skinBytes = withContext(Dispatchers.IO) {
+                when {
+                    previewBytes != null -> previewBytes
+                    previewAsset != null -> context.assets.open(previewAsset).use { it.readBytes() }
+                    previewFile?.isFile == true -> previewFile.readBytes()
+                    else -> accountSkin?.bytes
+                }
             }
         }
-        val capeBytes by produceState<ByteArray?>(null, currentAccount, refreshWardrobe, capeStamp) {
-            value = withContext(Dispatchers.IO) {
-                currentAccount?.getCapeFile()?.takeIf { it.exists() }
-                    ?.inputStream()?.use { it.readBytes() }
+
+        val previewShowCape = shellState?.preview?.showCape != false
+        val previewCapeFile = shellState?.preview?.capeFile
+        var capeBytes by remember { mutableStateOf<ByteArray?>(null) }
+        LaunchedEffect(account, refreshWardrobe, previewShowCape, previewCapeFile) {
+            capeBytes = withContext(Dispatchers.IO) {
+                when {
+                    !previewShowCape -> null
+                    previewCapeFile != null -> previewCapeFile.takeIf { it.isFile }?.readBytes()
+                    else -> account?.let {
+                        runCatching { AccountCapeStore.currentCape(it)?.bytes }
+                            .onFailure { e -> Logger.error(TAG, "Failed to resolve the account cape", e) }
+                            .getOrNull()
+                    }
+                }
             }
         }
-        PetModelView(
+
+        Box(
             modifier = Modifier
                 .weight(1f)
-                .fillMaxWidth(),
-            skin = skinBytes,
-            cape = capeBytes,
-            arm = armModel,
-            yaw = Math.toRadians(35.0).toFloat()
-        )
-
-        //添加账号
-        ScalingActionButton(
-            modifier = Modifier
-                .fillMaxWidth(),
-            onClick = {
-                actions.onIntent(AccountManageIntent.UpdateLoginMenuOp(LoginMenuOperation.Login))
-            }
+                .fillMaxWidth()
         ) {
-            MarqueeText(text = stringResource(R.string.account_add_new_account))
+            val armModel = if (shellState != null) {
+                shellState.preview.model.toArmModel()
+            } else {
+                accountSkin?.model?.toArmModel()
+            }
+
+            val previewYaw = if (
+                shellState?.cabinet == WardrobeCabinet.CAPE &&
+                capeState?.selectedCapeSlot != null
+            ) {
+                // 首次选中披风槽后转到背后左斜侧身
+                Math.toRadians(215.0).toFloat()
+            } else {
+                // 切换回皮肤库页面时重置视角
+                Math.toRadians(35.0).toFloat()
+            }
+
+            PetModelView(
+                modifier = Modifier.fillMaxSize(),
+                skin = skinBytes,
+                cape = capeBytes,
+                arm = armModel,
+                yaw = previewYaw,
+                nameTag = if (shellState != null) account?.username else null,
+                nameTagClearance = shellState != null
+            )
+        }
+
+        AnimatedContent(
+            targetState = shellState == null,
+            modifier = Modifier.fillMaxWidth(),
+            label = "AccountWardrobeAction"
+        ) { accountMode ->
+            if (accountMode) { // “添加账号”
+                ScalingActionButton(
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = {
+                        actions.onIntent(AccountManageIntent.UpdateLoginMenuOp(LoginMenuOperation.Login))
+                    }
+                ) {
+                    MarqueeText(text = stringResource(R.string.account_add_new_account))
+                }
+            } else if (shellState != null) { // “应用”
+                ScalingActionButton(
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = when (shellState.cabinet) {
+                        // 当前皮肤槽是否可以应用
+                        WardrobeCabinet.SKIN -> {
+                            skinState?.selectedSlotAllowed == true &&
+                                    skinState.selectedSlot?.inUse == false
+                        }
+                        // 当前披风槽是否可以应用
+                        WardrobeCabinet.CAPE -> {
+                            capeState?.selectedCapeAllowed == true &&
+                                    capeState.selectedCapeSlot?.inUse == false
+                        }
+                    } && skinState?.applying != true && capeState?.applying != true,
+                    onClick = onApplyWardrobe
+                ) {
+                    val isApplying = (skinState?.applying == true || capeState?.applying == true) &&
+                            account?.isMicrosoftAccount() == true
+                    AnimatedContent(
+                        targetState = isApplying,
+                        label = "WardrobeApplyProgress"
+                    ) { applying ->
+                        if (applying) {
+                            LinearProgressIndicator(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp)
+                            )
+                        } else {
+                            MarqueeText(text = stringResource(R.string.generic_apply))
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -649,152 +821,95 @@ private fun ServerTypeOperation(
  * 账号列表组件
  */
 @Composable
-private fun AccountsLayout(
-    isVisible: Boolean,
+private fun AccountNavigation(
+    key: NestedNavKey.AccountManager,
+    mainScreenKey: TitledNavKey?,
+    onExit: () -> Unit,
     modifier: Modifier = Modifier,
-    accounts: List<Account>,
-    currentAccount: Account?,
-    accountOperation: AccountOperation,
-    accountSkinOperation: AccountSkinOperation,
-    accountSkinDialogState: AccountManageViewModel.AccountSkinDialogState,
-    accountCapes: Map<String, List<PlayerProfile.Cape>>,
+    profileUiState: AccountManageViewModel.ProfileUiState,
+    wardrobeViewModel: WardrobeViewModel,
+    shellState: WardrobeShellUiState,
+    onOpenProjectPage: (projectId: String, platform: Platform) -> Unit,
     actions: AccountActions
 ) {
-    val ctx = rememberAnimatedContext(isVisible = isVisible)
     val context = LocalContext.current
+    val backStack = key.backStack
+    val stackTopKey = backStack.lastOrNull()
+    LaunchedEffect(stackTopKey) {
+        key.currentKey = stackTopKey
+    }
+    LaunchedEffect(stackTopKey, profileUiState.accounts) {
+        val wardrobe = stackTopKey as? NormalNavKey.AccountManager.Wardrobe ?: return@LaunchedEffect
+        val target = profileUiState.accounts.firstOrNull { it.uniqueUUID == wardrobe.accountId }
+        if (target == null) {
+            backStack.removeLastOrNull()
+        } else if (wardrobeViewModel.wardrobeTarget.value?.uniqueUUID != target.uniqueUUID) {
+            // 进程恢复等场景下导航键先于状态存在，以导航键回填目标账号
+            wardrobeViewModel.openWardrobe(target)
+        }
+    }
 
-    AccountOperation(accountOperation, actions)
+    if (backStack.isEmpty()) {
+        Box(modifier)
+        return
+    }
 
-    AccountSkinOperation(
-        accountSkinOperation = accountSkinOperation,
-        skinDialogState = accountSkinDialogState,
-        accountCapes = accountCapes,
-        actions = actions
-    )
-
-    BackgroundCard(
-        modifier = modifier.animated(ctx),
-        shape = MaterialTheme.shapes.extraLarge
-    ) {
-        if (accounts.isNotEmpty()) {
-            val scrollState = rememberLazyListState()
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .nonInteractiveScrollbar(
-                        state = scrollState.scrollIndicatorState!!,
-                        orientation = Orientation.Vertical,
-                    )
-                    .clip(MaterialTheme.shapes.extraLarge),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                state = scrollState,
-            ) {
-                items(accounts, key = { it.uniqueUUID }) { account ->
-                    AccountItem(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 6.dp),
-                        currentAccount = currentAccount,
-                        account = account,
+    NestedNavDisplay(
+        ownerKey = key,
+        backStack = backStack,
+        modifier = modifier,
+        onBack = {
+            if (backStack.size > 1) backStack.removeLastOrNull() else onExit()
+        },
+        transitionSpec = rememberTransitionSpec(),
+        popTransitionSpec = rememberTransitionSpec(),
+        entryProvider = entryProvider {
+            entry<NormalNavKey.AccountManager.AccountList> { childKey ->
+                BaseScreen(
+                    Triple(key, mainScreenKey, false),
+                    Triple(childKey, stackTopKey, false)
+                ) { contentVisible ->
+                    AccountList(
+                        modifier = Modifier.fillMaxSize(),
+                        isVisible = contentVisible,
+                        accounts = profileUiState.accounts,
+                        currentAccount = profileUiState.currentAccount,
                         onSelected = { AccountsManager.setCurrentAccount(it) },
-                        openChangeSkinDialog = {
-                            if (!account.isAuthServerAccount()) {
-                                actions.onIntent(
-                                    AccountManageIntent.UpdateAccountSkinOp(
-                                        AccountSkinOperation.ChangeSkin(account)
-                                    )
-                                )
-                            }
+                        onOpenWardrobe = { account ->
+                            wardrobeViewModel.openWardrobe(account)
+                            backStack.navigateTo(NormalNavKey.AccountManager.Wardrobe(account.uniqueUUID))
                         },
-                        onRefreshClick = {
-                            actions.onIntent(
-                                AccountManageIntent.RefreshAccount(
-                                    account
-                                )
-                            )
+                        onRefresh = { account ->
+                            actions.onIntent(AccountManageIntent.RefreshAccount(account))
                         },
-                        onCopyUUID = {
+                        onCopyUuid = { account ->
                             copyText(COPY_LABEL_ACCOUNT_UUID, account.profileId, context, true)
                         },
-                        onDeleteClick = {
+                        onDelete = { account ->
                             actions.onIntent(
-                                AccountManageIntent.UpdateAccountOp(
-                                    AccountOperation.Delete(account)
-                                )
+                                AccountManageIntent.UpdateAccountOp(AccountOperation.Delete(account))
                             )
                         }
                     )
                 }
             }
-        } else {
-            Box(modifier = Modifier.fillMaxSize()) {
-                ScalingLabel(
-                    modifier = Modifier.align(Alignment.Center),
-                    text = stringResource(R.string.account_no_account)
-                )
+            entry<NormalNavKey.AccountManager.Wardrobe> { childKey ->
+                BaseScreen(
+                    Triple(key, mainScreenKey, false),
+                    Triple(childKey, stackTopKey, false)
+                ) { contentVisible ->
+                    if (shellState.account != null) {
+                        WardrobeContent(
+                            modifier = Modifier.fillMaxSize(),
+                            isVisible = contentVisible,
+                            viewModel = wardrobeViewModel,
+                            onOpenProjectPage = onOpenProjectPage
+                        )
+                    }
+                }
             }
         }
-    }
-}
-
-/**
- * 账号皮肤操作逻辑处理
- */
-@Composable
-private fun AccountSkinOperation(
-    accountSkinOperation: AccountSkinOperation,
-    skinDialogState: AccountManageViewModel.AccountSkinDialogState,
-    accountCapes: Map<String, List<PlayerProfile.Cape>>,
-    actions: AccountActions
-) {
-    when (accountSkinOperation) {
-        is AccountSkinOperation.None -> {}
-        is AccountSkinOperation.ChangeSkin -> {
-            val account = accountSkinOperation.account
-            ChangeSkinDialog(
-                account = account,
-                availableCapes = accountCapes[account.uniqueUUID],
-                skinState = skinDialogState.pendingSkinData,
-                onSkinStateChange = { skinState ->
-                    actions.onIntent(
-                        AccountManageIntent.UpdatePendingSkinData(
-                            skinState
-                        )
-                    )
-                },
-                capeState = skinDialogState.pendingCapeData,
-                onCapeStateChange = { capeState ->
-                    actions.onIntent(
-                        AccountManageIntent.UpdatePendingCapeData(
-                            capeState
-                        )
-                    )
-                },
-                isImportingSkin = skinDialogState.importingSkin,
-                onSkinPicked = { uri ->
-                    actions.onIntent(
-                        AccountManageIntent.OnSkinPicked(uri)
-                    )
-                },
-                onDismissRequest = {
-                    actions.onIntent(AccountManageIntent.ResetAccountSkinDialogState)
-                    actions.onIntent(AccountManageIntent.UpdateAccountSkinOp(AccountSkinOperation.None))
-                },
-                onResetSkin = {
-                    actions.onIntent(AccountManageIntent.ResetSkin(account))
-                },
-                onFetchCapes = {
-                    actions.onIntent(AccountManageIntent.FetchMicrosoftCapes(account))
-                },
-                onApplySkin = { file, model ->
-                    actions.onIntent(AccountManageIntent.ApplySkin(account, file, model))
-                },
-                onApplyCape = { cape ->
-                    actions.onIntent(AccountManageIntent.ApplyMicrosoftCape(account, cape))
-                }
-            )
-        }
-    }
+    )
 }
 
 /**
@@ -868,31 +983,5 @@ private fun AccountOperation(
         }
 
         is AccountOperation.None -> {}
-    }
-}
-
-@Preview(showBackground = true, widthDp = 800, heightDp = 480)
-@Composable
-private fun AccountManageContentPreview() {
-    CompositionLocalProvider(LocalBackgroundViewModel provides null) {
-        MaterialExpressiveTheme {
-            Surface {
-                AccountManageContent(
-                    isVisible = true,
-                    loginUiState = AccountManageViewModel.LoginUiState(),
-                    profileUiState = AccountManageViewModel.ProfileUiState(),
-                    operationUiState = AccountManageViewModel.OperationUiState(),
-                    actions = AccountActions(
-                        onIntent = {},
-                        openLink = {},
-                        backToMainScreen = {},
-                        navigateToWeb = {},
-                        checkIfInWebScreen = { false },
-                        formatError = { AndroidStringText.Text("") },
-                        submitError = {},
-                    )
-                )
-            }
-        }
     }
 }

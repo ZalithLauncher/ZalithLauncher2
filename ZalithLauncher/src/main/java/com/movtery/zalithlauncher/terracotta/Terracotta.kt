@@ -18,10 +18,10 @@
 
 package com.movtery.zalithlauncher.terracotta
 
+import android.content.Context
 import com.google.gson.JsonParseException
 import com.google.gson.reflect.TypeToken
 import com.movtery.zalithlauncher.coroutine.MutableTransitionStateFlow
-import com.movtery.zalithlauncher.path.PathManager
 import com.movtery.zalithlauncher.utils.logging.Logger
 import com.movtery.zalithlauncher.viewmodel.EventViewModel
 import kotlinx.coroutines.CoroutineScope
@@ -68,16 +68,14 @@ object Terracotta {
     private val stateRef = AtomicReference<TerracottaState.Ready?>(null)
 
     fun initialize(
+        context: Context,
         lifecycleScope: CoroutineScope,
         eventViewModel: EventViewModel
     ) {
         if (initialized) return
         this.eventViewModel = eventViewModel
 
-        metadata = TerracottaAndroidAPI.initialize(
-            PathManager.DIR_TERRACOTTA.absolutePath,
-            PathManager.FILE_TERRACOTTA_LOG.absolutePath
-        ) {
+        metadata = TerracottaAndroidAPI.initialize(context.applicationContext) {
             eventViewModel.sendEvent(EventViewModel.Event.Terracotta.RequestVPN)
             lifecycleScope.startNotificationJob()
         }
@@ -135,8 +133,7 @@ object Terracotta {
         return TerracottaAndroidAPI.parseRoomCode(room)
     }
 
-    fun getMetadata(): TerracottaAndroidAPI.Metadata =
-        metadata ?: TerracottaAndroidAPI.Metadata("unknown", 0, "unknown")
+    fun getMetadata(): TerracottaAndroidAPI.Metadata? = metadata
 
     fun collectLogs(): String? {
         if (!initialized) return null

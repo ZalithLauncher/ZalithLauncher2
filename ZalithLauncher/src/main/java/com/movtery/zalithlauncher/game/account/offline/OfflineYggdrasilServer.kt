@@ -20,7 +20,9 @@ package com.movtery.zalithlauncher.game.account.offline
 
 import com.movtery.zalithlauncher.BuildKeys
 import com.movtery.zalithlauncher.game.account.Account
-import com.movtery.zalithlauncher.game.account.wardrobe.SkinModelType
+import com.movtery.zalithlauncher.game.account.wardrobe.cape.AccountCapeStore
+import com.movtery.zalithlauncher.game.account.wardrobe.skin.AccountSkinStore
+import com.movtery.zalithlauncher.game.account.wardrobe.skin.SkinModelType
 import com.movtery.zalithlauncher.utils.logging.Logger
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
@@ -42,14 +44,6 @@ import io.ktor.server.routing.RoutingContext
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.runBlocking
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.buildJsonArray
-import kotlinx.serialization.json.buildJsonObject
-import org.jackhuang.hmcl.util.DigestUtils
 import java.security.KeyPair
 import java.security.KeyPairGenerator
 import java.security.PublicKey
@@ -58,6 +52,13 @@ import java.util.Base64
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
 
 private const val TAG = "OfflineYggdrasil"
 
@@ -169,25 +170,41 @@ class OfflineYggdrasilServer(
      * @param account 离线账号对象
      */
     fun addCharacter(account: Account) {
-        val skinFile = account.getSkinFile()
-
-        val skinBytes = skinFile.takeIf { it.exists() }?.readBytes()
-        val skinHash = skinBytes?.let { DigestUtils.digestToString("SHA-256", it) }
+        val skin = runCatching {
+            AccountSkinStore.currentSkin(account, allowOwnOnlineFallback = true)
+        }.onFailure { e ->
+            Logger.error(TAG, "Failed to resolve the account skin: ${account.username}", e)
+        }.getOrNull()
+        val cape = runCatching {
+            AccountCapeStore.currentCape(account)
+        }.onFailure { e ->
+            Logger.error(TAG, "Failed to resolve the account cape: ${account.username}", e)
+        }.getOrNull()
 
         val character = Character(
             uuid = account.profileId.replace("-", ""),
             name = account.username,
-            skin = LoadedSkin(
-                skinHash = skinHash,
-                skinBytes = skinBytes,
-                model = account.skinModelType
-            )
+            skin = if (skin == null && cape == null) {
+                null
+            } else {
+                LoadedSkin(
+                    skinHash = skin?.hash,
+                    skinBytes = skin?.bytes,
+                    model = skin?.model ?: SkinModelType.NONE,
+                    capeHash = cape?.hash,
+                    capeBytes = cape?.bytes
+                )
+            }
         )
 
         charactersByUuid[character.uuid.lowercase()] = character
         charactersByName[character.name.lowercase()] = character
 
-        Logger.info(TAG, "Added character ${character.name} (${character.uuid}), skin hash = ${character.skin?.skinHash}")
+        Logger.info(
+            TAG,
+            "Added character ${character.name} (${character.uuid}), " +
+                "skin hash = ${character.skin?.skinHash}, cape hash = ${character.skin?.capeHash}"
+        )
     }
 
 

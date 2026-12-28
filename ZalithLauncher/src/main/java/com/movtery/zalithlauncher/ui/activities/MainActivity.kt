@@ -31,6 +31,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
@@ -51,7 +52,6 @@ import com.movtery.zalithlauncher.game.control.ControlManager
 import com.movtery.zalithlauncher.game.path.getVersionsHome
 import com.movtery.zalithlauncher.game.plugin.PluginLoader
 import com.movtery.zalithlauncher.game.renderer.Renderers
-import com.movtery.zalithlauncher.game.version.installed.Version
 import com.movtery.zalithlauncher.game.version.installed.VersionsManager
 import com.movtery.zalithlauncher.notification.NotificationManager
 import com.movtery.zalithlauncher.path.PathManager
@@ -63,15 +63,18 @@ import com.movtery.zalithlauncher.ui.androidText
 import com.movtery.zalithlauncher.ui.base.BaseAppCompatActivity
 import com.movtery.zalithlauncher.ui.base.ObserveFullScreenSetting
 import com.movtery.zalithlauncher.ui.buildAppendedText
+import com.movtery.zalithlauncher.ui.components.LocalFileRevisions
 import com.movtery.zalithlauncher.ui.components.SimpleAlertDialog
 import com.movtery.zalithlauncher.ui.guide.GuideKeys
 import com.movtery.zalithlauncher.ui.guide.GuideProgress
 import com.movtery.zalithlauncher.ui.guide.NextTipLabel
 import com.movtery.zalithlauncher.ui.guide.rememberAppGuides
+import com.movtery.zalithlauncher.ui.resolveAndroidString
 import com.movtery.zalithlauncher.ui.screens.NestedNavKey
 import com.movtery.zalithlauncher.ui.screens.NormalNavKey
 import com.movtery.zalithlauncher.ui.screens.content.elements.Background
 import com.movtery.zalithlauncher.ui.screens.content.elements.LaunchGameOperation
+import com.movtery.zalithlauncher.ui.screens.content.elements.TextInputRequestDialog
 import com.movtery.zalithlauncher.ui.screens.content.elements.TitleTaskFlowDialog
 import com.movtery.zalithlauncher.ui.screens.content.navigateToLogView
 import com.movtery.zalithlauncher.ui.screens.content.navigateToWeb
@@ -84,14 +87,13 @@ import com.movtery.zalithlauncher.ui.theme.festivals.FestivalEffects
 import com.movtery.zalithlauncher.ui.theme.festivals.FestivalTapObserver
 import com.movtery.zalithlauncher.ui.theme.showThemed
 import com.movtery.zalithlauncher.ui.toAndroidString
-import com.movtery.zalithlauncher.ui.vulkan_checker.VCOperation
 import com.movtery.zalithlauncher.ui.vulkan_checker.VulkanChecker
 import com.movtery.zalithlauncher.upgrade.TooFrequentOperationException
 import com.movtery.zalithlauncher.upgrade.UpgradePrefs
 import com.movtery.zalithlauncher.utils.compareLangTag
 import com.movtery.zalithlauncher.utils.copyText
+import com.movtery.zalithlauncher.utils.device.VulkanCheckRequest
 import com.movtery.zalithlauncher.utils.festival.getTodayFestivals
-import com.movtery.zalithlauncher.ui.components.LocalFileRevisions
 import com.movtery.zalithlauncher.utils.file.shareFile
 import com.movtery.zalithlauncher.utils.isChinese
 import com.movtery.zalithlauncher.utils.logging.Logger
@@ -111,18 +113,17 @@ import com.movtery.zalithlauncher.viewmodel.ModifyVersionViewModel
 import com.movtery.zalithlauncher.viewmodel.ModpackConfirmUseMobileDataOperation
 import com.movtery.zalithlauncher.viewmodel.ModpackImportOperation
 import com.movtery.zalithlauncher.viewmodel.ModpackImportViewModel
-import com.movtery.zalithlauncher.viewmodel.ModpackVersionNameOperation
 import com.movtery.zalithlauncher.viewmodel.ScreenBackStackViewModel
 import com.movtery.zalithlauncher.viewmodel.SponsorsDialog
 import com.movtery.zalithlauncher.viewmodel.SponsorsViewModel
 import com.movtery.zalithlauncher.viewmodel.VulkanCheckerViewModel
 import dagger.hilt.android.AndroidEntryPoint
+import java.io.File
+import java.util.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
-import java.util.Locale
 
 private const val TAG = "MainActivity"
 
@@ -304,7 +305,7 @@ class MainActivity : BaseAppCompatActivity() {
                         }
                     }
                     is EventViewModel.Event.VulkanCheck -> {
-                        checkVulkan(event.version)
+                        checkVulkan(event.request)
                     }
                     is EventViewModel.Event.ShowToast -> {
                         Toast.makeText(
@@ -382,7 +383,8 @@ class MainActivity : BaseAppCompatActivity() {
                         },
                         toAccountManageScreen = { menu ->
                             screenBackStackModel.mainScreen.navigateTo(
-                                screenKey = NormalNavKey.AccountManager(menu)
+                                screenKey = NestedNavKey.AccountManager(menu),
+                                useClassEquality = true
                             )
                         },
                         toVersionManageScreen = {
@@ -402,18 +404,31 @@ class MainActivity : BaseAppCompatActivity() {
                         }
                     )
 
-                    //启动游戏流程展示
-                    val launchFlow by launchGameViewModel.launchFlow.collectAsStateWithLifecycle()
-                    val flow = launchFlow
-                    if (flow != null) {
-                        val launchTasks by flow.tasksFlow.collectAsStateWithLifecycle()
-                        TitleTaskFlowDialog(
-                            title = stringResource(R.string.main_launch_game),
-                            tasks = launchTasks,
-                            onCancel = {
-                                launchGameViewModel.cancel()
+                    val registeredFlows by TaskSystem.taskFlowsFlow.collectAsStateWithLifecycle()
+                    registeredFlows.forEach { registeredFlow ->
+                        key(registeredFlow.id) {
+                            val hidden by registeredFlow.hidden.collectAsStateWithLifecycle()
+                            if (!hidden) {
+                                val flowTasks by registeredFlow.tasksFlow.collectAsStateWithLifecycle()
+                                val flowLogOutput = registeredFlow.logOutput?.collectAsStateWithLifecycle()?.value
+                                TitleTaskFlowDialog(
+                                    title = resolveAndroidString(registeredFlow.title).text,
+                                    tasks = flowTasks,
+                                    onCancel = {
+                                        registeredFlow.onCancel()
+                                    },
+                                    onHide = if (registeredFlow.hideable) {
+                                        { TaskSystem.setFlowHidden(registeredFlow.id, true) }
+                                    } else null,
+                                    logOutput = flowLogOutput
+                                )
                             }
-                        )
+                        }
+                    }
+
+                    val textInputRequest by TaskSystem.textInputRequest.collectAsStateWithLifecycle()
+                    textInputRequest?.let { request ->
+                        TextInputRequestDialog(request)
                     }
                 }
 
@@ -438,24 +453,6 @@ class MainActivity : BaseAppCompatActivity() {
                 ModpackImportOperation(
                     operation = modpackImportViewModel.importOperation,
                     changeOperation = { modpackImportViewModel.importOperation = it },
-                    importer = modpackImportViewModel.importer,
-                    onCancel = {
-                        modpackImportViewModel.cancel()
-                        lifecycleScope.launch {
-                            keepScreen(false)
-                        }
-                    }
-                )
-
-                //用户确认版本名称 操作流程
-                ModpackVersionNameOperation(
-                    operation = modpackImportViewModel.versionNameOperation,
-                    onConfirmVersionName = { name ->
-                        modpackImportViewModel.confirmVersionName(name)
-                    },
-                    onCancel = {
-                        modpackImportViewModel.cancel()
-                    }
                 )
 
                 //用户确认使用移动网络 操作流程
@@ -530,14 +527,10 @@ class MainActivity : BaseAppCompatActivity() {
                 ModifyVersionOperation(
                     operation = modifyVersionViewModel.installOperation,
                     changeOperation = { modifyVersionViewModel.installOperation = it },
-                    installer = modifyVersionViewModel.installer,
                     onModify = { payload ->
                         modifyVersionViewModel.modify(this@MainActivity, payload)
                         //任务开始执行，立刻返回主界面，不停留在可能失效的版本设置屏幕
                         screenBackStackModel.mainScreen.clearWith(NormalNavKey.LauncherMain)
-                    },
-                    onCancel = {
-                        modifyVersionViewModel.cancel()
                     }
                 )
 
@@ -547,9 +540,9 @@ class MainActivity : BaseAppCompatActivity() {
                     onChange = {
                         vulkanCheckerViewModel.changeOperation(it)
                     },
-                    startCheck = { version ->
+                    startCheck = { request ->
                         eventViewModel.sendEvent(
-                            EventViewModel.Event.VulkanCheck(version)
+                            EventViewModel.Event.VulkanCheck(request)
                         )
                     },
                     confirmResult = {
@@ -592,10 +585,9 @@ class MainActivity : BaseAppCompatActivity() {
     /**
      * 检查设备 Vulkan 支持情况
      */
-    private suspend fun checkVulkan(version: Version) {
+    private suspend fun checkVulkan(request: VulkanCheckRequest) {
         withContext(Dispatchers.Main) {
-            val (result, useTurnip) = vulkanCheckerViewModel.check(version)
-            vulkanCheckerViewModel.changeOperation(VCOperation.Result(result, useTurnip))
+            vulkanCheckerViewModel.changeOperation(vulkanCheckerViewModel.check(request))
         }
     }
 

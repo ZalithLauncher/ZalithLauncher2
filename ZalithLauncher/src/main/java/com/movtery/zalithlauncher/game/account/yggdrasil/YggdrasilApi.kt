@@ -18,27 +18,30 @@
 
 package com.movtery.zalithlauncher.game.account.yggdrasil
 
+import com.movtery.zalithlauncher.game.account.AccountLoginException
+import com.movtery.zalithlauncher.game.account.LoginError
 import com.movtery.zalithlauncher.game.account.LoginStage
 import com.movtery.zalithlauncher.game.account.toAccountLoginException
-import com.movtery.zalithlauncher.game.account.wardrobe.SkinModelType
-import com.movtery.zalithlauncher.game.download.engine.BatchDownloader
-import com.movtery.zalithlauncher.game.version.download.DownloadTask
+import com.movtery.zalithlauncher.game.account.wardrobe.skin.SkinModelType
 import com.movtery.zalithlauncher.path.GLOBAL_CLIENT
-import com.movtery.zalithlauncher.path.PathManager
 import com.movtery.zalithlauncher.utils.logging.Logger
 import com.movtery.zalithlauncher.utils.network.safeBodyAsJson
 import com.movtery.zalithlauncher.utils.network.withRetry
-import io.ktor.client.plugins.*
-import io.ktor.client.request.*
-import io.ktor.client.request.forms.*
-import io.ktor.http.*
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import io.ktor.client.plugins.ResponseException
+import io.ktor.client.request.forms.formData
+import io.ktor.client.request.forms.submitFormWithBinaryData
+import io.ktor.client.request.get
+import io.ktor.client.request.header
+import io.ktor.client.request.headers
+import io.ktor.client.request.request
+import io.ktor.client.request.setBody
+import io.ktor.http.Headers
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
+import io.ktor.http.HttpStatusCode
+import java.io.File
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import org.apache.commons.io.FileUtils
-import java.io.File
-import java.util.concurrent.TimeUnit
 
 private const val TAG = "YggdrasilApi"
 
@@ -67,6 +70,24 @@ suspend fun uploadSkin(
             }
         ) {
             method = HttpMethod.Post
+            headers {
+                append(HttpHeaders.Authorization, "Bearer $accessToken")
+            }
+        }
+    }
+}
+
+/**
+ * 重置当前使用的皮肤
+ */
+suspend fun resetSkin(
+    apiUrl: String,
+    accessToken: String,
+    maxRetries: Int = 1
+) {
+    withRetry(logTag = "YggdrasilApi.resetSkin", maxRetries = maxRetries) {
+        GLOBAL_CLIENT.request("$apiUrl/minecraft/profile/skins/active") {
+            method = HttpMethod.Delete
             headers {
                 append(HttpHeaders.Authorization, "Bearer $accessToken")
             }
@@ -131,63 +152,25 @@ suspend fun getPlayerProfile(
 }.getOrThrow()
 
 /**
- * 缓存玩家的所有披风图片文件
- */
-suspend fun cacheAllCapes(
-    profile: PlayerProfile,
-    maxThreads: Int = 6
-) = runCatching {
-    withContext(Dispatchers.IO) {
-        val tasks = profile.capes.mapNotNull { cape ->
-            val file = cape.getFile(PathManager.DIR_ACCOUNT_CAPE)
-            if (file.exists()) {
-                if (file.lastModified() + TimeUnit.DAYS.toMillis(7) < System.currentTimeMillis()) {
-                    //超过一周，更新一次缓存
-                    FileUtils.deleteQuietly(file)
-                } else {
-                    return@mapNotNull null
-                }
-            }
-            DownloadTask(
-                urls = listOf(cape.url),
-                verifyIntegrity = false,
-                targetFile = file
-            )
-        }
-
-        if (tasks.isNotEmpty()) {
-            BatchDownloader(
-                requests = tasks.map { it.toRequest() },
-                maxConnections = maxThreads,
-                retryRounds = 0
-            ).run()
-        }
-    }
-}.onFailure { e ->
-    if (e is ResponseException) {
-        throw e.toAccountLoginException(LoginStage.MINECRAFT_PROFILE)
-    }
-}.getOrThrow()
-
-/**
  * 执行需要授权的操作，如果遇到未授权（HTTP 401），会调用刷新授权的回调
  */
-suspend fun executeWithAuthorization(
-    block: suspend () -> Unit,
+suspend fun <T> executeWithAuthorization(
+    block: suspend () -> T,
     onRefreshRequest: suspend () -> Unit
-) {
-    var refreshed = false
-    while (true) {
-        try {
-            block()
-            break
-        } catch (e: ResponseException) {
-            if (e.response.status == HttpStatusCode.Unauthorized) {
-                if (refreshed) throw e //已经刷新过，还是遇到这个问题就抛出异常
-                onRefreshRequest()
-                refreshed = true
-                continue
-            } else throw e
+): T {
+    try {
+        return block()
+    } catch (e: Exception) {
+        val unauthorized = when (e) {
+            is ResponseException -> e.response.status == HttpStatusCode.Unauthorized
+            is AccountLoginException -> (e.error as? LoginError.Api)?.let {
+                it.stage == LoginStage.MINECRAFT_PROFILE && it.httpStatus == HttpStatusCode.Unauthorized.value
+            } == true
+            else -> false
         }
+        if (!unauthorized) throw e
     }
+
+    onRefreshRequest()
+    return block()
 }

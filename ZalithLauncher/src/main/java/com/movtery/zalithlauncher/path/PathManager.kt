@@ -23,8 +23,8 @@ import android.os.Environment
 import android.util.Log
 import com.movtery.zalithlauncher.game.launch.LogName
 import com.movtery.zalithlauncher.utils.file.ensureDirectorySilently
-import org.apache.commons.io.FileUtils
 import java.io.File
+import org.apache.commons.io.FileUtils
 
 private const val TAG = "PathManager"
 
@@ -38,8 +38,11 @@ class PathManager {
 
         lateinit var DIR_GAME: File
         lateinit var DIR_DATA_BASES: File
+        @Deprecated("已弃用的旧的账号皮肤存储路径")
         lateinit var DIR_ACCOUNT_SKIN: File
+        @Deprecated("已弃用的旧的账号披风存储路径")
         lateinit var DIR_ACCOUNT_CAPE: File
+        lateinit var DIR_ACCOUNT_WARDROBE: File
         lateinit var DIR_MULTIRT: File
         lateinit var DIR_JNA: File
         lateinit var DIR_COMPONENTS: File
@@ -78,6 +81,7 @@ class PathManager {
             DIR_GAME = File(DIR_FILES_PRIVATE, "games")
             DIR_ACCOUNT_SKIN = File(DIR_GAME, "account_skins")
             DIR_ACCOUNT_CAPE = File(DIR_GAME, "account_capes")
+            DIR_ACCOUNT_WARDROBE = File(DIR_GAME, "account_wardrobe")
             DIR_MULTIRT = File(DIR_GAME, "runtimes")
             DIR_JNA = File(DIR_GAME, "jna_dir")
             DIR_COMPONENTS = File(DIR_FILES_PRIVATE, "components")
@@ -100,7 +104,7 @@ class PathManager {
             FILE_SETTINGS = File(DIR_FILES_PRIVATE, "settings.json")
             FILE_MINECRAFT_VERSIONS = File(DIR_GAME, "minecraft_versions.json")
             FILE_LAUNCHER_BACKGROUND = File(DIR_BACKGROUND, "background01.file")
-            FILE_TERRACOTTA_LOG = File(DIR_FILES_EXTERNAL, "terracotta.log")
+            FILE_TERRACOTTA_LOG = File(DIR_TERRACOTTA, "application.log")
             FILE_SPONSORS_CACHE = File(DIR_CACHE, "monthly_sponsors.json")
 
             createDirs()
@@ -132,7 +136,7 @@ class PathManager {
 
         private fun createDirs() {
             listOfNotNull(
-                DIR_RUNTIME_MOD, DIR_GAME, DIR_ACCOUNT_SKIN, DIR_ACCOUNT_CAPE, DIR_MULTIRT,
+                DIR_RUNTIME_MOD, DIR_GAME, DIR_ACCOUNT_WARDROBE, DIR_MULTIRT,
                 DIR_JNA, DIR_COMPONENTS, DIR_MOUSE_POINTER, DIR_BACKGROUND,
                 DIR_CACHE_GAME_DOWNLOADER, DIR_CACHE_MODPACK_DOWNLOADER, DIR_CACHE_MODPACK_EXPORTER,
                 DIR_CACHE_SAVE_EXPORTER, DIR_CACHE_MOD_UPDATER, DIR_CACHE_APP_ICON, DIR_CACHE_HOME_PAGE,

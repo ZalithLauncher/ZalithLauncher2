@@ -415,7 +415,7 @@ private fun OrderedChoiceConfigItem(state: ConfigEntryState, position: CardPosit
     // 按值字符串记住列表实例，避免重组时重建 ReorderableColumn 的拖动状态
     val orderedValue = state.value.asString()
     val orderedOptions = remember(orderedValue) {
-        orderedValue.split(',').mapNotNull(options::get)
+        orderedValue.split(',').mapNotNull(options::get).distinct()
     }
 
     DialogItemLayout(position) {

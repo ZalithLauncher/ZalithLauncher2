@@ -26,7 +26,9 @@ import java.io.Serializable
 @Suppress("DEPRECATION")
 fun <T : Parcelable> Bundle.getParcelableSafely(key: String?, clazz: Class<T>): T? {
     return when {
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> getParcelable(key, clazz)
+        // Android 13 的带类型重载存在缺陷 (b/232589966)
+        // Creator 被缓存后再次读取会崩溃，仅 Android 14 起启用
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE -> getParcelable(key, clazz)
         else -> getParcelable(key)
     }
 }

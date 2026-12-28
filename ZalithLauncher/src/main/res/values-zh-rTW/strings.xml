@@ -17,6 +17,7 @@
     <string name="generic_setting">設定</string>
     <string name="generic_expand">展開</string>
     <string name="generic_collapse">收合</string>
+    <string name="generic_hide">隱藏</string>
     <string name="generic_main_menu">主選單</string>
     <string name="generic_download">下載</string>
     <string name="generic_done">完成</string>
@@ -54,6 +55,7 @@
     <string name="generic_no_matching_items">沒有符合條件的項目</string>
     <string name="generic_follow_system">跟隨系統</string>
     <string name="generic_edit">編輯</string>
+    <string name="generic_apply">套用</string>
     <string name="generic_view">檢視</string>
     <string name="generic_plugin">外掛</string>
     <string name="generic_help">說明</string>
@@ -172,6 +174,7 @@
     <string name="main_launch_game">啟動遊戲</string>
     <string name="launch_check_environment">檢查遊戲環境</string>
     <string name="main_task_menu">任務選單</string>
+    <string name="task_flow_another_task_running">正在執行另一個任務，請等待其結束後再試</string>
     <!--  下載  -->
     <string name="download_category_game">遊戲</string>
     <string name="download_category_modpack">模組包</string>
@@ -416,7 +419,9 @@
     <string name="game_vulkan_check_title">Vulkan 檢測</string>
     <string name="game_vulkan_check_text">檢查您的裝置是否支援使用 Vulkan 執行 Minecraft 26.2+，結果僅供參考</string>
     <string name="game_vulkan_check_version">Vulkan 版本：%s</string>
-    <string name="game_vulkan_check_turnip">使用 Turnip：%s</string>
+    <string name="game_vulkan_check_driver">驅動：%s</string>
+    <string name="game_vulkan_check_driver_system">系統驅動</string>
+    <string name="game_vulkan_check_driver_fallback">所選驅動 %s 未生效</string>
     <string name="game_vulkan_check_versions">各版本支援情況：</string>
     <string name="game_vulkan_check_profile_supp">支援</string>
     <string name="game_vulkan_check_profile_unsupp">不支援</string>
@@ -487,11 +492,32 @@
     <string name="account_label_password">填寫密碼</string>
     <string name="account_change_skin">更換皮膚</string>
     <string name="account_wardrobe">衣櫥</string>
+    <string name="wardrobe_skin_library">皮膚庫</string>
+    <string name="wardrobe_default_library">預設皮膚庫</string>
+    <string name="wardrobe_online_library">線上皮膚庫</string>
+    <string name="wardrobe_hd_requires_offline">微軟帳號並不支援使用高畫質皮膚，這是官方的硬性要求。</string>
+    <string name="wardrobe_hd_warning_title">高畫質材質警告</string>
+    <string name="wardrobe_hd_warning_message">原版 Minecraft 無法正常顯示高畫質皮膚與披風，進入遊戲後可能出現顯示錯誤。若要在遊戲中正常使用，請為對應遊戲版本安裝高畫質材質支援模組，如 CustomSkinLoader（萬用皮膚補丁，部分版本也可使用 OptiFine）。</string>
+    <string name="wardrobe_hd_warning_get_mod">取得 CustomSkinLoader：</string>
+    <string name="wardrobe_cabinet_skins">皮膚</string>
+    <string name="wardrobe_cabinet_capes">披風</string>
+    <string name="wardrobe_cape_library">微軟帳號披風</string>
+    <string name="wardrobe_auth_cape_library">認證伺服器披風</string>
+    <string name="wardrobe_cape_not_owned">目前微軟帳號未擁有此披風。</string>
+    <string name="wardrobe_cape_update_toast">披風已更新，若無變化，請過段時間重新整理帳號</string>
+    <string name="account_cape_sync_account">正在同步 %1$s 的皮膚與披風（%2$d/%3$d）</string>
+    <string name="wardrobe_add_skin">新增皮膚</string>
+    <string name="wardrobe_delete_title">刪除皮膚？</string>
+    <string name="wardrobe_delete_message">此皮膚將從共享皮膚庫中移除。</string>
+    <string name="wardrobe_delete_offline_accounts">以下離線帳號也將被重設為未指定：</string>
+    <string name="wardrobe_duplicate">衣櫥中已存在該皮膚。</string>
+    <string name="wardrobe_apply_failed">套用皮膚失敗</string>
+    <string name="wardrobe_remote_applied_mirror_failed">遠端皮膚已更新，但本地鏡像同步失敗。請重新整理以對帳。</string>
     <string name="account_change_skin_arm_style">手臂樣式</string>
     <string name="account_change_skin_arm_wide">粗手臂</string>
     <string name="account_change_skin_arm_slim">細手臂</string>
     <string name="account_change_skin_failed_to_import">無法快取目標檔案</string>
-    <string name="account_change_skin_invalid">皮膚像素尺寸無效，應為 64x32 像素或 64x64 像素</string>
+    <string name="account_change_skin_invalid">皮膚圖片無效，請使用寬度不低於 64 像素、比例為 1:1 或 2:1 的 PNG，支援同比例 HD 解析度</string>
     <string name="account_change_skin_uploading">上傳皮膚檔案中</string>
     <string name="account_change_skin_failed_to_upload">(%d) 上傳皮膚檔案失敗</string>
     <string name="account_change_skin_update_local">更新本地皮膚</string>
@@ -640,6 +666,7 @@
     <string name="versions_manage_category_modloader">可安裝模組</string>
     <string name="versions_manage_pin">置頂</string>
     <string name="versions_manage_install_exists">此名稱的版本已存在！</string>
+    <string name="versions_manage_install_target_occupied">該名稱正在被正在進行的安裝任務使用！</string>
     <string name="versions_modify_version">修改版本</string>
     <string name="versions_modify_start">開始修改</string>
     <string name="versions_modify_select_mc">選擇 Minecraft 版本</string>
@@ -1160,6 +1187,8 @@
     <string name="servers_list_failed_to_connect">無法連線至伺服器</string>
     <string name="servers_list_undefined">未定義</string>
     <string name="servers_list_players_full">已滿員</string>
+    <string name="servers_list_old_version">舊版本</string>
+    <string name="servers_list_incompatible_version">版本不相容（%1$s）</string>
     <string name="servers_list_add_server">新增伺服器</string>
     <string name="servers_list_add_server_name">伺服器名稱</string>
     <string name="servers_list_add_server_default_name">Minecraft 伺服器</string>

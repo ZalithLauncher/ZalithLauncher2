@@ -1,10 +1,10 @@
 package net.burningtnt.terracotta;
 
+import android.content.Context;
 import android.net.VpnService;
 import android.os.ParcelFileDescriptor;
 import android.util.Log;
 
-import androidx.annotation.Keep;
 import androidx.annotation.Nullable;
 
 import java.io.BufferedReader;
@@ -55,7 +55,6 @@ import java.util.concurrent.atomic.AtomicLong;
  *
  * <p>A RuntimeException will be thrown if an error occured in native level.</p>
  */
-@Keep
 public final class TerracottaAndroidAPI {
     /**
      * <p>Callback for receiving VpnService Requests</p>
@@ -101,7 +100,7 @@ public final class TerracottaAndroidAPI {
 
         private final String easyTierVersion;
 
-        public Metadata(String terracottaVersion, long terracottaCompileTime, String easyTierVersion) {
+        private Metadata(String terracottaVersion, long terracottaCompileTime, String easyTierVersion) {
             this.terracottaVersion = terracottaVersion;
             this.terracottaCompileTime = terracottaCompileTime;
             this.easyTierVersion = easyTierVersion;
@@ -166,26 +165,18 @@ public final class TerracottaAndroidAPI {
     /**
      * <p>Initialize the Terracotta Android.</p>
      *
-     * @param root The root directory where Terracotta runs.
-     * @param logFile The log file written by Terracotta.
+     * @param context  An Android context object.
      * @param callback A callback to handle VpnService for EasyTier. See {@link VpnServiceCallback} for more information.
      */
-    public static synchronized Metadata initialize(String root, String logFile, VpnServiceCallback callback) {
-        Objects.requireNonNull(root, "root");
-        Objects.requireNonNull(logFile, "logFile");
+    public static synchronized Metadata initialize(Context context, VpnServiceCallback callback) {
+        Objects.requireNonNull(context, "context");
         Objects.requireNonNull(callback, "callback");
-
-        if (root.isEmpty()) {
-            throw new IllegalArgumentException("The path {root} cannot be an empty string.");
-        }
-
-        if (logFile.isEmpty()) {
-            throw new IllegalArgumentException("The path {logFile} cannot be an empty string.");
-        }
 
         if (runtimeContext != null) {
             throw new IllegalStateException("Terracotta Android has already started.");
         }
+
+        File root = new File(context.getFilesDir(), "net.burningtnt.terracotta");
 
         File base = new File(root, "rs");
         base.mkdirs();
@@ -196,7 +187,7 @@ public final class TerracottaAndroidAPI {
         RandomAccessFile logging;
         int fd;
         try {
-            logging = new RandomAccessFile(new File(logFile), "rw");
+            logging = new RandomAccessFile(new File(root, "application.log"), "rw");
             fd = ParcelFileDescriptor.dup(logging.getFD()).detachFd();
         } catch (IOException e) {
             throw new RuntimeException(e);
@@ -395,7 +386,6 @@ public final class TerracottaAndroidAPI {
     private static final long FD_PENDING = ((long) Integer.MAX_VALUE) + 1;
     private static final long FD_REJECT = FD_PENDING + 1;
 
-    @Keep
     @SuppressWarnings("unused") // Native callback
     private static int onVpnServiceStateChanged(byte ip1, byte ip2, byte ip3, byte ip4, short network_length, String cidr) throws UnknownHostException {
         if (pendingRequest != null) {
@@ -445,6 +435,7 @@ public final class TerracottaAndroidAPI {
             if (value == FD_PENDING) {
                 if (System.currentTimeMillis() - timestamp >= 30000) {
                     Log.wtf("TerracottaAndroidAPI", "VpnService Request hasn't been fulfilled in 30s.");
+                    pendingRequest = null;
                     throw new IllegalStateException();
                 }
                 Thread.yield();
@@ -468,33 +459,23 @@ public final class TerracottaAndroidAPI {
         }
     }
 
-    @Keep
     private static native int start0(String baseDir, int loggingFD);
 
-    @Keep
     private static native String getState0();
 
-    @Keep
     private static native void setWaiting0();
 
-    @Keep
     private static native void setScanning0(String room, String player, String extraNodes);
 
-    @Keep
     private static native boolean setGuesting0(String room, String player, String extraNodes);
 
-    @Keep
     private static native int verifyRoomCode0(String room);
 
-    @Keep
     private static native String getMetadata0();
 
-    @Keep
     private static native long prepareExportLogs0();
 
-    @Keep
     private static native void finishExportLogs0(long pointer);
 
-    @Keep
     private static native void panic0();
 }

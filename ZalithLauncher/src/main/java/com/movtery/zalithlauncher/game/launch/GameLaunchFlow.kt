@@ -22,11 +22,13 @@ import android.content.Context
 import com.movtery.zalithlauncher.R
 import com.movtery.zalithlauncher.coroutine.Task
 import com.movtery.zalithlauncher.coroutine.TaskFlowExecutor
-import com.movtery.zalithlauncher.coroutine.TitledTask
+import com.movtery.zalithlauncher.coroutine.TaskFlowRegistration
+import com.movtery.zalithlauncher.coroutine.TaskFlowType
 import com.movtery.zalithlauncher.coroutine.addTask
 import com.movtery.zalithlauncher.coroutine.buildPhase
 import com.movtery.zalithlauncher.game.account.Account
 import com.movtery.zalithlauncher.game.account.AccountsManager
+import com.movtery.zalithlauncher.game.account.authServerName
 import com.movtery.zalithlauncher.game.account.auth_server.AuthServerHelper
 import com.movtery.zalithlauncher.game.account.isLocalAccount
 import com.movtery.zalithlauncher.game.account.isMicrosoftAccount
@@ -55,13 +57,13 @@ import com.movtery.zalithlauncher.game.versioninfo.models.GameManifest
 import com.movtery.zalithlauncher.ui.activities.runGame
 import com.movtery.zalithlauncher.ui.androidText
 import com.movtery.zalithlauncher.utils.GSON
+import com.movtery.zalithlauncher.utils.device.VulkanCheckRequest
 import com.movtery.zalithlauncher.utils.network.isNetworkAvailable
 import com.movtery.zalithlauncher.utils.string.getMessageOrToString
 import com.movtery.zalithlauncher.viewmodel.ErrorViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.StateFlow
 
 /** 账号凭据已被服务端拒绝 */
 private class LaunchReloginRequired(
@@ -82,8 +84,15 @@ private class LaunchRendererDeclined : RuntimeException("Launch declined at rend
  * 游戏启动器
  */
 class GameLaunchFlow(scope: CoroutineScope) {
-    private val taskExecutor = TaskFlowExecutor(scope)
-    val tasksFlow: StateFlow<List<TitledTask>> = taskExecutor.tasksFlow
+    private val taskExecutor = TaskFlowExecutor(
+        scope = scope,
+        registration = TaskFlowRegistration(
+            type = TaskFlowType.GAME_LAUNCH,
+            title = androidText(R.string.main_launch_game),
+            hideable = false,
+            onCancel = { cancel() }
+        )
+    )
 
     /**
      * 启动游戏
@@ -98,7 +107,7 @@ class GameLaunchFlow(scope: CoroutineScope) {
         version: Version,
         skipAccountRefresh: Boolean = false,
         exitActivity: () -> Unit,
-        ensureVulkanSupported: suspend (Version) -> Boolean = { true },
+        ensureVulkanSupported: suspend (String?, VulkanCheckRequest) -> Boolean = { _, _ -> true },
         onRendererUnsupported: suspend (RendererInterface, Version) -> Boolean = { _, _ -> true },
         onRendererDeclined: () -> Unit = {},
         onReloginRequired: (Account) -> Unit = {},
@@ -106,6 +115,7 @@ class GameLaunchFlow(scope: CoroutineScope) {
         isRunning: () -> Unit = {},
         onComplete: () -> Unit,
         onError: (ErrorViewModel.ThrowableMessage) -> Unit,
+        onCancelled: () -> Unit = {},
     ) {
         if (taskExecutor.isRunning()) {
             //正在启动中，阻止这次启动请求
@@ -113,7 +123,11 @@ class GameLaunchFlow(scope: CoroutineScope) {
             return
         }
 
-        val account = AccountsManager.currentAccountFlow.value ?: return
+        // 没有账号可用，无法启动游戏，按取消处理以释放启动流程状态
+        val account = AccountsManager.currentAccountFlow.value ?: run {
+            onCancelled()
+            return
+        }
         var errorReported = false
         val handleError: (ErrorViewModel.ThrowableMessage) -> Unit = { message ->
             if (!errorReported) {
@@ -153,6 +167,7 @@ class GameLaunchFlow(scope: CoroutineScope) {
                     )
                 }
             },
+            onCancel = onCancelled,
         )
     }
 
@@ -169,7 +184,7 @@ class GameLaunchFlow(scope: CoroutineScope) {
         account: Account,
         skipAccountRefresh: Boolean,
         exitActivity: () -> Unit,
-        ensureVulkanSupported: suspend (Version) -> Boolean,
+        ensureVulkanSupported: suspend (String?, VulkanCheckRequest) -> Boolean,
         onRendererUnsupported: suspend (RendererInterface, Version) -> Boolean,
         onError: (ErrorViewModel.ThrowableMessage) -> Unit
     ): TaskFlowExecutor.TaskPhase {
@@ -292,7 +307,7 @@ class GameLaunchFlow(scope: CoroutineScope) {
         task.updateMessage(androidText(R.string.account_logging_in, account.username))
         val helper = AuthServerHelper(
             baseUrl = account.otherBaseUrl!!,
-            serverName = account.accountType!!,
+            serverName = account.authServerName!!,
             email = account.otherAccount!!,
             password = account.otherPassword!!
         )
@@ -347,14 +362,21 @@ class GameLaunchFlow(scope: CoroutineScope) {
      */
     private suspend fun checkRendererSupport(
         version: Version,
-        ensureVulkanSupported: suspend (Version) -> Boolean,
+        ensureVulkanSupported: suspend (String?, VulkanCheckRequest) -> Boolean,
         onRendererUnsupported: suspend (RendererInterface, Version) -> Boolean
     ) {
         val renderer = Renderers.setCurrentRenderer(version.getRenderer())
-        val mcVer = version.getVersionInfo()?.minecraftVersion ?: version.getVersionName()
+        val minecraftVersion = version.getVersionInfo()?.minecraftVersion
+        val mcVer = minecraftVersion ?: version.getVersionName()
 
         // 设备完全支持 Vulkan 时，游戏走 Vulkan 后端渲染，跳过渲染器的版本支持检查
-        if (version.hasVulkanBackend() && ensureVulkanSupported(version)) return
+        if (version.hasVulkanBackend()) {
+            val request = VulkanCheckRequest(
+                driverId = version.getDriver(),
+                useCustomDriver = !version.isZinkPreferSystemDriverEnabled()
+            )
+            if (ensureVulkanSupported(minecraftVersion, request)) return
+        }
 
         val loaded = loadRenderer(renderer, version)
         // FPE 支持可来自 SFPEW 兼容层，也可来自检测到的 FPE 模拟模组

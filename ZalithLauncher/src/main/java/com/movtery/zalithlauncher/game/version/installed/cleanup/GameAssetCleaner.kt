@@ -21,7 +21,8 @@ package com.movtery.zalithlauncher.game.version.installed.cleanup
 import com.movtery.zalithlauncher.R
 import com.movtery.zalithlauncher.coroutine.Task
 import com.movtery.zalithlauncher.coroutine.TaskFlowExecutor
-import com.movtery.zalithlauncher.coroutine.TitledTask
+import com.movtery.zalithlauncher.coroutine.TaskFlowRegistration
+import com.movtery.zalithlauncher.coroutine.TaskFlowType
 import com.movtery.zalithlauncher.coroutine.addTask
 import com.movtery.zalithlauncher.coroutine.buildPhase
 import com.movtery.zalithlauncher.game.path.getAssetsHome
@@ -32,19 +33,24 @@ import com.movtery.zalithlauncher.ui.androidText
 import com.movtery.zalithlauncher.utils.file.collectFiles
 import com.movtery.zalithlauncher.utils.file.findRedundantFiles
 import com.movtery.zalithlauncher.utils.file.formatFileSize
+import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
 import org.apache.commons.io.FileUtils
-import java.io.File
 
 class GameAssetCleaner(
     scope: CoroutineScope
 ) {
-    private val taskExecutor = TaskFlowExecutor(scope)
-    val tasksFlow: StateFlow<List<TitledTask>> = taskExecutor.tasksFlow
+    private val taskExecutor = TaskFlowExecutor(
+        scope = scope,
+        registration = TaskFlowRegistration(
+            type = TaskFlowType.ASSET_CLEANUP,
+            title = androidText(R.string.versions_manage_cleanup),
+            onCancel = { cancel() }
+        )
+    )
 
     /**
      * 基础下载器
@@ -90,7 +96,8 @@ class GameAssetCleaner(
     fun start(
         isRunning: () -> Unit = {},
         onEnd: (count: Int, size: String) -> Unit,
-        onThrowable: (Throwable) -> Unit
+        onThrowable: (Throwable) -> Unit,
+        onCancelled: () -> Unit = {}
     ) {
         if (taskExecutor.isRunning()) {
             //正在清理中，阻止这次清理请求
@@ -106,7 +113,8 @@ class GameAssetCleaner(
             onComplete = {
                 onEnd(cleanedFileCount, formatFileSize(cleanedSize))
             },
-            onError = onThrowable
+            onError = onThrowable,
+            onCancel = onCancelled
         )
     }
 

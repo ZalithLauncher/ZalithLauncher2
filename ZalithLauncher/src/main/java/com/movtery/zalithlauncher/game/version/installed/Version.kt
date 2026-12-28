@@ -141,6 +141,8 @@ class Version(
      */
     fun getVersionName(): String = versionName
 
+    override fun toString(): String = getVersionPath().absolutePath
+
     /**
      * @return 启动器版本标识文件夹
      */

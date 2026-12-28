@@ -18,7 +18,8 @@
 #define OP_MS 0b11111100000000000000000000000000
 #define BL_OP 0b10010100000000000000000000000000
 #define BL_IM 0b00000011111111111111111111111111
-#define SEARCH_PATH "/system/lib64"
+#define SYSTEM_LIB_DIR "/system/lib64"
+#define DRIVER_SEARCH_PATH SYSTEM_LIB_DIR ":/system_ext/lib64"
 #define ELF_EHDR Elf64_Ehdr
 #define ELF_SHDR Elf64_Shdr
 #define ELF_HALF Elf64_Half
@@ -59,7 +60,7 @@ static void* find_branch_label(void* func_start) {
 }
 
 bool linker_ns_load(const char* lib_search_path) {
-#ifdef ADRENO_POSSIBLE
+#ifdef CUSTOM_VKDRIVER_POSSIBLE
     loader_dlopen_t loader_dlopen = find_branch_label(&dlopen);
     mprotect(loader_dlopen, PAGE_SIZE, PROT_READ | PROT_WRITE | PROT_EXEC);
 
@@ -75,8 +76,8 @@ bool linker_ns_load(const char* lib_search_path) {
         return false;
     }
 
-    char full_path[strlen(SEARCH_PATH) + strlen(lib_search_path) + 2];
-    snprintf(full_path, sizeof(full_path), "%s:%s", SEARCH_PATH, lib_search_path);
+    char full_path[sizeof(DRIVER_SEARCH_PATH) + strlen(lib_search_path) + 1];
+    snprintf(full_path, sizeof(full_path), "%s:%s", DRIVER_SEARCH_PATH, lib_search_path);
 
     driver_namespace = create_namespace_local("driver_namespace", full_path, full_path, 3, 
                                               "/system/:/data/:/vendor/:/apex/:/system_ext", NULL);
@@ -93,7 +94,7 @@ bool linker_ns_load(const char* lib_search_path) {
 }
 
 void* linker_ns_dlopen(const char* name, int flag) {
-#ifdef ADRENO_POSSIBLE
+#ifdef CUSTOM_VKDRIVER_POSSIBLE
     android_dlextinfo dlextinfo = {
         .flags = ANDROID_DLEXT_USE_NAMESPACE,
         .library_namespace = driver_namespace
@@ -105,14 +106,14 @@ void* linker_ns_dlopen(const char* name, int flag) {
 }
 
 void* linker_ns_dlopen_unique(const char* tmpdir, const char* name, int flags) {
-#ifdef ADRENO_POSSIBLE
+#ifdef CUSTOM_VKDRIVER_POSSIBLE
     char pathbuf[PATH_MAX];
     static uint16_t patch_id;
     int patch_fd, real_fd;
     snprintf(pathbuf, PATH_MAX, "%s/%d_p.so", tmpdir, patch_id);
     patch_fd = open(pathbuf, O_CREAT | O_RDWR, S_IRUSR | S_IWUSR);
     if (patch_fd == -1) return NULL;
-    snprintf(pathbuf, PATH_MAX, "%s/%s", SEARCH_PATH, name);
+    snprintf(pathbuf, PATH_MAX, "%s/%s", SYSTEM_LIB_DIR, name);
     real_fd = open(pathbuf, O_RDONLY);
     if (real_fd == -1)
     {

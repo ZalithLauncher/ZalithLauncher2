@@ -730,7 +730,6 @@
     <string name="account_logging_frequent">Giriş denemeleri çok sık yapılıyor. Lütfen daha sonra tekrar deneyin.</string>
     <string name="account_logging_profile_not_exists">Lütfen önce bir Minecraft oyuncu profili oluşturun, ardından tekrar giriş yapmayı deneyin!</string>
     <string name="account_change_skin_failed_to_import">Hedef dosya önbelleğe alınamadı</string>
-    <string name="account_change_skin_invalid">Geçersiz cilt piksel boyutu, 64x32 piksel veya 64x64 piksel olmalıdır</string>
     <string name="account_change_skin_uploading">Cilt dosyasını yüklüyor</string>
     <string name="account_change_skin_failed_to_upload">(%d) Tema dosyasını yükleme başarısız oldu</string>
     <string name="account_change_skin_update_local">Yerel temayı güncelle</string>
@@ -1145,7 +1144,6 @@
     <string name="game_vulkan_check_title">Vulkan Kontrolü</string>
     <string name="game_vulkan_check_text">Cihazınızın Minecraft 26.2+ sürümünü Vulkan ile çalıştırmayı destekleyip desteklemediğini kontrol edin. Sonuçlar yalnızca referans amaçlıdır.</string>
     <string name="game_vulkan_check_version">Vulkan sürümü: %s</string>
-    <string name="game_vulkan_check_turnip">Turnip Kullanımı: %s</string>
     <string name="game_vulkan_check_versions">Sürüm desteği:</string>
     <string name="game_vulkan_check_profile_supp">Destekleniyor</string>
     <string name="game_vulkan_check_profile_unsupp">Desteklenmiyor</string>

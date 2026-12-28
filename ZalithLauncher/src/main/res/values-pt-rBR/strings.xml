@@ -414,7 +414,6 @@
     <string name="account_label_password">Senha</string>
     <string name="account_change_skin">Alterar Skin</string>
     <string name="account_change_skin_failed_to_import">Falha ao armazenar em cache o arquivo de destino</string>
-    <string name="account_change_skin_invalid">Tamanho de pixel da pele inválido, deve ser 64x32 pixels ou 64x64 pixels</string>
     <string name="account_change_skin_uploading">Enviando arquivo de skin</string>
     <string name="account_change_skin_failed_to_upload">(%d) Falha ao carregar o arquivo de skin</string>
     <string name="account_change_skin_update_local">Atualizar skin local</string>
@@ -1144,7 +1143,6 @@
     <string name="game_vulkan_check_title">Verificar Vulkan</string>
     <string name="game_vulkan_check_text">Verifique se seu dispositivo é compatível com a execução do Minecraft 26.2 ou superior com Vulkan. Os resultados são apenas para referência.</string>
     <string name="game_vulkan_check_version">Versão do Vulkan: %s</string>
-    <string name="game_vulkan_check_turnip">Usando Turnip: %s</string>
     <string name="game_vulkan_check_versions">Suporte por versão:</string>
     <string name="game_vulkan_check_profile_supp">Suportado</string>
     <string name="game_vulkan_check_profile_unsupp">Não suportado</string>

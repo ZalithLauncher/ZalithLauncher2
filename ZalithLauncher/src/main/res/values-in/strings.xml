@@ -759,7 +759,6 @@
     <string name="microphone_check_no_permissions">Izin Mikrofon Tidak Diberikan ke Launcher</string>
     <string name="game_menu_option_replacement_control">Ganti Layout Kontrol</string>
     <string name="account_change_skin_failed_to_import">Gagal menyimpan file target dalam cache</string>
-    <string name="account_change_skin_invalid">Ukuran piksel skin tidak valid, seharusnya 64x32 piksel atau 64x64 piksel</string>
     <string name="account_change_skin_uploading">Mengunggah file skin</string>
     <string name="account_change_skin_failed_to_upload">(%d) Gagal mengunggah file skin</string>
     <string name="account_change_skin_update_local">Perbarui skin lokal</string>
@@ -1144,7 +1143,6 @@
     <string name="game_vulkan_check_title">Cek Vulkan</string>
     <string name="game_vulkan_check_text">Periksa apakah perangkat kamu bisa menjalankan Minecraft 26.2+ dengan Vulkan. Hasil ini hanya untuk referensi saja.</string>
     <string name="game_vulkan_check_version">Versi Vulkan: %s</string>
-    <string name="game_vulkan_check_turnip">Menggunakan Turnip: %s</string>
     <string name="game_vulkan_check_versions">Dukungan per versi:</string>
     <string name="game_vulkan_check_profile_supp">Didukung</string>
     <string name="game_vulkan_check_profile_unsupp">Tidak didukung</string>

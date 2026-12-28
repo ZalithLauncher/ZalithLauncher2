@@ -18,10 +18,13 @@
 
 package com.movtery.zalithlauncher.game.version.installed
 
+import com.movtery.zalithlauncher.coroutine.TaskSystem
 import com.movtery.zalithlauncher.game.path.getGameHome
 import com.movtery.zalithlauncher.game.path.getVersionsHome
 import com.movtery.zalithlauncher.game.version.installed.utils.parseJsonToVersionInfo
 import com.movtery.zalithlauncher.utils.logging.Logger
+import java.io.File
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -33,8 +36,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.apache.commons.io.FileUtils
-import java.io.File
-import java.util.concurrent.CopyOnWriteArrayList
 
 private const val TAG = "VersionsManager"
 
@@ -109,7 +110,12 @@ object VersionsManager {
                 _versions.update { emptyList() }
 
                 val newVersions = mutableListOf<Version>()
-                File(getVersionsHome(gameHome)).listFiles()?.forEach { versionFile ->
+                val versionsHome = File(getVersionsHome(gameHome))
+                versionsHome.listFiles()?.forEach { versionFile ->
+                    if (TaskSystem.isInstallingTarget(versionsHome, versionFile.name)) {
+                        Logger.debug(TAG, "Skipped version folder ${versionFile.name}: it is the target of an ongoing installation.")
+                        return@forEach
+                    }
                     runCatching {
                         processVersionFile(gameHome, versionFile)
                     }.getOrNull()?.let {

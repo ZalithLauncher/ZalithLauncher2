@@ -134,7 +134,7 @@ class Anim:
 def main() -> int:
     argv = sys.argv[sys.argv.index("--") + 1:]
     root = Path(argv[0]).resolve()
-    doc, bc = load_glb(root / "PetLib/rust/src/assets/classic-player.glb")
+    doc, bc = load_glb(root / "PetLib/src/main/resources/com/movtery/petlib/model/classic-player.glb")
 
     names = {n.get("name"): i for i, n in enumerate(doc["nodes"])}
     parent = {}

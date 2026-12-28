@@ -21,25 +21,26 @@ package com.movtery.zalithlauncher.viewmodel
 import android.app.Activity
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.movtery.zalithlauncher.context.GlobalContext
+import com.movtery.zalithlauncher.coroutine.TaskFlowType
+import com.movtery.zalithlauncher.coroutine.TaskSystem
 import com.movtery.zalithlauncher.game.launch.GameLaunchFlow
 import com.movtery.zalithlauncher.game.renderer.RendererInterface
 import com.movtery.zalithlauncher.game.version.installed.Version
 import com.movtery.zalithlauncher.game.version.installed.VersionsManager
 import com.movtery.zalithlauncher.ui.screens.content.elements.LaunchGameOperation
 import com.movtery.zalithlauncher.ui.screens.content.elements.QuickPlay
+import com.movtery.zalithlauncher.utils.device.VulkanCheckRequest
+import com.movtery.zalithlauncher.utils.toastIfConflictingFlow
+import kotlin.coroutines.Continuation
+import kotlin.coroutines.resume
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlin.coroutines.Continuation
-import kotlin.coroutines.resume
 
 class LaunchGameViewModel : ViewModel() {
     private val _launchFlow = MutableStateFlow<GameLaunchFlow?>(null)
-    /**
-     * 游戏启动流程
-     */
-    val launchFlow = _launchFlow.asStateFlow()
 
     private val _launchGameOperation = MutableStateFlow<LaunchGameOperation>(LaunchGameOperation.None)
     /**
@@ -57,7 +58,7 @@ class LaunchGameViewModel : ViewModel() {
         submitError: (ErrorViewModel.ThrowableMessage) -> Unit,
         quickPlay: QuickPlay?,
         skipAccountRefresh: Boolean,
-        ensureVulkanSupported: suspend (Version) -> Boolean = { true }
+        ensureVulkanSupported: suspend (String?, VulkanCheckRequest) -> Boolean = { _, _ -> true }
     ) {
         _launchFlow.update {
             GameLaunchFlow(viewModelScope).also {
@@ -91,6 +92,9 @@ class LaunchGameViewModel : ViewModel() {
                     onComplete = {
                         _launchFlow.update { null }
                     },
+                    onCancelled = {
+                        _launchFlow.update { null }
+                    },
                     skipAccountRefresh = skipAccountRefresh
                 )
             }
@@ -102,13 +106,16 @@ class LaunchGameViewModel : ViewModel() {
         _launchFlow.update { null }
     }
 
+    private fun canLaunch(): Boolean =
+        !TaskSystem.toastIfConflictingFlow(GlobalContext, TaskFlowType.GAME_LAUNCH)
+
     /**
      * 尝试启动游戏
      */
     fun tryLaunch(
         version: Version? = null
     ) {
-        if (launchGameOperation.value == LaunchGameOperation.None && _launchFlow.value == null) {
+        if (canLaunch() && launchGameOperation.value == LaunchGameOperation.None && _launchFlow.value == null) {
             updateOperation(
                 LaunchGameOperation.TryLaunch(
                     version ?: VersionsManager.currentVersion.value
@@ -125,7 +132,7 @@ class LaunchGameViewModel : ViewModel() {
         version: Version,
         saveName: String
     ) {
-        if (launchGameOperation.value == LaunchGameOperation.None && _launchFlow.value == null) {
+        if (canLaunch() && launchGameOperation.value == LaunchGameOperation.None && _launchFlow.value == null) {
             updateOperation(
                 LaunchGameOperation.TryLaunch(
                     version = version,
@@ -152,7 +159,7 @@ class LaunchGameViewModel : ViewModel() {
         version: Version,
         address: String
     ) {
-        if (launchGameOperation.value == LaunchGameOperation.None && _launchFlow.value == null) {
+        if (canLaunch() && launchGameOperation.value == LaunchGameOperation.None && _launchFlow.value == null) {
             updateOperation(
                 LaunchGameOperation.TryLaunch(
                     version = version,

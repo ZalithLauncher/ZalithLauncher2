@@ -19,6 +19,7 @@
 package com.movtery.zalithlauncher.utils.device
 
 import androidx.annotation.Keep
+import com.movtery.zalithlauncher.game.plugin.driver.Driver
 import com.movtery.zalithlauncher.utils.logging.Logger
 import org.apache.commons.io.FileUtils
 import java.io.File
@@ -34,7 +35,8 @@ data class VulkanCapabilities(
     val apiVersionMinor: Int,
     val apiVersionPatch: Int,
     val extensions: List<String>,
-    val features: Map<String, Boolean>
+    val features: Map<String, Boolean>,
+    val usedCustomDriver: Boolean = false
 ) {
     /** Vulkan 版本字符串 */
     val versionString: String
@@ -69,19 +71,24 @@ object VulkanChecker {
     }
 
     /**
-     * 查询系统 Vulkan 支持情况
+     * 查询设备 Vulkan 支持情况
+     * @param useCustomDriver 是否经 [driver] 声明的自定义驱动检测
      * @return 如果不支持 Vulkan 或初始化失败，返回 null
      */
     fun checkCapabilities(
-        driverPath: String?,
-        nativeDir: String?,
-        cacheDir: String?
+        useCustomDriver: Boolean,
+        driver: Driver?,
+        cacheDir: File?
     ): VulkanCapabilities? {
         return try {
+            // 原生侧把该目录作为驱动补丁文件的输出目录，不存在时 dlopen 补丁会直接失败
+            cacheDir?.mkdirs()
             nativeCheckVulkan(
-                driverPath = driverPath,
-                nativeDir = nativeDir,
-                cacheDir = cacheDir,
+                useCustomDriver = useCustomDriver,
+                nativeDir = driver?.path,
+                driverLib = driver?.lib,
+                driverGpu = driver?.gpu?.id,
+                cacheDir = cacheDir?.absolutePath,
             )?.also { caps ->
                 Logger.info(TAG, "Vulkan version: ${caps.versionString}")
                 Logger.info(TAG, "Version >= 1.2: ${caps.isVersionSupported}")
@@ -108,9 +115,7 @@ object VulkanChecker {
             Logger.error(TAG, "Native check failed", e)
             null
         } finally {
-            if (nativeDir != null && cacheDir != null) {
-                FileUtils.deleteQuietly(File(cacheDir))
-            }
+            FileUtils.deleteQuietly(cacheDir)
         }
     }
 
@@ -121,8 +126,10 @@ object VulkanChecker {
     @Keep
     @JvmStatic
     private external fun nativeCheckVulkan(
-        driverPath: String?,
+        useCustomDriver: Boolean,
         nativeDir: String?,
+        driverLib: String?,
+        driverGpu: String?,
         cacheDir: String?
     ): VulkanCapabilities?
 }

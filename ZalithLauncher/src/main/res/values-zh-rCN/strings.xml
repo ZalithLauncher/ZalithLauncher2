@@ -691,6 +691,10 @@
     <string name="cape_name_hero">英雄披风</string>
     <string name="cape_name_aurora">极光披风</string>
     <string name="cape_name_snow_golem">雪傀儡披风</string>
+    <string name="cape_name_cold_shoulder">冷肩披风</string>
+    <string name="cape_name_pounce">扑跃披风</string>
+    <string name="cape_name_winter_wings">冬翼披风</string>
+    <string name="cape_name_avalanche">雪崩披风</string>
     <!--  文件管理  -->
     <string name="files_back_to_parent">返回上一级</string>
     <string name="files_create_dir">创建目录</string>

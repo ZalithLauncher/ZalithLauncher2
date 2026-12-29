@@ -434,6 +434,7 @@
     <string name="game_vulkan_check_features">依賴的功能：</string>
     <string name="game_vulkan_check_unsupp">您的裝置不支援使用 Vulkan 執行任何 Minecraft 版本</string>
     <string name="game_vulkan_check_supp">您的裝置可以使用 Vulkan 執行 Minecraft %s 及以上版本</string>
+    <string name="game_vulkan_check_version_unsupported">您的系統支援的 Vulkan 版本不符合需求，至少需要 1.2</string>
     <!--  渲染器  -->
     <string name="renderer_version_support">MC 版本支援：</string>
     <string name="renderer_version_unsupported_warning">目前渲染器 %s 不支援此遊戲版本，繼續使用可能導致渲染錯誤或遊戲崩潰！您確定要忽略風險並繼續嗎？</string>

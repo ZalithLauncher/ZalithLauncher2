@@ -1,0 +1,11 @@
+name: Compilar 71x7 Navidad
+on:
+  push:
+    branches: [71x7-navidad]
+  workflow_dispatch:
+jobs:
+  build:
+    uses: ./.github/workflows/build.yml
+    with:
+      variant: Debug
+    secrets: inherit

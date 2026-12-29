@@ -642,6 +642,88 @@ class OrderedChoiceEntryTest {
         assertFalse(session.isModified())
     }
 
+    @Test
+    fun parentChangeKeepsInheritedChildrenAtDefault() {
+        val store = MemoryRendererConfigStore()
+        val session = RendererConfigSession("renderer", MobileGluesRenderer.configSpec, store, store)
+        val parent = session.states.single { it.entry.id == "multidrawOrder" }
+        val child = session.states.single { it.entry.id == "multidrawOrderElementsBaseVertex" }
+
+        parent.saveValue(ConfigScalar.StringValue("compute,native"))
+
+        assertTrue(child.isUsingDefaultValue())
+        assertTrue(session.hasNonDefaultValues)
+        session.save()
+        assertNull(store.getValue("renderer", child.entry.id))
+        assertNull(store.getEnabled("renderer", child.entry.id))
+    }
+
+    @Test
+    fun parentChangeDoesNotOverwriteEnabledChildSnapshot() {
+        val store = MemoryRendererConfigStore()
+        val session = RendererConfigSession("renderer", MobileGluesRenderer.configSpec, store, store)
+        val parent = session.states.single { it.entry.id == "multidrawOrder" }
+        val child = session.states.single { it.entry.id == "multidrawOrderElementsBaseVertex" }
+
+        child.saveEnabled(true)
+        val snapshot = child.value
+        parent.saveValue(ConfigScalar.StringValue("compute,native"))
+
+        assertEquals(snapshot, child.value)
+        assertFalse(child.isUsingDefaultValue())
+        session.save()
+        assertEquals(snapshot, store.getValue("renderer", child.entry.id))
+    }
+
+    @Test
+    fun globalDefaultChangeInvalidatesDerivedDefaultState() {
+        val globalStore = MemoryRendererConfigStore()
+        val localStore = MemoryRendererConfigStore()
+        val entry = globalEntry.copy(defaultEnabled = false)
+        val localValue = entry.coerce(ConfigScalar.StringValue("compute,native"))
+        globalStore.putValue("renderer", entry.id, entry.coerce(ConfigScalar.StringValue("unroll,compute")))
+        localStore.putValue("renderer", entry.id, localValue)
+        val session = RendererConfigSession("renderer", RendererConfigSpec(listOf(entry)), localStore, globalStore)
+        val state = session.states.single()
+
+        assertTrue(session.hasNonDefaultValues)
+        globalStore.putValue("renderer", entry.id, localValue)
+        state.reload()
+
+        assertTrue(state.isUsingDefaultValue())
+        assertFalse(session.hasNonDefaultValues)
+    }
+
+    @Test
+    fun switchCoerceRecognizesFalseAndZeroWithoutBreakingCustomEnabledValues() {
+        val entry = SwitchEntry(
+            id = "switch",
+            title = null,
+            description = null,
+            default = false,
+            target = ConfigTarget.JsonField("switch")
+        )
+
+        assertFalse(entry.coerceBoolean(ConfigScalar.StringValue("")))
+        assertFalse(entry.coerceBoolean(ConfigScalar.StringValue("false")))
+        assertFalse(entry.coerceBoolean(ConfigScalar.StringValue("0")))
+        assertFalse(entry.coerceBoolean(ConfigScalar.StringValue("0.0")))
+        assertFalse(entry.coerceBoolean(ConfigScalar.IntValue(0)))
+        assertFalse(entry.coerceBoolean(ConfigScalar.DoubleValue(0.0)))
+        assertTrue(entry.coerceBoolean(ConfigScalar.StringValue("true")))
+        assertTrue(entry.coerceBoolean(ConfigScalar.StringValue("custom")))
+        assertTrue(entry.coerceBoolean(ConfigScalar.IntValue(2)))
+
+        val zeroEnabled = entry.copy(enabledValue = ConfigScalar.StringValue("0"))
+        assertTrue(zeroEnabled.coerceBoolean(ConfigScalar.StringValue("0")))
+        assertTrue(zeroEnabled.coerceBoolean(ConfigScalar.IntValue(0)))
+        val falseEnabled = entry.copy(enabledValue = ConfigScalar.StringValue("false"))
+        assertTrue(falseEnabled.coerceBoolean(ConfigScalar.StringValue("false")))
+    }
+
+    private fun SwitchEntry.coerceBoolean(value: ConfigScalar): Boolean =
+        (coerce(value) as ConfigScalar.BooleanValue).value
+
     private fun orderedEntry(vararg values: String) = OrderedChoiceEntry(
         id = "multidrawOrder",
         title = null,

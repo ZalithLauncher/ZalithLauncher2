@@ -128,9 +128,24 @@ data class SwitchEntry(
 ) : ConfigEntry {
     override val defaultValue: ConfigScalar = ConfigScalar.BooleanValue(default)
 
-    override fun coerce(value: ConfigScalar): ConfigScalar = when (value) {
-        is ConfigScalar.BooleanValue -> value
-        else -> ConfigScalar.BooleanValue(value.asString().isNotEmpty())
+    override fun coerce(value: ConfigScalar): ConfigScalar {
+        if (value is ConfigScalar.BooleanValue) return value
+        val raw = value.asString()
+        if (raw.isEmpty()) return ConfigScalar.BooleanValue(false)
+        // 旧插件允许任意非空启用值，优先保留其原始语义
+        if (raw == enabledValue.asString()) return ConfigScalar.BooleanValue(true)
+        return when (value) {
+            is ConfigScalar.IntValue -> ConfigScalar.BooleanValue(value.value != 0)
+            is ConfigScalar.DoubleValue -> ConfigScalar.BooleanValue(value.value != 0.0)
+            else -> {
+                val text = raw.trim()
+                when {
+                    text.equals("false", ignoreCase = true) -> ConfigScalar.BooleanValue(false)
+                    text.toDoubleOrNull() != null -> ConfigScalar.BooleanValue(text.toDouble() != 0.0)
+                    else -> ConfigScalar.BooleanValue(true)
+                }
+            }
+        }
     }
 }
 

@@ -110,17 +110,21 @@ fun resolveEntry(
     entry: ConfigEntry,
     localStore: RendererConfigStore?,
     globalStore: RendererConfigStore? = null,
-    inheritedValues: Map<String, ConfigScalar> = emptyMap()
+    inheritedValue: (String) -> ConfigScalar? = { null }
 ): ResolvedEntryState {
     val localValue = localStore?.getValue(rendererId, entry.id)
     val globalValue = globalStore?.takeIf { it !== localStore }?.getValue(rendererId, entry.id)
-    val localEnabled = localStore?.getEnabled(rendererId, entry.id)
-    val globalEnabled = globalStore?.takeIf { it !== localStore }?.getEnabled(rendererId, entry.id)
+    val localEnabled = if (entry.defaultEnabled != null) {
+        localStore?.getEnabled(rendererId, entry.id)
+    } else null
+    val globalEnabled = if (entry.defaultEnabled != null) {
+        globalStore?.takeIf { it !== localStore }?.getEnabled(rendererId, entry.id)
+    } else null
     val enabled = if (entry.defaultEnabled != null) {
         localEnabled ?: globalEnabled ?: entry.defaultEnabled
     } else null
     val orderedEntry = entry as? OrderedChoiceEntry
-    val defaultValue = orderedEntry?.defaultValue(inheritedValues[orderedEntry.inheritFrom])
+    val defaultValue = orderedEntry?.defaultValue(orderedEntry.inheritFrom?.let(inheritedValue))
         ?: entry.defaultValue
     return ResolvedEntryState(
         value = entry.coerce(localValue ?: globalValue ?: defaultValue),
@@ -142,7 +146,15 @@ fun resolveRendererConfig(
     return ResolvedRendererConfig(
         fixedEnv = spec.fixedEnv,
         entries = spec.entries.map { entry ->
-            val state = resolveEntry(rendererId, entry, versionStore, globalStore, inheritedValues)
+            val state = resolveEntry(
+                rendererId = rendererId,
+                entry = entry,
+                localStore = versionStore,
+                globalStore = globalStore,
+                inheritedValue = { id ->
+                    inheritedValues[id]
+                }
+            )
             inheritedValues[entry.id] = state.value
             ResolvedConfigEntry(
                 entry = entry,

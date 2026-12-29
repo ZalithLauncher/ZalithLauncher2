@@ -27,18 +27,20 @@ import com.movtery.zalithlauncher.game.version.installed.getZalithVersionPath
 import com.movtery.zalithlauncher.path.GLOBAL_JSON
 import com.movtery.zalithlauncher.utils.logging.Logger
 import com.tencent.mmkv.MMKV
-import kotlinx.serialization.SerialName
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
 import java.io.FileOutputStream
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.util.concurrent.Executors
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 private const val TAG = "RendererConfigStore"
 private val RENDERER_CONFIG_JSON = Json(GLOBAL_JSON) { encodeDefaults = true }
@@ -208,16 +210,24 @@ private data class StoredRendererEntries(
  */
 class VersionRendererConfigStore @WorkerThread constructor(
     versionFolder: File,
-    private val legacyRendererIds: Map<String, String>
+    private val legacyRendererIds: Map<String, String>,
+    private val backupCopier: (File, File) -> Unit = ::copyFile
 ) : RendererConfigStore {
     private val configFolder = getZalithVersionPath(versionFolder)
     private val configFile = File(configFolder, RendererEnvConfig.CONFIG_FILE_NAME)
+    private var persistenceBlocked = false
     private var config = loadConfig()
 
     override fun getValue(rendererId: String, entryId: String): ConfigScalar? =
         config.renderers[rendererId]?.values?.get(entryId)?.let { element ->
-            // 值类型异常时视为未配置，回退上层默认值
-            runCatching { configScalarFromJson(element.jsonPrimitive) }.getOrNull()
+            // 值类型异常或显式 null 时视为未配置，回退上层默认值
+            if (element is JsonNull) {
+                null
+            } else {
+                runCatching {
+                    configScalarFromJson(element.jsonPrimitive)
+                }.getOrNull()
+            }
         }
 
     override fun putValue(rendererId: String, entryId: String, value: ConfigScalar) {
@@ -282,9 +292,22 @@ class VersionRendererConfigStore @WorkerThread constructor(
                 val keys = runCatching { element.jsonObject.keys }.getOrDefault(emptySet())
                 "values" in keys || "enabled" in keys
             } == true
-            if (json["formatVersion"] != null || hasStoredEntries) {
+            if ("formatVersion" in json) {
+                val versionElement = json.getValue("formatVersion").jsonPrimitive
+                val version = if (versionElement.isString) null else versionElement.intOrNull
+                when {
+                    version == null -> error("Invalid renderer configuration format version")
+                    version > 1 -> {
+                        // 未来格式保留原文件，避免当前版本写回时破坏新字段
+                        persistenceBlocked = true
+                        StoredRendererConfig()
+                    }
+                    version != 1 -> error("Unsupported renderer configuration format version: $version")
+                    else -> RENDERER_CONFIG_JSON.decodeFromString<StoredRendererConfig>(text)
+                }
+            } else if (hasStoredEntries) {
                 val stored = RENDERER_CONFIG_JSON.decodeFromString<StoredRendererConfig>(text)
-                if (json["formatVersion"] == null) persistBlocking(stored)
+                persistBlocking(stored)
                 stored
             } else {
                 val migrated = RENDERER_CONFIG_JSON.decodeFromString<RendererEnvConfig>(text).toStoredConfig()
@@ -293,7 +316,23 @@ class VersionRendererConfigStore @WorkerThread constructor(
             }
         }.onFailure {
             Logger.warning(TAG, "Failed to read version renderer configuration", it)
-        }.getOrDefault(StoredRendererConfig())
+            if (!backupCorruptedConfig()) persistenceBlocked = true
+        }.getOrElse { StoredRendererConfig() }
+    }
+
+    private fun backupCorruptedConfig(): Boolean = runCatching {
+        var index = 0
+        var backup: File
+        do {
+            val suffix = if (index == 0) "corrupt" else "corrupt.$index"
+            backup = File(configFolder, "${configFile.name}.$suffix")
+            index++
+        } while (backup.exists())
+        backupCopier(configFile, backup)
+        true
+    }.getOrElse {
+        Logger.warning(TAG, "Failed to back up version renderer configuration", it)
+        false
     }
 
     private fun RendererEnvConfig.toStoredConfig(): StoredRendererConfig {
@@ -308,6 +347,7 @@ class VersionRendererConfigStore @WorkerThread constructor(
     }
 
     private fun persist() {
+        if (persistenceBlocked) return
         val snapshot = runCatching { RENDERER_CONFIG_JSON.encodeToString(config) }.getOrElse {
             Logger.warning(TAG, "Failed to serialize version renderer configuration", it)
             return
@@ -316,11 +356,20 @@ class VersionRendererConfigStore @WorkerThread constructor(
     }
 
     private fun persistBlocking(value: StoredRendererConfig): Boolean {
+        if (persistenceBlocked) return false
         val snapshot = runCatching { RENDERER_CONFIG_JSON.encodeToString(value) }.getOrElse {
             Logger.warning(TAG, "Failed to serialize version renderer configuration", it)
             return false
         }
-        return write(snapshot)
+        return try {
+            writeExecutor.submit<Boolean> { write(snapshot) }.get()
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+            false
+        } catch (e: Exception) {
+            Logger.warning(TAG, "Failed to save version renderer configuration", e)
+            false
+        }
     }
 
     private fun write(snapshot: String): Boolean {
@@ -361,4 +410,8 @@ class VersionRendererConfigStore @WorkerThread constructor(
     companion object {
         private val writeExecutor = Executors.newSingleThreadExecutor()
     }
+}
+
+private fun copyFile(source: File, target: File) {
+    Files.copy(source.toPath(), target.toPath())
 }

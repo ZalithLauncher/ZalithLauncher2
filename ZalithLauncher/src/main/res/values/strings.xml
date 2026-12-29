@@ -1295,6 +1295,14 @@
     <string name="cape_name_aurora">Aurora</string>
     <!-- Name of the Snow Golem cape shown in the account cape picker -->
     <string name="cape_name_snow_golem">Snow Golem</string>
+    <!-- Name of the Cold Shoulder cape shown in the account cape picker -->
+    <string name="cape_name_cold_shoulder">Cold Shoulder</string>
+    <!-- Name of the Pounce cape shown in the account cape picker -->
+    <string name="cape_name_pounce">Pounce</string>
+    <!-- Name of the Winter Wings cape shown in the account cape picker -->
+    <string name="cape_name_winter_wings">Winter Wings</string>
+    <!-- Name of the Avalanche cape shown in the account cape picker -->
+    <string name="cape_name_avalanche">Avalanche</string>
     <!-- Button in the file selector to go back to the parent folder -->
     <string name="files_back_to_parent">Back</string>
     <!-- Button in the file selector to create a new folder -->

@@ -27,6 +27,10 @@ import com.movtery.zalithlauncher.R
  * **未收录的别名按合并首见顺序排在最后**
  */
 val DefaultCapeAliasOrder = listOf(
+    "Avalanche",            // 2027-12-21
+    "Cold Shoulder",        // 2026-12-21
+    "Pounce",               // 2026-12-21
+    "Winter Wings",         // 2026-12-21
     "Snow Golem",           // 2026-12-01
     "Aurora",               // 2026-09-29
     "Hero",                 // 2026-09-29
@@ -100,6 +104,10 @@ fun capeLocalResByAlias(alias: String): Int? {
         "Hero" -> R.string.cape_name_hero
         "Aurora" -> R.string.cape_name_aurora
         "Snow Golem" -> R.string.cape_name_snow_golem
+        "Cold Shoulder" -> R.string.cape_name_cold_shoulder
+        "Pounce" -> R.string.cape_name_pounce
+        "Winter Wings" -> R.string.cape_name_winter_wings
+        "Avalanche" -> R.string.cape_name_avalanche
         else -> null
     }
 

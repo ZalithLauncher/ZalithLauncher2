@@ -22,7 +22,7 @@ import com.movtery.zalithlauncher.game.renderer.config.NumberSliderMapping
 import kotlin.math.pow
 import kotlin.math.roundToInt
 
-/** GLSL 缓存滑块的档位与 MiB 换算，参考 MobileGlues 插件（https://github.com/MobileGL-Dev/MobileGlues-plugin/blob/60bf5134cb853db98d5c0071a803616892166232/app/src/main/java/com/fcl/plugin/mobileglues/settings/GlslCacheScale.kt） */
+/** GLSL 缓存滑块的连续位置与 MiB 换算，参考 MobileGlues 插件（https://github.com/MobileGL-Dev/MobileGlues-plugin/blob/60bf5134cb853db98d5c0071a803616892166232/app/src/main/java/com/fcl/plugin/mobileglues/settings/GlslCacheScale.kt） */
 internal object MobileGluesGlslCacheScale : NumberSliderMapping {
     private const val RAM_DIVISOR = 16L
     private const val MIN_UPPER_BOUND_MIB = 64L
@@ -31,7 +31,6 @@ internal object MobileGluesGlslCacheScale : NumberSliderMapping {
     private const val CURVE = 2.0
 
     override val positionRange: ClosedFloatingPointRange<Float> = 0f..POSITION_COUNT.toFloat()
-    override val steps: Int = POSITION_COUNT - 1
 
     fun baseCeiling(totalRamBytes: Long): Int =
         (totalRamBytes / (RAM_DIVISOR * 1024 * 1024))
@@ -46,19 +45,14 @@ internal object MobileGluesGlslCacheScale : NumberSliderMapping {
         if (ceiling <= 1) return POSITION_COUNT.toFloat()
         val ratio = ((value - 1).toDouble() / (ceiling - 1)).coerceIn(0.0, 1.0)
         val position = ratio.pow(1.0 / CURVE) * (POSITION_COUNT - 1)
-        return (1 + position.roundToInt()).coerceIn(1, POSITION_COUNT).toFloat()
+        return (1 + position).toFloat().coerceIn(1f, POSITION_COUNT.toFloat())
     }
 
     override fun toValue(position: Float, ceiling: Int): Int {
-        val mebibytes = mebibytesAt(position.roundToInt(), ceiling)
-        return if (mebibytes > 0) mebibytes else -1
-    }
-
-    fun mebibytesAt(position: Int, ceiling: Int): Int {
-        if (position <= 0) return 0
-        if (ceiling <= 1) return ceiling
-        val ratio = (position - 1).toDouble() / (POSITION_COUNT - 1)
-        return (1 + (ceiling - 1) * ratio.pow(CURVE))
+        if (position <= 0 || ceiling <= 0) return -1
+        if (ceiling == 1) return 1
+        val ratio = ((position - 1) / (POSITION_COUNT - 1)).coerceIn(0f, 1f)
+        return (1 + (ceiling - 1) * ratio.toDouble().pow(CURVE))
             .roundToInt()
             .coerceIn(1, ceiling)
     }

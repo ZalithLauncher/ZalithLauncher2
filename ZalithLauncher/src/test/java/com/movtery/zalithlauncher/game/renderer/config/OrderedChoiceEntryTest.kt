@@ -330,7 +330,7 @@ class OrderedChoiceEntryTest {
     }
 
     @Test
-    fun restoringExceptionOrderKeepsItEnabled() {
+    fun resettingExceptionRestoresDefaultState() {
         val store = MemoryRendererConfigStore()
         val session = RendererConfigSession("renderer", MobileGluesRenderer.configSpec, store, store)
         val exception = session.states.single { it.entry.id == "multidrawOrderElementsBaseVertex" }
@@ -338,13 +338,12 @@ class OrderedChoiceEntryTest {
 
         exception.saveEnabled(true)
         exception.saveValue(ConfigScalar.StringValue("unroll,compute"))
-        exception.restoreDefaultValue()
+        exception.reset()
 
         assertEquals(defaultValue, exception.value)
-        assertEquals(true, exception.enabled)
-        session.save()
-        assertEquals(defaultValue, store.getValue("renderer", exception.entry.id))
-        assertEquals(true, store.getEnabled("renderer", exception.entry.id))
+        assertEquals(false, exception.enabled)
+        assertNull(store.getValue("renderer", exception.entry.id))
+        assertNull(store.getEnabled("renderer", exception.entry.id))
     }
 
     @Test
@@ -368,6 +367,46 @@ class OrderedChoiceEntryTest {
         assertNull(localStore.getEnabled("renderer", id))
         assertEquals(globalValue, exception.value)
         assertEquals(true, exception.enabled)
+    }
+
+    @Test
+    fun defaultComparisonIncludesEnabledState() {
+        val store = MemoryRendererConfigStore()
+        val session = RendererConfigSession("renderer", MobileGluesRenderer.configSpec, store, store)
+        val exception = session.states.single { it.entry.id == "multidrawOrderElementsBaseVertex" }
+
+        assertTrue(exception.isUsingDefaultValue())
+        exception.saveEnabled(true)
+        assertFalse(exception.isUsingDefaultValue())
+        exception.saveEnabled(false)
+        assertTrue(exception.isUsingDefaultValue())
+        exception.saveValue(ConfigScalar.StringValue("unroll,compute"))
+        assertFalse(exception.isUsingDefaultValue())
+    }
+
+    @Test
+    fun versionDefaultUsesInheritedGlobalValueAndEnabledState() {
+        val globalStore = MemoryRendererConfigStore()
+        val localStore = MemoryRendererConfigStore()
+        val id = "multidrawOrderElementsBaseVertex"
+        val globalValue = ConfigScalar.StringValue(
+            "compute,multibasevertex,multiindirect,indirect,basevertex,unroll"
+        )
+        globalStore.putValue("renderer", id, globalValue)
+        globalStore.putEnabled("renderer", id, true)
+        val session = RendererConfigSession("renderer", MobileGluesRenderer.configSpec, localStore, globalStore)
+        val exception = session.states.single { it.entry.id == id }
+
+        assertTrue(exception.isUsingDefaultValue())
+        localStore.putValue("renderer", id, globalValue)
+        localStore.putEnabled("renderer", id, true)
+        exception.reload()
+        assertTrue(exception.isUsingDefaultValue())
+
+        exception.saveEnabled(false)
+        assertFalse(exception.isUsingDefaultValue())
+        exception.reset()
+        assertTrue(exception.isUsingDefaultValue())
     }
 
     @Test

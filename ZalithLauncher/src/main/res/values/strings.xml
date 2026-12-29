@@ -1952,8 +1952,6 @@
     <string name="renderer_config_mg_multidraw_order_desc">Higher strategies are preferred; failed strategies fall back in this order</string>
     <!-- Description of the switch enabling a function-specific MultiDraw order -->
     <string name="renderer_config_mg_multidraw_exception_desc">Enable an independent order; disabling deletes it and follows the global order again</string>
-    <!-- Button restoring a MultiDraw order to its current default -->
-    <string name="renderer_config_mg_multidraw_restore_order">Restore default order</string>
     <!-- MultiDraw strategy matching a native GLES core or extension function -->
     <string name="renderer_config_mg_multidraw_native">Native / Native EXT</string>
     <!-- Description of the native MultiDraw strategy -->

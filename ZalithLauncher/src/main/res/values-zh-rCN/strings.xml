@@ -1026,7 +1026,6 @@
     <string name="renderer_config_mg_multidraw_order_title">MultiDraw 方案排序</string>
     <string name="renderer_config_mg_multidraw_order_desc">越靠前越优先；运行中某方案失效时会按此顺序向后回退</string>
     <string name="renderer_config_mg_multidraw_exception_desc">启用后使用独立排序；关闭会删除独立排序并重新跟随全局</string>
-    <string name="renderer_config_mg_multidraw_restore_order">恢复默认顺序</string>
     <string name="renderer_config_mg_multidraw_native">原生 / 原生 EXT</string>
     <string name="renderer_config_mg_multidraw_native_desc">自动匹配 GLES 核心或扩展中同形的函数（若存在）</string>
     <string name="renderer_config_mg_multidraw_unroll">逐条绘制</string>

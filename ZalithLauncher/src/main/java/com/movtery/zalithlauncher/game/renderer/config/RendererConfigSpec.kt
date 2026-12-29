@@ -85,7 +85,7 @@ sealed interface ChoicePresentation {
 /** 数字滑块的取值映射 */
 interface NumberSliderMapping {
     val positionRange: ClosedFloatingPointRange<Float>
-    val steps: Int
+    val steps: Int get() = 0
     fun ceiling(currentValue: Int, totalRamBytes: Long): Int
     fun toPosition(value: Int, ceiling: Int): Float
     fun toValue(position: Float, ceiling: Int): Int

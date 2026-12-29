@@ -20,7 +20,9 @@ package com.movtery.zalithlauncher.game.renderer.renderers
 
 import com.movtery.zalithlauncher.game.renderer.config.NumberSliderGesture
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MobileGluesGlslCacheScaleTest {
@@ -51,13 +53,22 @@ class MobileGluesGlslCacheScaleTest {
     @Test
     fun quadraticMappingMatchesKnownMiddlePosition() {
         assertEquals(254, MobileGluesGlslCacheScale.toValue(100f, 1024))
-        assertEquals(100f, MobileGluesGlslCacheScale.toPosition(254, 1024), 0f)
+        assertEquals(100f, MobileGluesGlslCacheScale.toPosition(254, 1024), 0.05f)
     }
 
     @Test
-    fun sliderUsesTwoHundredPositivePositions() {
+    fun sliderUsesContinuousPositionsWithoutSteps() {
         assertEquals(0f..200f, MobileGluesGlslCacheScale.positionRange)
-        assertEquals(199, MobileGluesGlslCacheScale.steps)
+        assertEquals(0, MobileGluesGlslCacheScale.steps)
+    }
+
+    @Test
+    fun continuousPositionsAreNotRoundedToWholeSteps() {
+        assertNotEquals(
+            MobileGluesGlslCacheScale.toValue(100f, 1024),
+            MobileGluesGlslCacheScale.toValue(100.25f, 1024)
+        )
+        assertTrue(MobileGluesGlslCacheScale.toPosition(32, 1024) % 1f != 0f)
     }
 
     @Test

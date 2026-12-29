@@ -134,16 +134,21 @@ class ConfigEntryState(
         reload()
     }
 
-    /** 恢复当前有效默认顺序，保留独立排序的启用状态和版本覆盖 */
-    fun restoreDefaultValue() {
-        value = resolveEntry(rendererId, entry, localStore, globalStore, inheritedValues()).defaultValue
-        valueModified = true
-        pendingValueRemoval = false
-        isOverridden = true
+    fun isUsingDefaultValue(): Boolean {
+        val resolved = resolveEntry(rendererId, entry, localStore, globalStore, inheritedValues())
+        val isVersionOverride = localStore !== globalStore
+        val defaultValue = if (isVersionOverride) {
+            globalStore.getValue(rendererId, entry.id)?.let(entry::coerce) ?: resolved.defaultValue
+        } else {
+            resolved.defaultValue
+        }
+        val defaultEnabled = if (isVersionOverride) {
+            globalStore.getEnabled(rendererId, entry.id) ?: entry.defaultEnabled
+        } else {
+            entry.defaultEnabled
+        }
+        return value == defaultValue && enabled == defaultEnabled
     }
-
-    fun isUsingDefaultValue(): Boolean =
-        value == resolveEntry(rendererId, entry, localStore, globalStore, inheritedValues()).defaultValue
 
     fun reload() {
         storedValue = localStore.getValue(rendererId, entry.id)

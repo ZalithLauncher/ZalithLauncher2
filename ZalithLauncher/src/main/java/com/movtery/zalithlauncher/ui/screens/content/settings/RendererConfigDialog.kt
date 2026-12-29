@@ -268,22 +268,25 @@ fun RendererConfigDialog(
                                 is SwitchEntry -> SwitchConfigItem(
                                     state = state,
                                     position = position,
-                                    versionConfig = versionFolder != null,
                                     onValueChange = ::requestValueChange
                                 )
                                 is SingleChoiceEntry -> ChoiceConfigItem(
                                     state = state,
                                     position = position,
-                                    versionConfig = versionFolder != null,
                                     onValueChange = ::requestValueChange
                                 )
                                 is OrderedChoiceEntry -> OrderedChoiceConfigItem(
                                     state = state,
-                                    position = position,
-                                    versionConfig = versionFolder != null
+                                    position = position
                                 )
-                                is NumberEntry -> NumberConfigItem(state, position, versionFolder != null)
-                                is TextEntry -> TextConfigItem(state, position)
+                                is NumberEntry -> NumberConfigItem(
+                                    state = state,
+                                    position = position
+                                )
+                                is TextEntry -> TextConfigItem(
+                                    state = state,
+                                    position = position
+                                )
                             }
                         }
                     }
@@ -367,7 +370,7 @@ fun RendererConfigDialog(
 }
 
 @Composable
-private fun DialogItemLayout(
+internal fun DialogItemLayout(
     position: CardPosition,
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit
@@ -386,13 +389,13 @@ private fun DialogItemLayout(
 }
 
 @Composable
-private fun ConfigText.resolve(): String = when (this) {
+internal fun ConfigText.resolve(): String = when (this) {
     is ConfigText.Resource -> stringResource(resId)
     is ConfigText.Dynamic -> value
 }
 
 @Composable
-private fun EntryHeader(state: ConfigEntryState, modifier: Modifier = Modifier) {
+internal fun EntryHeader(state: ConfigEntryState, modifier: Modifier = Modifier) {
     TitleAndSummary(
         modifier = modifier,
         title = state.entry.title?.resolve() ?: state.entry.id,
@@ -401,33 +404,8 @@ private fun EntryHeader(state: ConfigEntryState, modifier: Modifier = Modifier) 
 }
 
 @Composable
-private fun ResetEntryButton(state: ConfigEntryState, versionConfig: Boolean = false) {
-    val entry = state.entry
-    if (entry is OrderedChoiceEntry && entry.inheritFrom != null) {
-        if (state.enabled == true && !state.isUsingDefaultValue()) {
-            IconButton(onClick = state::restoreDefaultValue) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_undo),
-                    contentDescription = stringResource(R.string.renderer_config_mg_multidraw_restore_order)
-                )
-            }
-        }
-        if (versionConfig && state.isOverridden) {
-            IconButton(onClick = state::reset) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_link),
-                    contentDescription = stringResource(R.string.generic_follow_global)
-                )
-            }
-        } else if (!versionConfig && state.enabled != true && state.isOverridden) {
-            IconButton(onClick = state::reset) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_refresh),
-                    contentDescription = stringResource(R.string.generic_reset)
-                )
-            }
-        }
-    } else if (state.isOverridden) {
+internal fun ResetEntryButton(state: ConfigEntryState) {
+    if (!state.isUsingDefaultValue()) {
         IconButton(onClick = state::reset) {
             Icon(
                 painter = painterResource(R.drawable.ic_refresh),
@@ -441,23 +419,35 @@ private fun ResetEntryButton(state: ConfigEntryState, versionConfig: Boolean = f
 private fun SwitchConfigItem(
     state: ConfigEntryState,
     position: CardPosition,
-    versionConfig: Boolean,
     onValueChange: (ConfigEntryState, ConfigScalar) -> Unit
 ) {
     val entry = state.entry as SwitchEntry
     val logicalValue = (state.value as? ConfigScalar.BooleanValue)?.value == true
     val checked = if (entry.inverted) !logicalValue else logicalValue
 
-    fun changeChecked(newChecked: Boolean) {
-        val newLogicalValue = if (entry.inverted) !newChecked else newChecked
-        onValueChange(state, ConfigScalar.BooleanValue(newLogicalValue))
-    }
+    ToggleConfigItem(
+        state = state,
+        position = position,
+        checked = checked,
+        onCheckedChange = { newChecked ->
+            val newLogicalValue = if (entry.inverted) !newChecked else newChecked
+            onValueChange(state, ConfigScalar.BooleanValue(newLogicalValue))
+        }
+    )
+}
 
+@Composable
+private fun ToggleConfigItem(
+    state: ConfigEntryState,
+    position: CardPosition,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
     DialogItemLayout(position) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable { changeChecked(!checked) }
+                .clickable { onCheckedChange(!checked) }
                 .padding(all = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -467,17 +457,11 @@ private fun SwitchConfigItem(
                 state = state,
             )
 
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                ResetEntryButton(
-                    state = state,
-                    versionConfig = versionConfig,
-                )
-
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                ResetEntryButton(state)
                 DefaultSwitch(
                     checked = checked,
-                    onCheckedChange = ::changeChecked
+                    onCheckedChange = onCheckedChange
                 )
             }
         }
@@ -488,7 +472,6 @@ private fun SwitchConfigItem(
 private fun ChoiceConfigItem(
     state: ConfigEntryState,
     position: CardPosition,
-    versionConfig: Boolean,
     onValueChange: (ConfigEntryState, ConfigScalar) -> Unit
 ) {
     val entry = state.entry as SingleChoiceEntry
@@ -498,7 +481,6 @@ private fun ChoiceConfigItem(
             state = state,
             toggle = toggle,
             position = position,
-            versionConfig = versionConfig,
             onValueChange = onValueChange
         )
         return
@@ -539,10 +521,7 @@ private fun ChoiceConfigItem(
                 )
             }
 
-            ResetEntryButton(
-                state = state,
-                versionConfig = versionConfig,
-            )
+            ResetEntryButton(state = state)
 
             val rotation by animateFloatAsState(
                 targetValue = if (expanded) -180f else 0f,
@@ -593,52 +572,25 @@ private fun ToggleChoiceConfigItem(
     state: ConfigEntryState,
     toggle: ChoicePresentation.Toggle,
     position: CardPosition,
-    versionConfig: Boolean,
     onValueChange: (ConfigEntryState, ConfigScalar) -> Unit
 ) {
     val checked = (state.value.asString().toIntOrNull() ?: 0) != 0
 
-    fun changeChecked(newChecked: Boolean) {
-        val value = if (newChecked) toggle.enabledValue else toggle.disabledValue
-        onValueChange(state, ConfigScalar.IntValue(value))
-    }
-
-    DialogItemLayout(position) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable { changeChecked(!checked) }
-                .padding(all = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            EntryHeader(
-                modifier = Modifier.weight(1f),
-                state = state,
-            )
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                ResetEntryButton(
-                    state = state,
-                    versionConfig = versionConfig,
-                )
-
-                DefaultSwitch(
-                    checked = checked,
-                    onCheckedChange = ::changeChecked
-                )
-            }
+    ToggleConfigItem(
+        state = state,
+        position = position,
+        checked = checked,
+        onCheckedChange = { newChecked ->
+            val value = if (newChecked) toggle.enabledValue else toggle.disabledValue
+            onValueChange(state, ConfigScalar.IntValue(value))
         }
-    }
+    )
 }
 
 @Composable
 private fun OrderedChoiceConfigItem(
     state: ConfigEntryState,
-    position: CardPosition,
-    versionConfig: Boolean
+    position: CardPosition
 ) {
     val entry = state.entry as OrderedChoiceEntry
     val hasCheckbox = entry.defaultEnabled != null
@@ -672,10 +624,7 @@ private fun OrderedChoiceConfigItem(
                 modifier = Modifier.weight(1f),
                 state = state,
             )
-            ResetEntryButton(
-                state = state,
-                versionConfig = versionConfig
-            )
+            ResetEntryButton(state = state)
 
             val rotation by animateFloatAsState(
                 targetValue = if (expanded) -180f else 0f,
@@ -808,13 +757,16 @@ private fun TextConfigItem(state: ConfigEntryState, position: CardPosition) {
 }
 
 @Composable
-private fun NumberConfigItem(state: ConfigEntryState, position: CardPosition, versionConfig: Boolean) {
+private fun NumberConfigItem(state: ConfigEntryState, position: CardPosition) {
     val entry = state.entry as NumberEntry
-    if (entry.slider != null) {
-        SliderNumberConfigItem(state, entry, position, versionConfig)
+    if (entry.slider != null) { // 使用滑动条
+        SliderNumberConfigItem(state, entry, position)
         return
     }
-    var text by remember(state.value, state.isOverridden) { mutableStateOf(state.value.asString()) }
+
+    var text by remember(state.value, state.isOverridden) {
+        mutableStateOf(state.value.asString())
+    }
     val parsed = entry.parse(text)
 
     DialogItemLayout(position) {
@@ -829,10 +781,7 @@ private fun NumberConfigItem(state: ConfigEntryState, position: CardPosition, ve
                     modifier = Modifier.weight(1f),
                     state = state,
                 )
-                ResetEntryButton(
-                    state = state,
-                    versionConfig = versionConfig
-                )
+                ResetEntryButton(state = state)
             }
 
             OwnOutlinedTextField(
@@ -859,8 +808,7 @@ private fun NumberConfigItem(state: ConfigEntryState, position: CardPosition, ve
 private fun SliderNumberConfigItem(
     state: ConfigEntryState,
     entry: NumberEntry,
-    position: CardPosition,
-    versionConfig: Boolean
+    position: CardPosition
 ) {
     val slider = requireNotNull(entry.slider)
     val mapping = slider.mapping
@@ -883,19 +831,14 @@ private fun SliderNumberConfigItem(
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                EntryHeader(
-                    modifier = Modifier.weight(1f),
-                    state = state,
-                )
-                ResetEntryButton(
-                    state = state,
-                    versionConfig = versionConfig
-                )
+                EntryHeader(state, Modifier.weight(1f))
+                ResetEntryButton(state)
             }
             SimpleTextSlider(
                 modifier = Modifier.fillMaxWidth(),
                 value = currentPosition,
                 valueRange = mapping.positionRange,
+                shorter = true,
                 steps = mapping.steps,
                 onValueChange = { newPosition ->
                     state.saveValue(ConfigScalar.IntValue(gesture.onPositionChange(newPosition, currentValue)))

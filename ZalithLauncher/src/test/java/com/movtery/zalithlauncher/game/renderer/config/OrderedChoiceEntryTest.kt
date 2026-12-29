@@ -300,7 +300,7 @@ class OrderedChoiceEntryTest {
         exception.saveEnabled(false)
         session.save()
         assertNull(store.getValue("renderer", exception.entry.id))
-        assertEquals(false, store.getEnabled("renderer", exception.entry.id))
+        assertNull(store.getEnabled("renderer", exception.entry.id))
 
         global.saveValue(ConfigScalar.StringValue("compute,native"))
         session.save()
@@ -489,17 +489,157 @@ class OrderedChoiceEntryTest {
     @Test
     fun returningToStoredValueSkipsSave() {
         val store = MemoryRendererConfigStore()
-        store.putValue("renderer", globalEntry.id, globalEntry.defaultValue)
+        val storedValue = globalEntry.coerce(ConfigScalar.StringValue("unroll,compute"))
+        store.putValue("renderer", globalEntry.id, storedValue)
         val session = RendererConfigSession("renderer", RendererConfigSpec(listOf(globalEntry)), store, store)
         val state = session.states.single()
 
         state.saveValue(ConfigScalar.StringValue("compute,native"))
         assertTrue(session.isModified())
-        state.saveValue(globalEntry.defaultValue)
+        state.saveValue(storedValue)
 
         assertFalse(session.isModified())
         session.save()
-        assertEquals(globalEntry.defaultValue, store.getValue("renderer", globalEntry.id))
+        assertEquals(storedValue, store.getValue("renderer", globalEntry.id))
+    }
+
+    @Test
+    fun returningToDefaultImmediatelyDisablesResetAvailability() {
+        val store = MemoryRendererConfigStore()
+        val session = RendererConfigSession("renderer", MobileGluesRenderer.configSpec, store, store)
+        val state = session.states.single { it.entry.id == "sfpewLayer" }
+
+        assertFalse(session.hasNonDefaultValues)
+        state.saveValue(ConfigScalar.BooleanValue(false))
+        assertTrue(session.hasNonDefaultValues)
+        state.saveValue(ConfigScalar.BooleanValue(true))
+        assertFalse(session.hasNonDefaultValues)
+
+        session.save()
+        assertNull(store.getValue("renderer", state.entry.id))
+        assertNull(store.getEnabled("renderer", state.entry.id))
+        assertFalse(session.isModified())
+        assertFalse(session.hasNonDefaultValues)
+    }
+
+    @Test
+    fun savingDefaultValueRemovesExistingGlobalOverride() {
+        val store = MemoryRendererConfigStore()
+        store.putValue("renderer", "sfpewLayer", ConfigScalar.BooleanValue(false))
+        val session = RendererConfigSession("renderer", MobileGluesRenderer.configSpec, store, store)
+        val state = session.states.single { it.entry.id == "sfpewLayer" }
+
+        assertTrue(session.hasNonDefaultValues)
+        state.saveValue(ConfigScalar.BooleanValue(true))
+        assertFalse(session.hasNonDefaultValues)
+        session.save()
+
+        assertNull(store.getValue("renderer", state.entry.id))
+        assertFalse(session.isModified())
+    }
+
+    @Test
+    fun initializationPrunesDefaultEquivalentGlobalEntry() {
+        val store = MemoryRendererConfigStore()
+        val entry = globalEntry.copy(defaultEnabled = false)
+        store.putValue("renderer", entry.id, entry.defaultValue)
+        store.putEnabled("renderer", entry.id, false)
+
+        val session = RendererConfigSession("renderer", RendererConfigSpec(listOf(entry)), store, store)
+
+        assertFalse(session.hasNonDefaultValues)
+        assertFalse(session.isModified())
+        assertNull(store.getValue("renderer", entry.id))
+        assertNull(store.getEnabled("renderer", entry.id))
+    }
+
+    @Test
+    fun versionInitializationPrunesEntryMatchingGlobalValueAndEnabled() {
+        val globalStore = MemoryRendererConfigStore()
+        val localStore = MemoryRendererConfigStore()
+        val entry = globalEntry.copy(defaultEnabled = false)
+        val globalValue = entry.coerce(ConfigScalar.StringValue("compute,native"))
+        globalStore.putValue("renderer", entry.id, globalValue)
+        globalStore.putEnabled("renderer", entry.id, true)
+        localStore.putValue("renderer", entry.id, globalValue)
+        localStore.putEnabled("renderer", entry.id, true)
+
+        val session = RendererConfigSession("renderer", RendererConfigSpec(listOf(entry)), localStore, globalStore)
+        val state = session.states.single()
+
+        assertNull(localStore.getValue("renderer", entry.id))
+        assertNull(localStore.getEnabled("renderer", entry.id))
+        assertEquals(globalValue, globalStore.getValue("renderer", entry.id))
+        assertEquals(true, globalStore.getEnabled("renderer", entry.id))
+        assertEquals(globalValue, state.value)
+        assertEquals(true, state.enabled)
+        assertFalse(session.hasNonDefaultValues)
+
+        val newGlobalValue = entry.coerce(ConfigScalar.StringValue("unroll,compute"))
+        globalStore.putValue("renderer", entry.id, newGlobalValue)
+        globalStore.putEnabled("renderer", entry.id, false)
+        state.reload()
+        assertEquals(newGlobalValue, state.value)
+        assertEquals(false, state.enabled)
+        assertFalse(session.hasNonDefaultValues)
+    }
+
+    @Test
+    fun versionEntryWithDifferentEnabledRemainsAnOverride() {
+        val globalStore = MemoryRendererConfigStore()
+        val localStore = MemoryRendererConfigStore()
+        val entry = globalEntry.copy(defaultEnabled = false)
+        val globalValue = entry.coerce(ConfigScalar.StringValue("compute,native"))
+        globalStore.putValue("renderer", entry.id, globalValue)
+        globalStore.putEnabled("renderer", entry.id, true)
+        localStore.putValue("renderer", entry.id, globalValue)
+        localStore.putEnabled("renderer", entry.id, false)
+
+        val session = RendererConfigSession("renderer", RendererConfigSpec(listOf(entry)), localStore, globalStore)
+        session.save()
+
+        assertTrue(session.hasNonDefaultValues)
+        assertEquals(globalValue, localStore.getValue("renderer", entry.id))
+        assertEquals(false, localStore.getEnabled("renderer", entry.id))
+    }
+
+    @Test
+    fun savingGlobalValueRemovesExistingVersionOverride() {
+        val globalStore = MemoryRendererConfigStore()
+        val localStore = MemoryRendererConfigStore()
+        globalStore.putValue("renderer", "enableANGLE", ConfigScalar.IntValue(2))
+        localStore.putValue("renderer", "enableANGLE", ConfigScalar.IntValue(0))
+        val session = RendererConfigSession("renderer", MobileGluesRenderer.configSpec, localStore, globalStore)
+        val state = session.states.single { it.entry.id == "enableANGLE" }
+
+        assertTrue(session.hasNonDefaultValues)
+        state.saveValue(ConfigScalar.IntValue(2))
+        assertFalse(session.hasNonDefaultValues)
+        session.save()
+
+        assertNull(localStore.getValue("renderer", state.entry.id))
+        assertEquals(ConfigScalar.IntValue(2), globalStore.getValue("renderer", state.entry.id))
+        assertEquals(ConfigScalar.IntValue(2), state.value)
+    }
+
+    @Test
+    fun returningToGlobalValueDoesNotCreateVersionOverride() {
+        val globalStore = MemoryRendererConfigStore()
+        val localStore = MemoryRendererConfigStore()
+        globalStore.putValue("renderer", "enableANGLE", ConfigScalar.IntValue(2))
+        val session = RendererConfigSession("renderer", MobileGluesRenderer.configSpec, localStore, globalStore)
+        val state = session.states.single { it.entry.id == "enableANGLE" }
+
+        assertFalse(session.hasNonDefaultValues)
+        state.saveValue(ConfigScalar.IntValue(0))
+        assertTrue(session.hasNonDefaultValues)
+        state.saveValue(ConfigScalar.IntValue(2))
+        assertFalse(session.hasNonDefaultValues)
+        session.save()
+
+        assertNull(localStore.getValue("renderer", state.entry.id))
+        assertNull(localStore.getEnabled("renderer", state.entry.id))
+        assertFalse(session.isModified())
     }
 
     private fun orderedEntry(vararg values: String) = OrderedChoiceEntry(

@@ -85,7 +85,6 @@ import com.movtery.zalithlauncher.game.renderer.config.ConfigScalar
 import com.movtery.zalithlauncher.game.renderer.config.ConfigText
 import com.movtery.zalithlauncher.game.renderer.config.GlobalRendererConfigStore
 import com.movtery.zalithlauncher.game.renderer.config.NumberEntry
-import com.movtery.zalithlauncher.game.renderer.config.NumberSliderGesture
 import com.movtery.zalithlauncher.game.renderer.config.OrderedChoiceEntry
 import com.movtery.zalithlauncher.game.renderer.config.RendererConfigSession
 import com.movtery.zalithlauncher.game.renderer.config.SingleChoiceEntry
@@ -114,11 +113,13 @@ import com.movtery.zalithlauncher.ui.theme.onItemColor
 import com.movtery.zalithlauncher.utils.animation.getAnimateTween
 import com.movtery.zalithlauncher.utils.getGpuRenderer
 import com.movtery.zalithlauncher.utils.platform.getTotalMemory
+import java.io.File
+import kotlin.math.roundToInt
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import sh.calvin.reorderable.ReorderableColumn
-import java.io.File
 
 private data class GpuQueryState(
     val loaded: Boolean,
@@ -297,7 +298,7 @@ fun RendererConfigDialog(
                     ) {
                         FilledTonalButton(
                             onClick = { showResetDialog = true },
-                            enabled = session.hasOverrides
+                            enabled = session.hasNonDefaultValues
                         ) {
                             MarqueeText(
                                 text = stringResource(
@@ -339,7 +340,7 @@ fun RendererConfigDialog(
         var remainingSeconds by remember(change) { mutableIntStateOf(confirmation.countdownSeconds) }
         LaunchedEffect(change) {
             while (remainingSeconds > 0) {
-                delay(1000)
+                delay(1000.milliseconds)
                 remainingSeconds--
             }
         }
@@ -811,15 +812,24 @@ private fun SliderNumberConfigItem(
     position: CardPosition
 ) {
     val slider = requireNotNull(entry.slider)
-    val mapping = slider.mapping
+    val sliderRange = slider.range
     val context = LocalContext.current
     val totalRamBytes by produceState(0L, context, entry.id) {
         value = withContext(Dispatchers.IO) { getTotalMemory(context) }
     }
     val currentValue = state.value.asString().toIntOrNull() ?: -1
-    val gesture = remember(state, totalRamBytes) { NumberSliderGesture(mapping, totalRamBytes) }
-    var gestureRevision by remember(state) { mutableIntStateOf(0) }
-    val currentPosition = gestureRevision.let { gesture.positionFor(currentValue) }
+    var dragging by remember(state, totalRamBytes) { mutableStateOf(false) }
+    var dragRange by remember(state, totalRamBytes) {
+        mutableStateOf(sliderRange.range(currentValue, totalRamBytes))
+    }
+    val range = if (dragging && state.isOverridden) {
+        dragRange
+    } else {
+        sliderRange.range(currentValue, totalRamBytes)
+    }
+    LaunchedEffect(state.isOverridden) {
+        if (!state.isOverridden) dragging = false
+    }
     val disabledText = stringResource(slider.disabledText)
     val suffix = slider.suffix?.let { " $it" }.orEmpty()
 
@@ -836,19 +846,20 @@ private fun SliderNumberConfigItem(
             }
             SimpleTextSlider(
                 modifier = Modifier.fillMaxWidth(),
-                value = currentPosition,
-                valueRange = mapping.positionRange,
+                value = currentValue.toFloat(),
+                valueRange = range.first.toFloat()..range.last.toFloat(),
                 shorter = true,
-                steps = mapping.steps,
-                onValueChange = { newPosition ->
-                    state.saveValue(ConfigScalar.IntValue(gesture.onPositionChange(newPosition, currentValue)))
+                steps = sliderRange.steps,
+                onValueChange = { newValue ->
+                    if (!dragging) {
+                        dragRange = sliderRange.range(currentValue, totalRamBytes)
+                        dragging = true
+                    }
+                    state.saveValue(ConfigScalar.IntValue(newValue.roundToInt()))
                 },
-                onValueChangeFinished = {
-                    gesture.finish()
-                    gestureRevision++
-                },
-                valueText = { sliderPosition ->
-                    val value = gesture.valueAt(sliderPosition, currentValue)
+                onValueChangeFinished = { dragging = false },
+                valueText = { sliderValue ->
+                    val value = sliderValue.roundToInt()
                     if (value > 0) "$value$suffix" else disabledText
                 }
             )

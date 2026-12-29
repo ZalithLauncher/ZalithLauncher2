@@ -24,7 +24,7 @@ import androidx.compose.runtime.setValue
 
 /**
  * 配置对话框的编辑会话，管理一个渲染器的全部配置项状态、延迟保存及整体重置；
- * 构建时清理存储中已不在规范内的失效配置项
+ * 构建时清理失效配置项和与有效默认值一致的显式覆盖
  */
 class RendererConfigSession(
     private val rendererId: String,
@@ -45,7 +45,12 @@ class RendererConfigSession(
         }
     }
 
-    val hasOverrides: Boolean get() = states.any { it.isOverridden }
+    init {
+        states.forEach { it.reload() }
+        states.forEach { it.pruneDefaultOverride() }
+    }
+
+    val hasNonDefaultValues: Boolean get() = states.any { !it.isUsingDefaultValue() }
 
     fun isModified(): Boolean = states.any { it.isModified() }
 
@@ -111,17 +116,25 @@ class ConfigEntryState(
                 (pendingValueRemoval && storedValue != null)
 
     fun save() {
-        if (pendingValueRemoval) {
-            if (storedValue != null) localStore.removeValue(rendererId, entry.id)
+        if (isUsingDefaultValue()) {
+            if (storedValue != null || storedEnabled != null) {
+                localStore.removeEntry(rendererId, entry.id)
+            }
             storedValue = null
-        } else if (valueModified && storedValue != value) {
-            localStore.putValue(rendererId, entry.id, value)
-            storedValue = value
-        }
-        val newEnabled = pendingEnabled
-        if (newEnabled != null && storedEnabled != newEnabled) {
-            localStore.putEnabled(rendererId, entry.id, newEnabled)
-            storedEnabled = newEnabled
+            storedEnabled = null
+        } else {
+            if (pendingValueRemoval) {
+                if (storedValue != null) localStore.removeValue(rendererId, entry.id)
+                storedValue = null
+            } else if (valueModified && storedValue != value) {
+                localStore.putValue(rendererId, entry.id, value)
+                storedValue = value
+            }
+            val newEnabled = pendingEnabled
+            if (newEnabled != null && storedEnabled != newEnabled) {
+                localStore.putEnabled(rendererId, entry.id, newEnabled)
+                storedEnabled = newEnabled
+            }
         }
         valueModified = false
         pendingEnabled = null
@@ -148,6 +161,13 @@ class ConfigEntryState(
             entry.defaultEnabled
         }
         return value == defaultValue && enabled == defaultEnabled
+    }
+
+    fun pruneDefaultOverride() {
+        if ((storedValue != null || storedEnabled != null) && isUsingDefaultValue()) {
+            localStore.removeEntry(rendererId, entry.id)
+            reload()
+        }
     }
 
     fun reload() {

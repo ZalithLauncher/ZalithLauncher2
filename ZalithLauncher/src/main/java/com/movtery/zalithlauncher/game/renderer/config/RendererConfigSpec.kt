@@ -82,17 +82,14 @@ sealed interface ChoicePresentation {
     data class Toggle(val disabledValue: Int = 0, val enabledValue: Int = 1) : ChoicePresentation
 }
 
-/** 数字滑块的取值映射 */
-interface NumberSliderMapping {
-    val positionRange: ClosedFloatingPointRange<Float>
+/** 数字滑块的取值范围 */
+fun interface NumberSliderRange {
+    fun range(currentValue: Int, totalRamBytes: Long): IntRange
     val steps: Int get() = 0
-    fun ceiling(currentValue: Int, totalRamBytes: Long): Int
-    fun toPosition(value: Int, ceiling: Int): Float
-    fun toValue(position: Float, ceiling: Int): Int
 }
 
 data class NumberSlider(
-    val mapping: NumberSliderMapping,
+    val range: NumberSliderRange,
     @StringRes val disabledText: Int,
     val suffix: String? = null
 )

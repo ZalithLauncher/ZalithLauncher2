@@ -25,6 +25,7 @@ import com.movtery.zalithlauncher.game.renderer.config.ConfigConfirmation
 import com.movtery.zalithlauncher.game.renderer.config.ConfigScalar
 import com.movtery.zalithlauncher.game.renderer.config.ConfigTarget
 import com.movtery.zalithlauncher.game.renderer.config.NumberSlider
+import com.movtery.zalithlauncher.game.renderer.config.NumberSliderRange
 import com.movtery.zalithlauncher.game.renderer.config.ResolvedRendererConfig
 import com.movtery.zalithlauncher.game.renderer.config.rendererConfigSpec
 import com.movtery.zalithlauncher.path.PathManager
@@ -57,7 +58,10 @@ object MobileGluesRenderer : ConfigurableRenderer {
                 requiresGpuRenderer = true,
                 gpuRendererRequired = { newValue -> newValue.intOrNull() == 3 },
                 shouldConfirm = { _, newValue, context ->
-                    newValue.intOrNull() == 3 && context.gpuRenderer.isAdreno740()
+                    val isAdreno740 = context.gpuRenderer.let {
+                        it != null && it.contains("adreno", ignoreCase = true) && it.contains("740")
+                    }
+                    newValue.intOrNull() == 3 && isAdreno740
                 }
             )
         ) {
@@ -118,7 +122,7 @@ object MobileGluesRenderer : ConfigurableRenderer {
             emptyValue = ConfigScalar.IntValue(-1),
             target = ConfigTarget.JsonField("maxGlslCacheSize"),
             slider = NumberSlider(
-                mapping = MobileGluesGlslCacheScale,
+                range = MobileGluesGlslCacheRange,
                 disabledText = R.string.generic_disable,
                 suffix = "MiB"
             ),
@@ -340,5 +344,17 @@ private fun normalizeGlVersion(value: ConfigScalar): ConfigScalar {
     return ConfigScalar.IntValue(normalized)
 }
 
-private fun String?.isAdreno740(): Boolean =
-    this != null && contains("adreno", ignoreCase = true) && contains("740")
+/** GLSL 缓存滑块的 MiB 取值范围 */
+internal object MobileGluesGlslCacheRange : NumberSliderRange {
+    private const val RAM_DIVISOR = 16L
+    private const val MIN_UPPER_BOUND_MIB = 64L
+    private const val MAX_UPPER_BOUND_MIB = 8192L
+
+    fun baseCeiling(totalRamBytes: Long): Int =
+        (totalRamBytes / (RAM_DIVISOR * 1024 * 1024))
+            .coerceIn(MIN_UPPER_BOUND_MIB, MAX_UPPER_BOUND_MIB)
+            .toInt()
+
+    override fun range(currentValue: Int, totalRamBytes: Long): IntRange =
+        -1..maxOf(baseCeiling(totalRamBytes), currentValue)
+}

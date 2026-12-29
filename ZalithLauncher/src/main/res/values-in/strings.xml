@@ -1522,7 +1522,6 @@
     <string name="renderer_config_mg_depthfix_desc">Solusi Alternatif untuk kedalaman jelas yang rusak ketika backend ANGLE aktif; Nyalakan jika render dunia melalui geometri</string>
     <string name="renderer_config_mg_glversion_title">Versi OpenGL yang dilaporkan</string>
     <string name="renderer_config_mg_glversion_desc">Pilih versi OpenGL yang dilaporkan ke permainan</string>
-    <string name="renderer_config_mg_glversion_automatic">Otomatis</string>
     <string name="renderer_config_mg_glslcache_title">Batas Cache Shader</string>
     <string name="renderer_config_mg_glslcache_desc">Batas cache terjemahan Shader dalam MiB; Kosongkan untuk menonaktifkan cache</string>
     <string name="renderer_config_mg_ext_timer_title">Ekstensi Timer Query</string>
@@ -1533,10 +1532,6 @@
     <string name="renderer_config_mg_ext_dsa_desc">Mengekspos ekstensi GL_EXT_direct_state_access</string>
     <string name="renderer_config_mg_fsr1_title">Preset FSR1</string>
     <string name="renderer_config_mg_fsr1_desc">Pilih preset FSR1 untuk menukar kualitas gambar demi performa</string>
-    <string name="renderer_config_mg_fsr1_ultra_quality">Kualitas Ultra</string>
-    <string name="renderer_config_mg_fsr1_quality">Kualitas</string>
-    <string name="renderer_config_mg_fsr1_balanced">Seimbang</string>
-    <string name="renderer_config_mg_fsr1_performance">Performa</string>
     <string name="settings_renderer_sfpew_plugin_layer_title">Lapisan Kompatibilitas SFPEW (Renderer Plugins)</string>
     <string name="settings_renderer_sfpew_plugin_layer_summary">Menambahkan SimpleFPEWrapper ke plugin renderer tanpa dukungan pipeline fungsi tetap untuk OpenGL 1.x / 2.1 rendering jadul</string>
     <string name="renderer_config_sfpew_relaxed_context_title">Konteks Santai</string>
@@ -1607,8 +1602,6 @@
     <string name="settings_renderer_config_reset_message">Atur ulang semua pengaturan %s ke nilai defaultnya?</string>
     <string name="renderer_config_mg_sfpew_title">Lapisan Kompatibilitas SFPEW</string>
     <string name="renderer_config_mg_sfpew_desc">Teruskan panggilan EGL dan OpenGL dari perender melalui lapisan SimpleFPEWrapper; cobalah untuk menonaktifkan fitur ini jika permainan mengalami masalah rendering. Fitur ini akan dinonaktifkan secara otomatis apabila terdeteksi adanya mod emulator FPE tertentu.</string>
-    <string name="renderer_config_mg_count_launch_title">Pelaporan Sesi Peluncuran</string>
-    <string name="renderer_config_mg_count_launch_desc">Laporkan hanya sesi permainan yang dimulai dari peluncur (launcher), tidak termasuk tolok ukur (benchmark) dan perangkat alat (tools)</string>
     <string name="renderer_config_mg_angle_title">Backend ANGLE</string>
     <string name="renderer_config_mg_angle_desc">Pilih bagaimana MobileGlues menggunakan backend ANGLE (GLES pada Vulkan)</string>
     <string name="renderer_config_mg_angle_disable_when_possible">Nonaktifkan Jika Memungkinkan</string>

@@ -22,6 +22,7 @@ data class ResolvedConfigEntry(
     val entry: ConfigEntry,
     val value: ConfigScalar,
     val enabled: Boolean?,
+    val defaultValue: ConfigScalar,
 )
 
 /**
@@ -68,6 +69,7 @@ data class ResolvedRendererConfig(
     val jsonFields: Map<String, ConfigScalar> = buildMap {
         this@ResolvedRendererConfig.entries.forEach { resolved ->
             val target = resolved.entry.target as? ConfigTarget.JsonField ?: return@forEach
+            if (target.omitWhenDefault && resolved.value == resolved.defaultValue) return@forEach
             when (val entry = resolved.entry) {
                 is SwitchEntry -> {
                     val enabled = (resolved.value as? ConfigScalar.BooleanValue)?.value == true
@@ -96,6 +98,7 @@ data class ResolvedRendererConfig(
 data class ResolvedEntryState(
     val value: ConfigScalar,
     val enabled: Boolean?,
+    val defaultValue: ConfigScalar,
 )
 
 /**
@@ -122,6 +125,7 @@ fun resolveEntry(
     return ResolvedEntryState(
         value = entry.coerce(localValue ?: globalValue ?: defaultValue),
         enabled = enabled,
+        defaultValue = defaultValue,
     )
 }
 
@@ -144,6 +148,7 @@ fun resolveRendererConfig(
                 entry = entry,
                 value = state.value,
                 enabled = state.enabled,
+                defaultValue = state.defaultValue,
             )
         }
     )

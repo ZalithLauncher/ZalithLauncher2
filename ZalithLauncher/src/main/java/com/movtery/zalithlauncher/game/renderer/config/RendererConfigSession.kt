@@ -80,6 +80,7 @@ class ConfigEntryState(
     private var storedEnabled: Boolean? = null
     private var valueModified = false
     private var pendingEnabled: Boolean? = null
+    private var pendingValueRemoval = false
 
     init {
         reload()
@@ -88,13 +89,16 @@ class ConfigEntryState(
     fun saveValue(newValue: ConfigScalar) {
         value = entry.coerce(newValue)
         valueModified = true
+        pendingValueRemoval = false
         isOverridden = true
     }
 
     fun saveEnabled(newValue: Boolean) {
-        if (newValue && entry is OrderedChoiceEntry) {
-            if (!valueModified) reload()
-            valueModified = true
+        if (entry is OrderedChoiceEntry) {
+            // 独立排序每次启用都从当前全局顺序展开，关闭后不再保留旧值
+            value = resolveEntry(rendererId, entry, localStore, globalStore, inheritedValues()).defaultValue
+            valueModified = newValue
+            pendingValueRemoval = !newValue
         }
         enabled = newValue
         pendingEnabled = newValue
@@ -103,10 +107,14 @@ class ConfigEntryState(
 
     fun isModified(): Boolean =
         (valueModified && storedValue != value) ||
-                (pendingEnabled != null && storedEnabled != pendingEnabled)
+                (pendingEnabled != null && storedEnabled != pendingEnabled) ||
+                (pendingValueRemoval && storedValue != null)
 
     fun save() {
-        if (valueModified && storedValue != value) {
+        if (pendingValueRemoval) {
+            if (storedValue != null) localStore.removeValue(rendererId, entry.id)
+            storedValue = null
+        } else if (valueModified && storedValue != value) {
             localStore.putValue(rendererId, entry.id, value)
             storedValue = value
         }
@@ -117,6 +125,7 @@ class ConfigEntryState(
         }
         valueModified = false
         pendingEnabled = null
+        pendingValueRemoval = false
         updateOverride()
     }
 
@@ -124,6 +133,17 @@ class ConfigEntryState(
         localStore.removeEntry(rendererId, entry.id)
         reload()
     }
+
+    /** 恢复当前有效默认顺序，保留独立排序的启用状态和版本覆盖 */
+    fun restoreDefaultValue() {
+        value = resolveEntry(rendererId, entry, localStore, globalStore, inheritedValues()).defaultValue
+        valueModified = true
+        pendingValueRemoval = false
+        isOverridden = true
+    }
+
+    fun isUsingDefaultValue(): Boolean =
+        value == resolveEntry(rendererId, entry, localStore, globalStore, inheritedValues()).defaultValue
 
     fun reload() {
         storedValue = localStore.getValue(rendererId, entry.id)
@@ -133,6 +153,7 @@ class ConfigEntryState(
         enabled = state.enabled
         valueModified = false
         pendingEnabled = null
+        pendingValueRemoval = false
         updateOverride()
     }
 

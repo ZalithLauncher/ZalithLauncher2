@@ -49,6 +49,18 @@ class OrderedChoiceEntryTest {
     }
 
     @Test
+    fun normalizesBackendSeparatorsAndNames() {
+        val value = globalEntry.coerce(
+            ConfigScalar.StringValue("Multi_Arrays; multi-indirect;UN\tROLL")
+        )
+
+        assertEquals(
+            "multiarrays,multiindirect,unroll,native,multibasevertex,indirect,basevertex,compute",
+            value.asString()
+        )
+    }
+
+    @Test
     fun functionEntryRejectsBackendsItDoesNotImplement() {
         val entry = orderedEntry("multiarrays", "multiindirect", "unroll")
 
@@ -91,7 +103,7 @@ class OrderedChoiceEntryTest {
     }
 
     @Test
-    fun mobileGluesDefaultsAreFullyWrittenToJson() {
+    fun mobileGluesWritesDefaultsExceptDefaultGlobalMultidrawOrder() {
         val store = MemoryRendererConfigStore()
 
         val config = resolveRendererConfig(
@@ -100,10 +112,37 @@ class OrderedChoiceEntryTest {
             globalStore = store
         )
 
-        // 全量落盘：未编辑的项也按默认值写入，保证界面展示与实际生效一致
-        assertEquals(ConfigScalar.IntValue(0), config.jsonFields["enableANGLE"])
+        assertEquals(ConfigScalar.IntValue(1), config.jsonFields["enableANGLE"])
         assertEquals(ConfigScalar.IntValue(1), config.jsonFields["enableExtTimerQuery"])
         assertEquals(ConfigScalar.IntValue(32), config.jsonFields["maxGlslCacheSize"])
+        assertFalse(config.jsonFields.containsKey("multidrawOrder"))
+        assertEquals("1", config.environment["MG_COUNT_LAUNCH"])
+        assertFalse(config.entries.any { it.entry.id == "MG_COUNT_LAUNCH" })
+    }
+
+    @Test
+    fun mobileGluesExplicitAngleValuesOverrideNewDefault() {
+        val globalStore = MemoryRendererConfigStore()
+        val versionStore = MemoryRendererConfigStore()
+        globalStore.putValue("renderer", "enableANGLE", ConfigScalar.IntValue(0))
+
+        val angleEntry = MobileGluesRenderer.configSpec.entries.single { it.id == "enableANGLE" }
+        val globalConfig = resolveEntry(
+            rendererId = "renderer",
+            entry = angleEntry,
+            localStore = versionStore,
+            globalStore = globalStore
+        )
+        assertEquals(ConfigScalar.IntValue(0), globalConfig.value)
+
+        versionStore.putValue("renderer", "enableANGLE", ConfigScalar.IntValue(1))
+        val versionConfig = resolveEntry(
+            rendererId = "renderer",
+            entry = angleEntry,
+            localStore = versionStore,
+            globalStore = globalStore
+        )
+        assertEquals(ConfigScalar.IntValue(1), versionConfig.value)
     }
 
     @Test
@@ -221,20 +260,191 @@ class OrderedChoiceEntryTest {
     }
 
     @Test
-    fun enablingAfterEditingKeepsPendingOrder() {
+    fun enablingExceptionStartsFromCurrentDefaultOrder() {
         val store = MemoryRendererConfigStore()
         val entry = globalEntry.copy(defaultEnabled = false)
         val session = RendererConfigSession("renderer", RendererConfigSpec(listOf(entry)), store, store)
         val state = session.states.single()
-        val newOrder = ConfigScalar.StringValue("compute,native")
+        val editedOrder = ConfigScalar.StringValue("compute,native")
 
-        state.saveValue(newOrder)
+        state.saveValue(editedOrder)
         state.saveEnabled(true)
 
-        assertEquals(entry.coerce(newOrder), state.value)
+        assertEquals(entry.defaultValue, state.value)
         session.save()
-        assertEquals(entry.coerce(newOrder), store.getValue("renderer", entry.id))
+        assertEquals(entry.defaultValue, store.getValue("renderer", entry.id))
         assertEquals(true, store.getEnabled("renderer", entry.id))
+    }
+
+    @Test
+    fun defaultGlobalOrderIsOmittedAndCustomOrderIsWritten() {
+        val store = MemoryRendererConfigStore()
+        val defaultConfig = resolveRendererConfig("renderer", MobileGluesRenderer.configSpec, globalStore = store)
+        assertFalse(defaultConfig.jsonFields.containsKey("multidrawOrder"))
+
+        store.putValue("renderer", "multidrawOrder", ConfigScalar.StringValue("compute,native"))
+        val customConfig = resolveRendererConfig("renderer", MobileGluesRenderer.configSpec, globalStore = store)
+        assertTrue(customConfig.jsonFields.containsKey("multidrawOrder"))
+    }
+
+    @Test
+    fun disablingAndReenablingExceptionDiscardsOldIndependentOrder() {
+        val store = MemoryRendererConfigStore()
+        val session = RendererConfigSession("renderer", MobileGluesRenderer.configSpec, store, store)
+        val global = session.states.single { it.entry.id == "multidrawOrder" }
+        val exception = session.states.single { it.entry.id == "multidrawOrderElementsBaseVertex" }
+
+        exception.saveEnabled(true)
+        exception.saveValue(ConfigScalar.StringValue("unroll,compute"))
+        session.save()
+        exception.saveEnabled(false)
+        session.save()
+        assertNull(store.getValue("renderer", exception.entry.id))
+        assertEquals(false, store.getEnabled("renderer", exception.entry.id))
+
+        global.saveValue(ConfigScalar.StringValue("compute,native"))
+        session.save()
+        exception.saveEnabled(true)
+        assertEquals(
+            "compute,multibasevertex,multiindirect,indirect,basevertex,unroll",
+            exception.value.asString()
+        )
+    }
+
+    @Test
+    fun disablingAndReenablingWithoutSavingUsesCurrentGlobalExpansion() {
+        val store = MemoryRendererConfigStore()
+        val session = RendererConfigSession("renderer", MobileGluesRenderer.configSpec, store, store)
+        val exception = session.states.single { it.entry.id == "multidrawOrderElementsBaseVertex" }
+        val expected = exception.value
+
+        exception.saveEnabled(true)
+        exception.saveValue(ConfigScalar.StringValue("unroll,compute"))
+        exception.saveEnabled(false)
+        exception.saveEnabled(true)
+
+        assertEquals(expected, exception.value)
+        session.save()
+        assertEquals(expected, store.getValue("renderer", exception.entry.id))
+        assertEquals(true, store.getEnabled("renderer", exception.entry.id))
+    }
+
+    @Test
+    fun restoringExceptionOrderKeepsItEnabled() {
+        val store = MemoryRendererConfigStore()
+        val session = RendererConfigSession("renderer", MobileGluesRenderer.configSpec, store, store)
+        val exception = session.states.single { it.entry.id == "multidrawOrderElementsBaseVertex" }
+        val defaultValue = exception.value
+
+        exception.saveEnabled(true)
+        exception.saveValue(ConfigScalar.StringValue("unroll,compute"))
+        exception.restoreDefaultValue()
+
+        assertEquals(defaultValue, exception.value)
+        assertEquals(true, exception.enabled)
+        session.save()
+        assertEquals(defaultValue, store.getValue("renderer", exception.entry.id))
+        assertEquals(true, store.getEnabled("renderer", exception.entry.id))
+    }
+
+    @Test
+    fun resettingVersionExceptionFollowsGlobalConfiguration() {
+        val globalStore = MemoryRendererConfigStore()
+        val localStore = MemoryRendererConfigStore()
+        val id = "multidrawOrderElementsBaseVertex"
+        val globalValue = ConfigScalar.StringValue(
+            "compute,multibasevertex,multiindirect,indirect,basevertex,unroll"
+        )
+        globalStore.putValue("renderer", id, globalValue)
+        globalStore.putEnabled("renderer", id, true)
+        localStore.putValue("renderer", id, ConfigScalar.StringValue("unroll"))
+        localStore.putEnabled("renderer", id, false)
+        val session = RendererConfigSession("renderer", MobileGluesRenderer.configSpec, localStore, globalStore)
+        val exception = session.states.single { it.entry.id == id }
+
+        exception.reset()
+
+        assertNull(localStore.getValue("renderer", id))
+        assertNull(localStore.getEnabled("renderer", id))
+        assertEquals(globalValue, exception.value)
+        assertEquals(true, exception.enabled)
+    }
+
+    @Test
+    fun mobileGluesNormalizesLegacyAndCustomValues() {
+        val store = MemoryRendererConfigStore()
+        store.putValue("renderer", "angleDepthClearFixMode", ConfigScalar.BooleanValue(true))
+        val depthConfig = resolveRendererConfig("renderer", MobileGluesRenderer.configSpec, globalStore = store)
+        assertEquals(ConfigScalar.IntValue(1), depthConfig.jsonFields["angleDepthClearFixMode"])
+
+        listOf(0, -20).forEach { stored ->
+            store.putValue("renderer", "maxGlslCacheSize", ConfigScalar.IntValue(stored))
+            val config = resolveRendererConfig("renderer", MobileGluesRenderer.configSpec, globalStore = store)
+            assertEquals(ConfigScalar.IntValue(-1), config.jsonFields["maxGlslCacheSize"])
+        }
+        store.putValue("renderer", "maxGlslCacheSize", ConfigScalar.StringValue(""))
+        val emptyCacheConfig = resolveRendererConfig("renderer", MobileGluesRenderer.configSpec, globalStore = store)
+        assertEquals(ConfigScalar.IntValue(-1), emptyCacheConfig.jsonFields["maxGlslCacheSize"])
+
+        val expectedVersions = mapOf(
+            47 to 46,
+            38 to 33,
+            31 to 32,
+            -1 to 0,
+            45 to 45
+        )
+        expectedVersions.forEach { (stored, expected) ->
+            store.putValue("renderer", "customGLVersion", ConfigScalar.IntValue(stored))
+            val config = resolveRendererConfig("renderer", MobileGluesRenderer.configSpec, globalStore = store)
+            assertEquals(ConfigScalar.IntValue(expected), config.jsonFields["customGLVersion"])
+        }
+    }
+
+    @Test
+    fun mobileGluesToggleAndConfirmationSemantics() {
+        val store = MemoryRendererConfigStore()
+        store.putValue("renderer", "fsr1Setting", ConfigScalar.IntValue(3))
+        val config = resolveRendererConfig("renderer", MobileGluesRenderer.configSpec, globalStore = store)
+        assertEquals(ConfigScalar.IntValue(3), config.jsonFields["fsr1Setting"])
+        val entries = MobileGluesRenderer.configSpec.entries.filterIsInstance<SingleChoiceEntry>().associateBy { it.id }
+        assertTrue(entries.getValue("fsr1Setting").presentation is ChoicePresentation.Toggle)
+
+        val glVersion = entries.getValue("customGLVersion")
+        val confirmation = glVersion.confirmation!!
+        assertEquals(41, confirmation.countdownSeconds)
+        assertTrue(confirmation.html)
+        assertTrue(
+            confirmation.shouldConfirm(
+                ConfigScalar.IntValue(0),
+                ConfigScalar.IntValue(46),
+                ConfigConfirmationContext()
+            )
+        )
+        assertFalse(
+            confirmation.shouldConfirm(
+                ConfigScalar.IntValue(46),
+                ConfigScalar.IntValue(45),
+                ConfigConfirmationContext()
+            )
+        )
+
+        val angleConfirmation = entries.getValue("enableANGLE").confirmation!!
+        assertFalse(angleConfirmation.gpuRendererRequired(ConfigScalar.IntValue(1)))
+        assertTrue(angleConfirmation.gpuRendererRequired(ConfigScalar.IntValue(3)))
+        assertTrue(
+            angleConfirmation.shouldConfirm(
+                ConfigScalar.IntValue(1),
+                ConfigScalar.IntValue(3),
+                ConfigConfirmationContext("Adreno (TM) 740")
+            )
+        )
+        assertFalse(
+            angleConfirmation.shouldConfirm(
+                ConfigScalar.IntValue(1),
+                ConfigScalar.IntValue(3),
+                ConfigConfirmationContext("Mali-G78")
+            )
+        )
     }
 
     @Test
@@ -278,6 +488,10 @@ class OrderedChoiceEntryTest {
 
         override fun putEnabled(rendererId: String, entryId: String, enabled: Boolean) {
             this.enabled[rendererId to entryId] = enabled
+        }
+
+        override fun removeValue(rendererId: String, entryId: String) {
+            values.remove(rendererId to entryId)
         }
 
         override fun removeEntry(rendererId: String, entryId: String) {

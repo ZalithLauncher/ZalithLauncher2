@@ -56,9 +56,50 @@ sealed interface ConfigScalar {
     }
 }
 
+/** 配置确认所需的设备信息 */
+data class ConfigConfirmationContext(
+    val gpuRenderer: String? = null
+)
+
+/** 配置值变更前需要展示的确认 */
+data class ConfigConfirmation(
+    @StringRes val message: Int,
+    @StringRes val title: Int? = null,
+    @StringRes val confirmText: Int? = null,
+    val countdownSeconds: Int = 0,
+    val html: Boolean = false,
+    val requiresGpuRenderer: Boolean = false,
+    val gpuRendererRequired: (ConfigScalar) -> Boolean = { true },
+    val shouldConfirm: (oldValue: ConfigScalar, newValue: ConfigScalar, context: ConfigConfirmationContext) -> Boolean
+) {
+    init {
+        require(countdownSeconds >= 0) { "Countdown seconds cannot be negative" }
+    }
+}
+
+sealed interface ChoicePresentation {
+    data object Dropdown : ChoicePresentation
+    data class Toggle(val disabledValue: Int = 0, val enabledValue: Int = 1) : ChoicePresentation
+}
+
+/** 数字滑块的取值映射 */
+interface NumberSliderMapping {
+    val positionRange: ClosedFloatingPointRange<Float>
+    val steps: Int
+    fun ceiling(currentValue: Int, totalRamBytes: Long): Int
+    fun toPosition(value: Int, ceiling: Int): Float
+    fun toValue(position: Float, ceiling: Int): Int
+}
+
+data class NumberSlider(
+    val mapping: NumberSliderMapping,
+    @StringRes val disabledText: Int,
+    val suffix: String? = null
+)
+
 sealed interface ConfigTarget {
     data class Environment(val key: String) : ConfigTarget
-    data class JsonField(val key: String) : ConfigTarget
+    data class JsonField(val key: String, val omitWhenDefault: Boolean = false) : ConfigTarget
     /** SFPEW 兼容层（仅存于启动器配置） */
     data object SfpewLayer : ConfigTarget
 }
@@ -73,6 +114,7 @@ sealed interface ConfigEntry {
     val defaultValue: ConfigScalar
     val defaultEnabled: Boolean? get() = null
     val target: ConfigTarget
+    val confirmation: ConfigConfirmation? get() = null
 
     fun coerce(value: ConfigScalar): ConfigScalar
 }
@@ -83,7 +125,9 @@ data class SwitchEntry(
     override val description: ConfigText?,
     val default: Boolean,
     val enabledValue: ConfigScalar = ConfigScalar.StringValue("1"),
-    override val target: ConfigTarget
+    override val target: ConfigTarget,
+    val inverted: Boolean = false,
+    override val confirmation: ConfigConfirmation? = null
 ) : ConfigEntry {
     override val defaultValue: ConfigScalar = ConfigScalar.BooleanValue(default)
 
@@ -106,10 +150,15 @@ data class SingleChoiceEntry(
     val options: List<ChoiceOption>,
     override val defaultValue: ConfigScalar,
     override val defaultEnabled: Boolean? = null,
-    override val target: ConfigTarget
+    override val target: ConfigTarget,
+    val presentation: ChoicePresentation = ChoicePresentation.Dropdown,
+    val valueNormalizer: ((ConfigScalar) -> ConfigScalar)? = null,
+    override val confirmation: ConfigConfirmation? = null
 ) : ConfigEntry {
-    override fun coerce(value: ConfigScalar): ConfigScalar =
-        options.find { it.value.asString() == value.asString() }?.value ?: defaultValue
+    override fun coerce(value: ConfigScalar): ConfigScalar {
+        val normalized = valueNormalizer?.invoke(value) ?: value
+        return options.find { it.value.asString() == normalized.asString() }?.value ?: defaultValue
+    }
 }
 
 data class OrderedChoiceEntry(
@@ -132,9 +181,9 @@ data class OrderedChoiceEntry(
     }
 
     override fun coerce(value: ConfigScalar): ConfigScalar.StringValue {
-        val valuesByKey = options.associateBy { it.value.asString() }
-        val ordered = value.asString().split(',').mapNotNull(valuesByKey::get)
-        val defaults = defaultValue.value.split(',').mapNotNull(valuesByKey::get)
+        val valuesByKey = options.associateBy { it.value.asString().normalizedBackendKey() }
+        val ordered = value.asString().split(',', ';').mapNotNull { valuesByKey[it.normalizedBackendKey()] }
+        val defaults = defaultValue.value.split(',').mapNotNull { valuesByKey[it.normalizedBackendKey()] }
         return ConfigScalar.StringValue(
             (ordered + defaults).distinctBy { it.value.asString() }.joinToString(",") { it.value.asString() }
         )
@@ -150,11 +199,16 @@ data class NumberEntry(
     val integerOnly: Boolean = true,
     val min: Double? = null,
     val max: Double? = null,
-    override val target: ConfigTarget
+    override val target: ConfigTarget,
+    val slider: NumberSlider? = null,
+    val valueNormalizer: ((ConfigScalar) -> ConfigScalar)? = null
 ) : ConfigEntry {
-    override fun coerce(value: ConfigScalar): ConfigScalar = when (value) {
-        is ConfigScalar.StringValue if value.value.isEmpty() -> value
-        else -> parse(value.asString()) ?: defaultValue
+    override fun coerce(value: ConfigScalar): ConfigScalar {
+        val normalized = valueNormalizer?.invoke(value) ?: value
+        return when (normalized) {
+            is ConfigScalar.StringValue if normalized.value.isEmpty() -> normalized
+            else -> parse(normalized.asString()) ?: defaultValue
+        }
     }
 
     fun parse(text: String): ConfigScalar? {
@@ -194,6 +248,9 @@ data class RendererConfigSpec(
     val entries: List<ConfigEntry>,
     val fixedEnv: Map<String, String> = emptyMap()
 )
+
+private fun String.normalizedBackendKey(): String =
+    filterNot { it == ' ' || it == '\t' || it == '_' || it == '-' }.lowercase()
 
 fun configScalarFromJson(json: JsonPrimitive): ConfigScalar = when {
     json.isString -> ConfigScalar.StringValue(json.content)

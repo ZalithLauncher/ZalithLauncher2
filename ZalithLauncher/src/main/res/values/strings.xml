@@ -1873,44 +1873,87 @@
     <string name="settings_renderer_config_title">Renderer Configuration</string>
     <!-- Confirmation text for resetting all settings of one renderer; %s is the renderer name -->
     <string name="settings_renderer_config_reset_message">Reset all %s settings to their default values?</string>
+    <!-- Confirmation button with remaining seconds; %1$d is the seconds left -->
+    <string name="renderer_config_confirm_countdown">Confirm (%1$d s)</string>
     <!-- Title of the SFPEW compatibility layer switch in MobileGlues renderer settings -->
     <string name="renderer_config_mg_sfpew_title">SFPEW Compatibility Layer</string>
     <!-- Description of the SFPEW compatibility layer switch in MobileGlues renderer settings -->
     <string name="renderer_config_mg_sfpew_desc">Route the renderer\'s EGL and OpenGL calls through the SimpleFPEWrapper layer, and try turning this off if the game has rendering issues. It is disabled automatically when certain FPE emulator mods are detected</string>
-    <!-- Title of the launch session reporting switch in MobileGlues renderer settings -->
-    <string name="renderer_config_mg_count_launch_title">Launch Session Reporting</string>
-    <!-- Description of the launch session reporting switch in MobileGlues renderer settings -->
-    <string name="renderer_config_mg_count_launch_desc">Report only game sessions started from the launcher, excluding benchmarks and tools</string>
     <!-- Title of the ANGLE backend selector in MobileGlues renderer settings -->
     <string name="renderer_config_mg_angle_title">ANGLE Backend</string>
     <!-- Description of the ANGLE backend selector in MobileGlues renderer settings -->
-    <string name="renderer_config_mg_angle_desc">Choose how MobileGlues uses the ANGLE (GLES on Vulkan) backend</string>
-    <!-- ANGLE option that disables the backend when possible -->
-    <string name="renderer_config_mg_angle_disable_when_possible">Disable When Possible</string>
-    <!-- ANGLE option that enables the backend when possible -->
-    <string name="renderer_config_mg_angle_enable_when_possible">Enable When Possible</string>
+    <string name="renderer_config_mg_angle_desc">Choose whether MobileGlues prefers or forces the ANGLE (GLES on Vulkan) backend</string>
+    <!-- ANGLE option that prefers disabling the backend -->
+    <string name="renderer_config_mg_angle_disable_when_possible">Prefer Disabled</string>
+    <!-- ANGLE option that prefers enabling the backend -->
+    <string name="renderer_config_mg_angle_enable_when_possible">Prefer Enabled</string>
     <!-- ANGLE option that always disables the backend -->
-    <string name="renderer_config_mg_angle_force_disable">Force Disable</string>
+    <string name="renderer_config_mg_angle_force_disable">Disable</string>
     <!-- ANGLE option that always enables the backend -->
-    <string name="renderer_config_mg_angle_force_enable">Force Enable</string>
-    <!-- Title of the GL error handling selector in MobileGlues renderer settings -->
-    <string name="renderer_config_mg_noerror_title">GL Error Handling</string>
-    <!-- Description of the GL error handling selector in MobileGlues renderer settings -->
-    <string name="renderer_config_mg_noerror_desc">Choose which GL errors MobileGlues ignores to improve compatibility and speed</string>
-    <!-- GL error handling option using the renderer default -->
+    <string name="renderer_config_mg_angle_force_enable">Enable</string>
+    <!-- Confirmation shown when forcing ANGLE on an Adreno 740 device -->
+    <string name="renderer_config_mg_angle_adreno_warning">Force-enabling ANGLE on Adreno 740 devices is very likely to cause severe rendering issues. Continue?</string>
+    <!-- Title of the OpenGL error handling selector in MobileGlues renderer settings -->
+    <string name="renderer_config_mg_noerror_title">OpenGL Error Handling</string>
+    <!-- Description of the OpenGL error handling selector in MobileGlues renderer settings -->
+    <string name="renderer_config_mg_noerror_desc">Choose which OpenGL errors MobileGlues ignores to improve compatibility and speed</string>
+    <!-- OpenGL error handling option using the renderer default -->
     <string name="renderer_config_mg_noerror_auto">Automatic</string>
-    <!-- GL error handling option that reports all errors -->
+    <!-- OpenGL error handling option that reports all errors -->
     <string name="renderer_config_mg_noerror_off">Do Not Ignore Errors</string>
-    <!-- GL error handling option that ignores shader and program errors -->
+    <!-- OpenGL error handling option that ignores shader and program errors -->
     <string name="renderer_config_mg_noerror_shader">Ignore Shader and Program Errors</string>
-    <!-- GL error handling option that also ignores framebuffer errors -->
+    <!-- OpenGL error handling option that also ignores framebuffer errors -->
     <string name="renderer_config_mg_noerror_framebuffer">Also Ignore Framebuffer Errors</string>
+    <!-- Title of the ANGLE depth clear workaround in MobileGlues renderer settings -->
+    <string name="renderer_config_mg_depthfix_title">ANGLE Depth Clear Workaround</string>
+    <!-- Description of the ANGLE depth clear workaround in MobileGlues renderer settings -->
+    <string name="renderer_config_mg_depthfix_desc">Fix depth clear issues with ANGLE, including held items being obscured in Minecraft 1.21.5+</string>
+    <!-- Option enabling the first ANGLE depth clear workaround -->
+    <string name="renderer_config_mg_depthfix_enable_1">Enable workaround #1</string>
+    <!-- Confirmation shown before enabling the ANGLE depth clear workaround -->
+    <string name="renderer_config_mg_depthfix_warning">This workaround can fix held items being obscured in vanilla Minecraft 1.21.5+, but may reduce performance. Continue?</string>
+    <!-- Title of the built-in FSR1 switch in MobileGlues renderer settings -->
+    <string name="renderer_config_mg_fsr1_title">Built-in FSR1 (Experimental)</string>
+    <!-- Description of the built-in FSR1 switch and its Ultra Quality behavior -->
+    <string name="renderer_config_mg_fsr1_desc">Enable built-in FSR1; switching on from off selects the Ultra Quality preset</string>
+    <!-- Confirmation shown before enabling built-in FSR1 -->
+    <string name="renderer_config_mg_fsr1_warning">Built-in FSR1 may corrupt images on some drivers.\nOn Adreno GPUs, enable ANGLE for correct rendering. Using FSR1 with ANGLE may reduce performance. Continue?</string>
+    <!-- Title of the GLSL shader cache slider in MobileGlues renderer settings -->
+    <string name="renderer_config_mg_glslcache_title">Shader Cache Limit</string>
+    <!-- Description of the GLSL shader cache slider in MobileGlues renderer settings -->
+    <string name="renderer_config_mg_glslcache_desc">GLSL shader cache limit in MiB; sliding to Off disables caching without deleting existing files</string>
+    <!-- Title of the incomplete compute shader extension switch -->
+    <string name="renderer_config_mg_ext_compute_title">Incomplete ARB_compute_shader Extension</string>
+    <!-- Description of the incomplete compute shader extension switch -->
+    <string name="renderer_config_mg_ext_compute_desc">Expose the incomplete compute shader extension required by some mods</string>
+    <!-- Confirmation shown before enabling the incomplete compute shader extension -->
+    <string name="renderer_config_mg_ext_compute_warning">The incomplete ARB_compute_shader extension may cause issues with some shaders and mods. Continue?</string>
+    <!-- Title of the reverse switch that disables the timer query extension -->
+    <string name="renderer_config_mg_ext_timer_title">Disable Recommended timer_query Extension</string>
+    <!-- Description explaining the reversed timer query extension switch -->
+    <string name="renderer_config_mg_ext_timer_desc">Turn on to disable timer_query; leave off to keep the recommended extension enabled</string>
+    <!-- Title of the direct state access extension switch in MobileGlues renderer settings -->
+    <string name="renderer_config_mg_ext_dsa_title">Direct State Access Extension</string>
+    <!-- Description of the direct state access extension switch in MobileGlues renderer settings -->
+    <string name="renderer_config_mg_ext_dsa_desc">Expose the advanced GL_EXT_direct_state_access extension</string>
+    <!-- Title of the custom target OpenGL version selector -->
+    <string name="renderer_config_mg_glversion_title">Custom Target OpenGL Version</string>
+    <!-- Description of the custom target OpenGL version selector -->
+    <string name="renderer_config_mg_glversion_desc">Override the version reported to the game; leave disabled unless a mod requires it</string>
+    <!-- HTML confirmation shown before selecting a custom OpenGL version -->
+    <string name="renderer_config_mg_glversion_warning"><![CDATA[<b>Before enabling:</b><br/><br/>
+ • A custom OpenGL version may <b>crash the game or cause rendering issues</b>.<br/>
+ • Disable this option first when troubleshooting; reproduce issues with it disabled before reporting them.<br/>
+ • Enable it only when a mod specifically requires another OpenGL version.]]></string>
     <!-- Title of the global MultiDraw backend order in MobileGlues renderer settings -->
     <string name="renderer_config_mg_multidraw_order_title">MultiDraw Strategy Order</string>
     <!-- Description explaining how MobileGlues uses the global MultiDraw backend order -->
     <string name="renderer_config_mg_multidraw_order_desc">Higher strategies are preferred; failed strategies fall back in this order</string>
-    <!-- Description of the checkbox enabling a function-specific MultiDraw order -->
-    <string name="renderer_config_mg_multidraw_exception_desc">Enable to use an independent strategy order instead of the global order</string>
+    <!-- Description of the switch enabling a function-specific MultiDraw order -->
+    <string name="renderer_config_mg_multidraw_exception_desc">Enable an independent order; disabling deletes it and follows the global order again</string>
+    <!-- Button restoring a MultiDraw order to its current default -->
+    <string name="renderer_config_mg_multidraw_restore_order">Restore default order</string>
     <!-- MultiDraw strategy matching a native GLES core or extension function -->
     <string name="renderer_config_mg_multidraw_native">Native / Native EXT</string>
     <!-- Description of the native MultiDraw strategy -->
@@ -1919,44 +1962,6 @@
     <string name="renderer_config_mg_multidraw_unroll">Draw One by One</string>
     <!-- MultiDraw backend using compute shaders -->
     <string name="renderer_config_mg_multidraw_compute">Compute Shader</string>
-    <!-- Title of the ANGLE depth clear fix in MobileGlues renderer settings -->
-    <string name="renderer_config_mg_depthfix_title">ANGLE Depth Clear Fix</string>
-    <!-- Description of the ANGLE depth clear fix in MobileGlues renderer settings -->
-    <string name="renderer_config_mg_depthfix_desc">Workaround for broken depth clears when the ANGLE backend is active; enable if the world renders through geometry</string>
-    <!-- Title of the reported OpenGL version selector in MobileGlues renderer settings -->
-    <string name="renderer_config_mg_glversion_title">Reported OpenGL Version</string>
-    <!-- Description of the reported OpenGL version selector in MobileGlues renderer settings -->
-    <string name="renderer_config_mg_glversion_desc">Choose the OpenGL version reported to the game</string>
-    <!-- OpenGL version option that lets MobileGlues choose automatically -->
-    <string name="renderer_config_mg_glversion_automatic">Automatic</string>
-    <!-- Title of the shader cache size field in MobileGlues renderer settings -->
-    <string name="renderer_config_mg_glslcache_title">Shader Cache Limit</string>
-    <!-- Description of the shader cache size field in MobileGlues renderer settings -->
-    <string name="renderer_config_mg_glslcache_desc">Shader translation cache limit in MiB; clear the field to disable caching</string>
-    <!-- Title of the timer query extension switch in MobileGlues renderer settings -->
-    <string name="renderer_config_mg_ext_timer_title">Timer Query Extension</string>
-    <!-- Description of the timer query extension switch in MobileGlues renderer settings -->
-    <string name="renderer_config_mg_ext_timer_desc">Expose the timer_query extension, required by some performance profiling mods</string>
-    <!-- Title of the compute shader extension switch in MobileGlues renderer settings -->
-    <string name="renderer_config_mg_ext_compute_title">Compute Shader Extension</string>
-    <!-- Description of the compute shader extension switch in MobileGlues renderer settings -->
-    <string name="renderer_config_mg_ext_compute_desc">Expose the compute shader extension, required by a few mods</string>
-    <!-- Title of the direct state access extension switch in MobileGlues renderer settings -->
-    <string name="renderer_config_mg_ext_dsa_title">Direct State Access Extension</string>
-    <!-- Description of the direct state access extension switch in MobileGlues renderer settings -->
-    <string name="renderer_config_mg_ext_dsa_desc">Expose the GL_EXT_direct_state_access extension</string>
-    <!-- Title of the FSR1 preset selector in MobileGlues renderer settings -->
-    <string name="renderer_config_mg_fsr1_title">FSR1 Preset</string>
-    <!-- Description of the FSR1 preset selector in MobileGlues renderer settings -->
-    <string name="renderer_config_mg_fsr1_desc">Choose an FSR1 preset to trade image quality for performance</string>
-    <!-- FSR1 option for the highest image quality -->
-    <string name="renderer_config_mg_fsr1_ultra_quality">Ultra Quality</string>
-    <!-- FSR1 option prioritizing image quality -->
-    <string name="renderer_config_mg_fsr1_quality">Quality</string>
-    <!-- FSR1 option balancing quality and performance -->
-    <string name="renderer_config_mg_fsr1_balanced">Balanced</string>
-    <!-- FSR1 option prioritizing frame rate -->
-    <string name="renderer_config_mg_fsr1_performance">Performance</string>
     <!-- Title of the switch that enables SFPEW for renderer plugins -->
     <string name="settings_renderer_sfpew_plugin_layer_title">SFPEW Compatibility Layer (Renderer Plugins)</string>
     <!-- Summary of the renderer plugin SFPEW compatibility layer switch -->

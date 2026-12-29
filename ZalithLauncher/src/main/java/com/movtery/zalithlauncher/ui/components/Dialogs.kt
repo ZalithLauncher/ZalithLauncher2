@@ -191,6 +191,7 @@ fun SimpleAlertDialog(
     text: @Composable () -> Unit = {},
     confirmText: String = stringResource(R.string.generic_confirm),
     dismissText: String = stringResource(R.string.generic_cancel),
+    confirmEnabled: Boolean = true,
     onConfirm: () -> Unit,
     onCancel: () -> Unit,
     onDismissRequest: () -> Unit = {}
@@ -214,7 +215,10 @@ fun SimpleAlertDialog(
             }
         },
         confirmButton = {
-            Button(onClick = onConfirm) {
+            Button(
+                onClick = onConfirm,
+                enabled = confirmEnabled
+            ) {
                 MarqueeText(text = confirmText)
             }
         },

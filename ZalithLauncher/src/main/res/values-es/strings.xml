@@ -1080,6 +1080,5 @@
     <string name="fm_trash_purge">Purgar</string>
     <string name="fm_progress_kind_delete">Eliminando…</string>
     <string name="servers_list">Servidores</string>
-    <string name="renderer_config_mg_fsr1_quality">Calidad</string>
     <string name="game_vulkan_check_dep_optional">Opcional:</string>
 </resources>

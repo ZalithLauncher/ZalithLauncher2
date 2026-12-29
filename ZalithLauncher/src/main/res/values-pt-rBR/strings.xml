@@ -1495,8 +1495,6 @@
     <string name="settings_renderer_config_reset_message">Redefinir todas as configurações de %s para seus valores padrão?</string>
     <string name="renderer_config_mg_sfpew_title">Camada de Compatibilidade SFPEW</string>
     <string name="renderer_config_mg_sfpew_desc">Faz as chamadas EGL e OpenGL do renderizador passarem pela camada SimpleFPEWrapper; tente desativar se o jogo tiver problemas de renderização. Ela será desativada automaticamente ao detectar certos mods emuladores de FPE</string>
-    <string name="renderer_config_mg_count_launch_title">Relatório da Sessão de Inicialização</string>
-    <string name="renderer_config_mg_count_launch_desc">Relatar apenas sessões de jogos iniciadas a partir do inicializador, excluindo benchmarks e ferramentas</string>
     <string name="renderer_config_mg_angle_title">Backend ANGLE</string>
     <string name="renderer_config_mg_angle_desc">Escolha como o MobileGlues usa o backend ANGLE (GLES no Vulkan)</string>
     <string name="renderer_config_mg_angle_disable_when_possible">Desativar quando possível</string>
@@ -1513,7 +1511,6 @@
     <string name="renderer_config_mg_depthfix_desc">Solução alternativa para limpezas de profundidade quebradas quando o backend ANGLE estiver ativo; habilite se o mundo renderizar através da geometria</string>
     <string name="renderer_config_mg_glversion_title">Versão OpenGL relatada</string>
     <string name="renderer_config_mg_glversion_desc">Escolha a versão OpenGL relatada ao jogo</string>
-    <string name="renderer_config_mg_glversion_automatic">Automático</string>
     <string name="renderer_config_mg_glslcache_title">Limite do cache de shaders</string>
     <string name="renderer_config_mg_glslcache_desc">Limite do cache de tradução de shaders em MiB; Limpe o campo para desativar o cache</string>
     <string name="renderer_config_mg_ext_timer_title">Extensão de consulta de temporizador</string>
@@ -1524,10 +1521,6 @@
     <string name="renderer_config_mg_ext_dsa_desc">Exponha a extensão de GL_EXT_direct_state_access</string>
     <string name="renderer_config_mg_fsr1_title">Predefinição FSR1</string>
     <string name="renderer_config_mg_fsr1_desc">Escolha uma predefinição FSR1 para trocar qualidade de imagem por desempenho</string>
-    <string name="renderer_config_mg_fsr1_ultra_quality">Qualidade Ultra</string>
-    <string name="renderer_config_mg_fsr1_quality">Qualidade</string>
-    <string name="renderer_config_mg_fsr1_balanced">Balanceado</string>
-    <string name="renderer_config_mg_fsr1_performance">Desempenho</string>
     <string name="renderer_config_sfpew_relaxed_context_title">Contexto Relaxado</string>
     <string name="renderer_config_sfpew_relaxed_context_desc">Considerando que cada thread no jogo utiliza apenas um contexto GL durante todo o seu ciclo de vida e que as verificações de contexto são ignoradas em cada chamada, verifique como o jogo utiliza os contextos de thread. Caso ocorram erros de renderização, desative esta opção.</string>
     <string name="settings_launcher_swap_anim_enabled_title">Ativar animação de transição de página</string>

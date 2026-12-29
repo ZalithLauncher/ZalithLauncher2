@@ -58,6 +58,7 @@ interface RendererConfigStore {
     fun putValue(rendererId: String, entryId: String, value: ConfigScalar)
     fun getEnabled(rendererId: String, entryId: String): Boolean?
     fun putEnabled(rendererId: String, entryId: String, enabled: Boolean)
+    fun removeValue(rendererId: String, entryId: String)
     fun removeEntry(rendererId: String, entryId: String)
     fun removeRenderer(rendererId: String)
 
@@ -100,6 +101,11 @@ object GlobalRendererConfigStore : RendererConfigStore {
 
     override fun putEnabled(rendererId: String, entryId: String, enabled: Boolean) {
         mmkv.putBoolean(enabledKey(rendererId, entryId), enabled).apply()
+        RendererConfigChanges.bump()
+    }
+
+    override fun removeValue(rendererId: String, entryId: String) {
+        mmkv.remove(valueKey(rendererId, entryId))
         RendererConfigChanges.bump()
     }
 
@@ -225,6 +231,14 @@ class VersionRendererConfigStore @WorkerThread constructor(
 
     override fun putEnabled(rendererId: String, entryId: String, enabled: Boolean) {
         entries(rendererId).enabled[entryId] = enabled
+        persist()
+        RendererConfigChanges.bump()
+    }
+
+    override fun removeValue(rendererId: String, entryId: String) {
+        val entry = config.renderers[rendererId] ?: return
+        entry.values.remove(entryId)
+        cleanup(rendererId)
         persist()
         RendererConfigChanges.bump()
     }

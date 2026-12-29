@@ -900,6 +900,8 @@
     <string name="game_vulkan_check_unsupp">Your device does not support running any Minecraft version with Vulkan</string>
     <!-- Summary in the Vulkan check dialog; %s is the oldest Minecraft version that runs with Vulkan -->
     <string name="game_vulkan_check_supp">Your device can run Minecraft %s and later with Vulkan</string>
+    <!-- Line in the Vulkan check result dialog when the device's Vulkan version is below the required 1.2 -->
+    <string name="game_vulkan_check_version_unsupported">Your device\'s Vulkan version does not meet the requirement; Vulkan 1.2 or later is required</string>
     <!-- Label before the supported Minecraft version range of a renderer or plugin in the settings -->
     <string name="renderer_version_support">MC Version Support:</string>
     <!-- Warning dialog on game launch; %s is the renderer name, which does not support this game version -->

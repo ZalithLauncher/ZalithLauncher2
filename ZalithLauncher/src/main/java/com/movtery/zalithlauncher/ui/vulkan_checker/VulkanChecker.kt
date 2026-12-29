@@ -143,6 +143,9 @@ fun VulkanChecker(
                                                 stringResource(R.string.game_vulkan_check_partial)
                                         }
                                         Text(text = summary)
+                                        if (!data.isVersionSupported) {
+                                            Text(text = stringResource(R.string.game_vulkan_check_version_unsupported))
+                                        }
 
                                         //仅在部分版本区间受支持时，展示各版本区间的支持情况
                                         if (profiles.distinctBy { it.supported }.size > 1) {

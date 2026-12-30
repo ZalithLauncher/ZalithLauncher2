@@ -22,6 +22,7 @@ data class ResolvedConfigEntry(
     val entry: ConfigEntry,
     val value: ConfigScalar,
     val enabled: Boolean?,
+    val defaultValue: ConfigScalar,
 )
 
 /**
@@ -68,6 +69,7 @@ data class ResolvedRendererConfig(
     val jsonFields: Map<String, ConfigScalar> = buildMap {
         this@ResolvedRendererConfig.entries.forEach { resolved ->
             val target = resolved.entry.target as? ConfigTarget.JsonField ?: return@forEach
+            if (target.omitWhenDefault && resolved.value == resolved.defaultValue) return@forEach
             when (val entry = resolved.entry) {
                 is SwitchEntry -> {
                     val enabled = (resolved.value as? ConfigScalar.BooleanValue)?.value == true
@@ -96,6 +98,7 @@ data class ResolvedRendererConfig(
 data class ResolvedEntryState(
     val value: ConfigScalar,
     val enabled: Boolean?,
+    val defaultValue: ConfigScalar,
 )
 
 /**
@@ -107,21 +110,26 @@ fun resolveEntry(
     entry: ConfigEntry,
     localStore: RendererConfigStore?,
     globalStore: RendererConfigStore? = null,
-    inheritedValues: Map<String, ConfigScalar> = emptyMap()
+    inheritedValue: (String) -> ConfigScalar? = { null }
 ): ResolvedEntryState {
     val localValue = localStore?.getValue(rendererId, entry.id)
     val globalValue = globalStore?.takeIf { it !== localStore }?.getValue(rendererId, entry.id)
-    val localEnabled = localStore?.getEnabled(rendererId, entry.id)
-    val globalEnabled = globalStore?.takeIf { it !== localStore }?.getEnabled(rendererId, entry.id)
+    val localEnabled = if (entry.defaultEnabled != null) {
+        localStore?.getEnabled(rendererId, entry.id)
+    } else null
+    val globalEnabled = if (entry.defaultEnabled != null) {
+        globalStore?.takeIf { it !== localStore }?.getEnabled(rendererId, entry.id)
+    } else null
     val enabled = if (entry.defaultEnabled != null) {
         localEnabled ?: globalEnabled ?: entry.defaultEnabled
     } else null
     val orderedEntry = entry as? OrderedChoiceEntry
-    val defaultValue = orderedEntry?.defaultValue(inheritedValues[orderedEntry.inheritFrom])
+    val defaultValue = orderedEntry?.defaultValue(orderedEntry.inheritFrom?.let(inheritedValue))
         ?: entry.defaultValue
     return ResolvedEntryState(
         value = entry.coerce(localValue ?: globalValue ?: defaultValue),
         enabled = enabled,
+        defaultValue = defaultValue,
     )
 }
 
@@ -138,12 +146,21 @@ fun resolveRendererConfig(
     return ResolvedRendererConfig(
         fixedEnv = spec.fixedEnv,
         entries = spec.entries.map { entry ->
-            val state = resolveEntry(rendererId, entry, versionStore, globalStore, inheritedValues)
+            val state = resolveEntry(
+                rendererId = rendererId,
+                entry = entry,
+                localStore = versionStore,
+                globalStore = globalStore,
+                inheritedValue = { id ->
+                    inheritedValues[id]
+                }
+            )
             inheritedValues[entry.id] = state.value
             ResolvedConfigEntry(
                 entry = entry,
                 value = state.value,
                 enabled = state.enabled,
+                defaultValue = state.defaultValue,
             )
         }
     )

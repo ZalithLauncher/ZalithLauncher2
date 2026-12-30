@@ -47,7 +47,9 @@ class RendererConfigSpecBuilder {
         @StringRes description: Int? = null,
         default: Boolean,
         enabledValue: ConfigScalar = ConfigScalar.StringValue("1"),
-        target: ConfigTarget
+        target: ConfigTarget,
+        inverted: Boolean = false,
+        confirmation: ConfigConfirmation? = null
     ) = entry(
         SwitchEntry(
             id = id,
@@ -55,7 +57,9 @@ class RendererConfigSpecBuilder {
             description = description?.let(ConfigText::Resource),
             default = default,
             enabledValue = enabledValue,
-            target = target
+            target = target,
+            inverted = inverted,
+            confirmation = confirmation
         )
     )
 
@@ -66,6 +70,9 @@ class RendererConfigSpecBuilder {
         default: Int,
         defaultEnabled: Boolean? = null,
         target: ConfigTarget = ConfigTarget.JsonField(id),
+        presentation: ChoicePresentation = ChoicePresentation.Dropdown,
+        valueNormalizer: ((ConfigScalar) -> ConfigScalar)? = null,
+        confirmation: ConfigConfirmation? = null,
         options: RendererChoiceBuilder.() -> Unit
     ) {
         val optionList = RendererChoiceBuilder().apply(options).options
@@ -80,7 +87,10 @@ class RendererConfigSpecBuilder {
                 options = optionList,
                 defaultValue = defaultValue,
                 defaultEnabled = defaultEnabled,
-                target = target
+                target = target,
+                presentation = presentation,
+                valueNormalizer = valueNormalizer,
+                confirmation = confirmation
             )
         )
     }
@@ -180,7 +190,9 @@ class RendererConfigSpecBuilder {
         integerOnly: Boolean = true,
         min: Double? = null,
         max: Double? = null,
-        target: ConfigTarget
+        target: ConfigTarget,
+        slider: NumberSlider? = null,
+        valueNormalizer: ((ConfigScalar) -> ConfigScalar)? = null
     ) = entry(
         NumberEntry(
             id = id,
@@ -191,7 +203,9 @@ class RendererConfigSpecBuilder {
             integerOnly = integerOnly,
             min = min,
             max = max,
-            target = target
+            target = target,
+            slider = slider,
+            valueNormalizer = valueNormalizer
         )
     )
 
@@ -218,6 +232,10 @@ class RendererConfigSpecBuilder {
 @RendererConfigDsl
 class RendererChoiceBuilder {
     internal val options = mutableListOf<ChoiceOption>()
+
+    fun option(value: Int) = option(ConfigScalar.IntValue(value))
+
+    fun option(value: String) = option(ConfigScalar.StringValue(value))
 
     fun option(value: Int, @StringRes label: Int, @StringRes description: Int? = null) {
         option(

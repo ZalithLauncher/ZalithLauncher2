@@ -91,6 +91,10 @@ class MobileGluesVersionSupportTest {
             this.enabled[rendererId to entryId] = enabled
         }
 
+        override fun removeValue(rendererId: String, entryId: String) {
+            values.remove(rendererId to entryId)
+        }
+
         override fun removeEntry(rendererId: String, entryId: String) {
             values.remove(rendererId to entryId)
             enabled.remove(rendererId to entryId)

@@ -1321,8 +1321,6 @@
     <string name="settings_renderer_config_reset_message">Đặt lại tất cả các cài đặt %s về giá trị mặc định?</string>
     <string name="renderer_config_mg_sfpew_title">Lớp tương thích SFPEW</string>
     <string name="renderer_config_mg_sfpew_desc">Hãy định tuyến các lệnh gọi EGL và OpenGL của trình kết xuất thông qua lớp SimpleFPEWrapper, và thử tắt chức năng này nếu trò chơi gặp sự cố về hiển thị. Chức năng này tự động bị tắt khi sử dụng một số bản mod giả lập FPE nhất định</string>
-    <string name="renderer_config_mg_count_launch_title">Báo cáo phiên khai mạc</string>
-    <string name="renderer_config_mg_count_launch_desc">Chỉ báo cáo các phiên chơi game được khởi chạy từ trình khởi động, không bao gồm các bài kiểm tra hiệu năng và công cụ</string>
     <string name="renderer_config_mg_angle_title">Phần phụ trợ ANGLE</string>
     <string name="renderer_config_mg_angle_desc">Chọn cách MobileGlues sử dụng phần phụ trợ ANGLE (GLES trên Vulkan)</string>
     <string name="renderer_config_mg_angle_disable_when_possible">Tắt khi Có thể</string>
@@ -1346,7 +1344,6 @@
     <string name="renderer_config_mg_depthfix_desc">’Giải pháp tạm thời cho lỗi độ sâu sẽ được khắc phục khi hệ thống phụ trợ ANGLE hoạt động; hãy bật tính năng này nếu thế giới được hiển thị thông qua hình học</string>
     <string name="renderer_config_mg_glversion_title">Phiên bản OpenGL được khai báo</string>
     <string name="renderer_config_mg_glversion_desc">Chọn phiên bản OpenGL được báo cáo cho trò chơi.</string>
-    <string name="renderer_config_mg_glversion_automatic">Tự động</string>
     <string name="renderer_config_mg_glslcache_title">Giới hạn cache Shader</string>
     <string name="renderer_config_mg_glslcache_desc">Giới hạn bộ nhớ đệm dịch shader (MiB); xóa trường này để tắt bộ nhớ đệm.</string>
     <string name="renderer_config_mg_ext_timer_title">Tiện ích mở rộng truy vấn hẹn giờ</string>
@@ -1357,10 +1354,6 @@
     <string name="renderer_config_mg_ext_dsa_desc">Hiển thị phần mở rộng GL_EXT_direct_state_access</string>
     <string name="renderer_config_mg_fsr1_title">Cài đặt sẵn FSR1</string>
     <string name="renderer_config_mg_fsr1_desc">Chọn thiết lập sẵn FSR1 để đánh đổi chất lượng hình ảnh lấy hiệu năng</string>
-    <string name="renderer_config_mg_fsr1_ultra_quality">Chất lượng siêu cao</string>
-    <string name="renderer_config_mg_fsr1_quality">Chất lượng</string>
-    <string name="renderer_config_mg_fsr1_balanced">Cân bằng</string>
-    <string name="renderer_config_mg_fsr1_performance">Hiệu suất</string>
     <string name="settings_renderer_sfpew_plugin_layer_title">Lớp tương thích SFPEW (Plugin trình kết xuất)</string>
     <string name="settings_renderer_sfpew_plugin_layer_summary">Thêm SimpleFPEWrapper vào các plugin trình kết xuất không hỗ trợ đường ống chức năng cố định cho việc kết xuất OpenGL 1.x/2.1 cũ</string>
     <string name="renderer_config_sfpew_relaxed_context_title">Bối cảnh thoải mái</string>

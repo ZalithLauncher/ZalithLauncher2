@@ -38,6 +38,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -214,30 +215,35 @@ fun IndicatorSlider(
     Layout(
         modifier = modifier,
         content = {
-            val state = rememberSliderState(
-                value = value,
-                steps = steps,
-                trackRange = valueRange,
-            )
-            Slider(
-                state = state,
-                onValueChange = { value ->
-                    onValueChange(value)
+            key(valueRange) {
+                val state = rememberSliderState(
+                    value = value,
+                    steps = steps,
+                    trackRange = valueRange,
+                )
+                LaunchedEffect(value) {
                     state.value = value
-                },
-                enabled = enabled,
-                onValueChangeFinished = onValueChangeFinished,
-                interactionSource = interactionSource,
-                colors = colors,
-                thumb = {
-                    SliderDefaults.Thumb(
-                        interactionSource = interactionSource,
-                        colors = colors,
-                        enabled = enabled,
-                        thumbSize = DpSize(4.0.dp, 18.5.dp)
-                    )
                 }
-            )
+                Slider(
+                    state = state,
+                    onValueChange = { newValue ->
+                        onValueChange(newValue)
+                        state.value = newValue
+                    },
+                    enabled = enabled,
+                    onValueChangeFinished = onValueChangeFinished,
+                    interactionSource = interactionSource,
+                    colors = colors,
+                    thumb = {
+                        SliderDefaults.Thumb(
+                            interactionSource = interactionSource,
+                            colors = colors,
+                            enabled = enabled,
+                            thumbSize = DpSize(4.0.dp, 18.5.dp)
+                        )
+                    }
+                )
+            }
         }
     ) { measurables, constraints ->
         val placeable = measurables.first().measure(constraints)

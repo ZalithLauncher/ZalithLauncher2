@@ -18,13 +18,15 @@
 
 package com.movtery.zalithlauncher.game.renderer.config
 
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
 /**
  * 配置对话框的编辑会话，管理一个渲染器的全部配置项状态、延迟保存及整体重置；
- * 构建时清理存储中已不在规范内的失效配置项
+ * 构建时清理失效配置项和与有效默认值一致的显式覆盖
  */
 class RendererConfigSession(
     private val rendererId: String,
@@ -37,15 +39,31 @@ class RendererConfigSession(
         if (globalStore !== localStore) globalStore.removeStaleEntries(rendererId, spec)
     }
 
+    private val statesById = mutableMapOf<String, ConfigEntryState>()
     val states: List<ConfigEntryState> = mutableListOf<ConfigEntryState>().also { states ->
         spec.entries.forEach { entry ->
-            states += ConfigEntryState(rendererId, entry, localStore, globalStore) {
-                states.associate { it.entry.id to it.value }
-            }
+            val state = ConfigEntryState(
+                rendererId = rendererId,
+                entry = entry,
+                localStore = localStore,
+                globalStore = globalStore,
+                inheritedValue = { id ->
+                    statesById[id]?.value
+                }
+            )
+            states += state
+            statesById[entry.id] = state
         }
     }
 
-    val hasOverrides: Boolean get() = states.any { it.isOverridden }
+    init {
+        states.forEach { it.reload() }
+        states.forEach { it.pruneDefaultOverride() }
+    }
+
+    val hasNonDefaultValues: Boolean by derivedStateOf {
+        states.any { !it.isUsingDefaultValue() }
+    }
 
     fun isModified(): Boolean = states.any { it.isModified() }
 
@@ -67,7 +85,7 @@ class ConfigEntryState(
     val entry: ConfigEntry,
     private val localStore: RendererConfigStore,
     private val globalStore: RendererConfigStore,
-    private val inheritedValues: () -> Map<String, ConfigScalar> = { emptyMap() }
+    private val inheritedValue: (String) -> ConfigScalar? = { null }
 ) {
     var value by mutableStateOf(entry.defaultValue)
         private set
@@ -75,11 +93,13 @@ class ConfigEntryState(
         private set
     var isOverridden by mutableStateOf(false)
         private set
+    private var stateRevision by mutableIntStateOf(0)
 
     private var storedValue: ConfigScalar? = null
     private var storedEnabled: Boolean? = null
     private var valueModified = false
     private var pendingEnabled: Boolean? = null
+    private var pendingValueRemoval = false
 
     init {
         reload()
@@ -88,36 +108,55 @@ class ConfigEntryState(
     fun saveValue(newValue: ConfigScalar) {
         value = entry.coerce(newValue)
         valueModified = true
+        pendingValueRemoval = false
         isOverridden = true
+        stateRevision++
     }
 
     fun saveEnabled(newValue: Boolean) {
-        if (newValue && entry is OrderedChoiceEntry) {
-            if (!valueModified) reload()
-            valueModified = true
+        if (entry is OrderedChoiceEntry) {
+            // 独立排序每次启用都从当前全局顺序展开，关闭后不再保留旧值
+            value = resolveEntry(rendererId, entry, localStore, globalStore, inheritedValue).defaultValue
+            valueModified = newValue
+            pendingValueRemoval = !newValue
         }
         enabled = newValue
         pendingEnabled = newValue
         isOverridden = true
+        stateRevision++
     }
 
     fun isModified(): Boolean =
         (valueModified && storedValue != value) ||
-                (pendingEnabled != null && storedEnabled != pendingEnabled)
+                (pendingEnabled != null && storedEnabled != pendingEnabled) ||
+                (pendingValueRemoval && storedValue != null)
 
     fun save() {
-        if (valueModified && storedValue != value) {
-            localStore.putValue(rendererId, entry.id, value)
-            storedValue = value
-        }
-        val newEnabled = pendingEnabled
-        if (newEnabled != null && storedEnabled != newEnabled) {
-            localStore.putEnabled(rendererId, entry.id, newEnabled)
-            storedEnabled = newEnabled
+        if (isUsingDefaultValue()) {
+            if (storedValue != null || storedEnabled != null) {
+                localStore.removeEntry(rendererId, entry.id)
+            }
+            storedValue = null
+            storedEnabled = null
+        } else {
+            if (pendingValueRemoval) {
+                if (storedValue != null) localStore.removeValue(rendererId, entry.id)
+                storedValue = null
+            } else if (valueModified && storedValue != value) {
+                localStore.putValue(rendererId, entry.id, value)
+                storedValue = value
+            }
+            val newEnabled = pendingEnabled
+            if (newEnabled != null && storedEnabled != newEnabled) {
+                localStore.putEnabled(rendererId, entry.id, newEnabled)
+                storedEnabled = newEnabled
+            }
         }
         valueModified = false
         pendingEnabled = null
+        pendingValueRemoval = false
         updateOverride()
+        stateRevision++
     }
 
     fun reset() {
@@ -125,15 +164,54 @@ class ConfigEntryState(
         reload()
     }
 
+    fun isUsingDefaultValue(): Boolean {
+        // 存储写入和本地状态重载都需要使派生结果失效
+        RendererConfigChanges.revision
+        stateRevision
+
+        val isVersionOverride = localStore !== globalStore
+        val orderedEntry = entry as? OrderedChoiceEntry
+        val inheritedDefault = orderedEntry?.defaultValue(orderedEntry.inheritFrom?.let(inheritedValue))
+            ?: entry.defaultValue
+        val defaultValue = if (isVersionOverride) {
+            globalStore.getValue(rendererId, entry.id)?.let(entry::coerce) ?: inheritedDefault
+        } else {
+            inheritedDefault
+        }
+        val defaultEnabled = if (isVersionOverride && entry.defaultEnabled != null) {
+            globalStore.getEnabled(rendererId, entry.id) ?: entry.defaultEnabled
+        } else {
+            entry.defaultEnabled
+        }
+        val currentValue = if (entry is OrderedChoiceEntry && entry.inheritFrom != null &&
+            storedValue == null && !valueModified
+        ) {
+            // 无本地排序覆盖时，父项变化后直接跟随新的继承默认值
+            defaultValue
+        } else {
+            value
+        }
+        return currentValue == defaultValue && enabled == defaultEnabled
+    }
+
+    fun pruneDefaultOverride() {
+        if ((storedValue != null || storedEnabled != null) && isUsingDefaultValue()) {
+            localStore.removeEntry(rendererId, entry.id)
+            reload()
+        }
+    }
+
     fun reload() {
         storedValue = localStore.getValue(rendererId, entry.id)
         storedEnabled = localStore.getEnabled(rendererId, entry.id)
-        val state = resolveEntry(rendererId, entry, localStore, globalStore, inheritedValues())
+        val state = resolveEntry(rendererId, entry, localStore, globalStore, inheritedValue)
         value = state.value
         enabled = state.enabled
         valueModified = false
         pendingEnabled = null
+        pendingValueRemoval = false
         updateOverride()
+        stateRevision++
     }
 
     private fun updateOverride() {

@@ -20,17 +20,17 @@ package com.movtery.zalithlauncher.game.renderer.renderers
 
 import com.movtery.zalithlauncher.R
 import com.movtery.zalithlauncher.game.renderer.ConfigurableRenderer
+import com.movtery.zalithlauncher.game.renderer.config.ChoicePresentation
+import com.movtery.zalithlauncher.game.renderer.config.ConfigConfirmation
 import com.movtery.zalithlauncher.game.renderer.config.ConfigScalar
 import com.movtery.zalithlauncher.game.renderer.config.ConfigTarget
+import com.movtery.zalithlauncher.game.renderer.config.NumberSlider
+import com.movtery.zalithlauncher.game.renderer.config.NumberSliderRange
 import com.movtery.zalithlauncher.game.renderer.config.ResolvedRendererConfig
 import com.movtery.zalithlauncher.game.renderer.config.rendererConfigSpec
 import com.movtery.zalithlauncher.path.PathManager
 import com.movtery.zalithlauncher.utils.logging.Logger
-import org.json.JSONObject
 import java.io.File
-import java.io.FileOutputStream
-import java.nio.file.Files
-import java.nio.file.StandardCopyOption
 
 private const val TAG = "MobileGluesRenderer"
 
@@ -38,7 +38,8 @@ object MobileGluesRenderer : ConfigurableRenderer {
     override val configSpec = rendererConfigSpec {
         fixedEnv(
             "LIBGL_ES" to "3",
-            "LIBGL_EGL" to "libmobileglues.so"
+            "LIBGL_EGL" to "libmobileglues.so",
+            "MG_COUNT_LAUNCH" to "1"
         )
         switch(
             id = "sfpewLayer",
@@ -47,18 +48,22 @@ object MobileGluesRenderer : ConfigurableRenderer {
             default = true,
             target = ConfigTarget.SfpewLayer
         )
-        switch(
-            id = "MG_COUNT_LAUNCH",
-            title = R.string.renderer_config_mg_count_launch_title,
-            description = R.string.renderer_config_mg_count_launch_desc,
-            default = true,
-            target = ConfigTarget.Environment("MG_COUNT_LAUNCH")
-        )
         choice(
             id = "enableANGLE",
             title = R.string.renderer_config_mg_angle_title,
             description = R.string.renderer_config_mg_angle_desc,
-            default = 0
+            default = 1,
+            confirmation = ConfigConfirmation(
+                message = R.string.renderer_config_mg_angle_adreno_warning,
+                requiresGpuRenderer = true,
+                gpuRendererRequired = { newValue -> newValue.intOrNull() == 3 },
+                shouldConfirm = { _, newValue, context ->
+                    val isAdreno740 = context.gpuRenderer.let {
+                        it != null && it.contains("adreno", ignoreCase = true) && it.contains("740")
+                    }
+                    newValue.intOrNull() == 3 && isAdreno740
+                }
+            )
         ) {
             option(0, R.string.renderer_config_mg_angle_disable_when_possible)
             option(1, R.string.renderer_config_mg_angle_enable_when_possible)
@@ -76,6 +81,107 @@ object MobileGluesRenderer : ConfigurableRenderer {
             option(2, R.string.renderer_config_mg_noerror_shader)
             option(3, R.string.renderer_config_mg_noerror_framebuffer)
         }
+        choice(
+            id = "angleDepthClearFixMode",
+            title = R.string.renderer_config_mg_depthfix_title,
+            description = R.string.renderer_config_mg_depthfix_desc,
+            default = 0,
+            valueNormalizer = ::normalizeBooleanChoice,
+            confirmation = ConfigConfirmation(
+                message = R.string.renderer_config_mg_depthfix_warning,
+                shouldConfirm = { _, newValue, _ -> newValue.intOrNull() == 1 }
+            )
+        ) {
+            option(0, R.string.generic_disable)
+            option(1, R.string.renderer_config_mg_depthfix_enable_1)
+        }
+        choice(
+            id = "fsr1Setting",
+            title = R.string.renderer_config_mg_fsr1_title,
+            description = R.string.renderer_config_mg_fsr1_desc,
+            default = 0,
+            presentation = ChoicePresentation.Toggle(),
+            confirmation = ConfigConfirmation(
+                message = R.string.renderer_config_mg_fsr1_warning,
+                shouldConfirm = { oldValue, newValue, _ ->
+                    oldValue.intOrNull() == 0 && (newValue.intOrNull() ?: 0) > 0
+                }
+            )
+        ) {
+            option(0)
+            option(1)
+            option(2)
+            option(3)
+            option(4)
+        }
+        number(
+            id = "maxGlslCacheSize",
+            title = R.string.renderer_config_mg_glslcache_title,
+            description = R.string.renderer_config_mg_glslcache_desc,
+            defaultValue = ConfigScalar.IntValue(32),
+            emptyValue = ConfigScalar.IntValue(-1),
+            target = ConfigTarget.JsonField("maxGlslCacheSize"),
+            slider = NumberSlider(
+                range = MobileGluesGlslCacheRange,
+                disabledText = R.string.generic_disable,
+                suffix = "MiB"
+            ),
+            valueNormalizer = ::normalizeGlslCacheSize
+        )
+        switch(
+            id = "enableExtComputeShader",
+            title = R.string.renderer_config_mg_ext_compute_title,
+            description = R.string.renderer_config_mg_ext_compute_desc,
+            default = false,
+            target = ConfigTarget.JsonField("enableExtComputeShader"),
+            confirmation = ConfigConfirmation(
+                message = R.string.renderer_config_mg_ext_compute_warning,
+                shouldConfirm = { _, newValue, _ ->
+                    (newValue as? ConfigScalar.BooleanValue)?.value == true
+                }
+            )
+        )
+        switch(
+            id = "enableExtTimerQuery",
+            title = R.string.renderer_config_mg_ext_timer_title,
+            description = R.string.renderer_config_mg_ext_timer_desc,
+            default = true,
+            target = ConfigTarget.JsonField("enableExtTimerQuery"),
+            inverted = true
+        )
+        switch(
+            id = "enableExtDirectStateAccess",
+            title = R.string.renderer_config_mg_ext_dsa_title,
+            description = R.string.renderer_config_mg_ext_dsa_desc,
+            default = false,
+            target = ConfigTarget.JsonField("enableExtDirectStateAccess")
+        )
+        choice(
+            id = "customGLVersion",
+            title = R.string.renderer_config_mg_glversion_title,
+            description = R.string.renderer_config_mg_glversion_desc,
+            default = 0,
+            valueNormalizer = ::normalizeGlVersion,
+            confirmation = ConfigConfirmation(
+                message = R.string.renderer_config_mg_glversion_warning,
+                countdownSeconds = 41,
+                html = true,
+                shouldConfirm = { oldValue, newValue, _ ->
+                    oldValue.intOrNull() == 0 && (newValue.intOrNull() ?: 0) != 0
+                }
+            )
+        ) {
+            option(0, R.string.generic_disable)
+            option(46, "OpenGL 4.6")
+            option(45, "OpenGL 4.5")
+            option(44, "OpenGL 4.4")
+            option(43, "OpenGL 4.3")
+            option(42, "OpenGL 4.2")
+            option(41, "OpenGL 4.1")
+            option(40, "OpenGL 4.0")
+            option(33, "OpenGL 3.3")
+            option(32, "OpenGL 3.2")
+        }
         orderedChoice(
             id = "multidrawOrder",
             title = R.string.renderer_config_mg_multidraw_order_title,
@@ -83,7 +189,8 @@ object MobileGluesRenderer : ConfigurableRenderer {
             default = listOf(
                 "native", "multiindirect", "multibasevertex", "multiarrays",
                 "indirect", "basevertex", "unroll", "compute"
-            )
+            ),
+            target = ConfigTarget.JsonField("multidrawOrder", omitWhenDefault = true)
         ) {
             option(
                 "native",
@@ -168,71 +275,6 @@ object MobileGluesRenderer : ConfigurableRenderer {
             option("multiindirect", "MultiIndirect")
             option("indirect", "Indirect")
         }
-        switch(
-            id = "angleDepthClearFixMode",
-            title = R.string.renderer_config_mg_depthfix_title,
-            description = R.string.renderer_config_mg_depthfix_desc,
-            default = false,
-            target = ConfigTarget.JsonField("angleDepthClearFixMode")
-        )
-        choice(
-            id = "customGLVersion",
-            title = R.string.renderer_config_mg_glversion_title,
-            description = R.string.renderer_config_mg_glversion_desc,
-            default = 0
-        ) {
-            option(0, R.string.renderer_config_mg_glversion_automatic)
-            option(46, "OpenGL 4.6")
-            option(45, "OpenGL 4.5")
-            option(44, "OpenGL 4.4")
-            option(43, "OpenGL 4.3")
-            option(42, "OpenGL 4.2")
-            option(41, "OpenGL 4.1")
-            option(40, "OpenGL 4.0")
-            option(33, "OpenGL 3.3")
-            option(32, "OpenGL 3.2")
-        }
-        number(
-            id = "maxGlslCacheSize",
-            title = R.string.renderer_config_mg_glslcache_title,
-            description = R.string.renderer_config_mg_glslcache_desc,
-            defaultValue = ConfigScalar.IntValue(32),
-            emptyValue = ConfigScalar.IntValue(-1),
-            target = ConfigTarget.JsonField("maxGlslCacheSize")
-        )
-        switch(
-            id = "enableExtTimerQuery",
-            title = R.string.renderer_config_mg_ext_timer_title,
-            description = R.string.renderer_config_mg_ext_timer_desc,
-            default = true,
-            target = ConfigTarget.JsonField("enableExtTimerQuery")
-        )
-        switch(
-            id = "enableExtComputeShader",
-            title = R.string.renderer_config_mg_ext_compute_title,
-            description = R.string.renderer_config_mg_ext_compute_desc,
-            default = false,
-            target = ConfigTarget.JsonField("enableExtComputeShader")
-        )
-        switch(
-            id = "enableExtDirectStateAccess",
-            title = R.string.renderer_config_mg_ext_dsa_title,
-            description = R.string.renderer_config_mg_ext_dsa_desc,
-            default = false,
-            target = ConfigTarget.JsonField("enableExtDirectStateAccess")
-        )
-        choice(
-            id = "fsr1Setting",
-            title = R.string.renderer_config_mg_fsr1_title,
-            description = R.string.renderer_config_mg_fsr1_desc,
-            default = 0
-        ) {
-            option(0, R.string.generic_disable)
-            option(1, R.string.renderer_config_mg_fsr1_ultra_quality)
-            option(2, R.string.renderer_config_mg_fsr1_quality)
-            option(3, R.string.renderer_config_mg_fsr1_balanced)
-            option(4, R.string.renderer_config_mg_fsr1_performance)
-        }
     }
 
     override val legacyConfigKeys: List<String> = listOf("builtin:mobileglues")
@@ -253,7 +295,10 @@ object MobileGluesRenderer : ConfigurableRenderer {
 
     override fun getConfiguredEnv(config: ResolvedRendererConfig): Map<String, String> {
         val mgDir = File(PathManager.DIR_FILES_PRIVATE, "mobileglues")
-        writeMobileGluesConfig(mgDir, config.jsonFields)
+        val result = MobileGluesConfigWriter.write(mgDir, config.jsonFields)
+        if (result is MobileGluesWriteResult.Failed) {
+            Logger.warning(TAG, "Failed to write the MobileGlues configuration.", result.error)
+        }
         return config.environment + ("MG_DIR_PATH" to mgDir.absolutePath)
     }
 
@@ -262,76 +307,54 @@ object MobileGluesRenderer : ConfigurableRenderer {
     override fun getRendererLibrary(): String = "libmobileglues.so"
 
     override fun getRendererEGL(): String = "libmobileglues.so"
+}
 
-    private fun writeMobileGluesConfig(mgDir: File, fields: Map<String, ConfigScalar>) {
-        val managedKeysFile = File(mgDir, "launcher-keys")
-        val previousKeys = if (managedKeysFile.isFile) {
-            runCatching { managedKeysFile.readLines().filterTo(mutableSetOf()) { it.isNotBlank() } }
-                .getOrElse {
-                    Logger.warning(TAG, "Failed to read the launcher-managed MobileGlues keys.", it)
-                    emptySet()
-                }
-        } else emptySet()
-        val currentKeys = fields.keys
-        if (currentKeys.isEmpty() && previousKeys.isEmpty()) return
+private fun ConfigScalar.intOrNull(): Int? = when (this) {
+    is ConfigScalar.StringValue -> value.trim().toIntOrNull()
+    is ConfigScalar.BooleanValue -> if (value) 1 else 0
+    is ConfigScalar.IntValue -> value
+    is ConfigScalar.DoubleValue -> null
+}
 
-        val configFile = File(mgDir, "config.json")
-        val oldConfig = if (configFile.isFile) {
-            runCatching { configFile.readText() }.getOrNull()
-        } else null
-        val json = runCatching { oldConfig?.let(::JSONObject) ?: JSONObject() }.getOrElse { JSONObject() }
-
-        runCatching {
-            previousKeys.filter { it !in currentKeys }.forEach(json::remove)
-            fields.forEach { (key, value) ->
-                when (value) {
-                    is ConfigScalar.StringValue -> json.put(key, value.value)
-                    is ConfigScalar.BooleanValue -> json.put(key, value.value)
-                    is ConfigScalar.IntValue -> json.put(key, value.value)
-                    is ConfigScalar.DoubleValue -> json.put(key, value.value)
-                }
-            }
-        }.onFailure {
-            Logger.warning(TAG, "Failed to merge the MobileGlues configuration.", it)
-            return
-        }
-
-        val newConfig = json.toString()
-        if (newConfig != oldConfig && !writeFileAtomically(configFile, newConfig)) return
-        if (currentKeys != previousKeys) {
-            if (currentKeys.isEmpty()) {
-                if (managedKeysFile.exists() && !managedKeysFile.delete()) {
-                    Logger.warning(TAG, "Failed to clear the launcher-managed MobileGlues keys.")
-                }
-            } else {
-                writeFileAtomically(managedKeysFile, currentKeys.sorted().joinToString("\n"))
-            }
-        }
+private fun normalizeBooleanChoice(value: ConfigScalar): ConfigScalar = when (value) {
+    is ConfigScalar.BooleanValue -> ConfigScalar.IntValue(if (value.value) 1 else 0)
+    is ConfigScalar.StringValue -> when (value.value.trim().lowercase()) {
+        "true" -> ConfigScalar.IntValue(1)
+        "false" -> ConfigScalar.IntValue(0)
+        else -> value
     }
+    else -> value
+}
 
-    private fun writeFileAtomically(file: File, content: String): Boolean {
-        val tmpFile = File(file.absoluteFile.parentFile, "${file.name}.tmp")
-        return runCatching {
-            val parent = requireNotNull(file.absoluteFile.parentFile)
-            if (!parent.isDirectory) parent.mkdirs()
-            FileOutputStream(tmpFile).use { stream ->
-                stream.write(content.toByteArray())
-                stream.fd.sync()
-            }
-            runCatching {
-                Files.move(
-                    tmpFile.toPath(),
-                    file.toPath(),
-                    StandardCopyOption.REPLACE_EXISTING,
-                    StandardCopyOption.ATOMIC_MOVE
-                )
-            }.getOrElse {
-                Files.move(tmpFile.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
-            }
-            true
-        }.onFailure {
-            tmpFile.delete()
-            Logger.warning(TAG, "Failed to write ${file.name}.", it)
-        }.getOrDefault(false)
+private fun normalizeGlslCacheSize(value: ConfigScalar): ConfigScalar {
+    if (value is ConfigScalar.StringValue && value.value.isEmpty()) return value
+    val wire = value.intOrNull() ?: return value
+    return ConfigScalar.IntValue(if (wire > 0) wire else -1)
+}
+
+private fun normalizeGlVersion(value: ConfigScalar): ConfigScalar {
+    val wire = value.intOrNull() ?: return ConfigScalar.IntValue(0)
+    val normalized = when {
+        wire == 0 || wire == 32 || wire == 33 || wire in 40..46 -> wire
+        wire > 46 -> 46
+        wire in 34..39 -> 33
+        wire in 1..31 -> 32
+        else -> 0
     }
+    return ConfigScalar.IntValue(normalized)
+}
+
+/** GLSL 缓存滑块的 MiB 取值范围 */
+internal object MobileGluesGlslCacheRange : NumberSliderRange {
+    private const val RAM_DIVISOR = 16L
+    private const val MIN_UPPER_BOUND_MIB = 64L
+    private const val MAX_UPPER_BOUND_MIB = 8192L
+
+    fun baseCeiling(totalRamBytes: Long): Int =
+        (totalRamBytes / (RAM_DIVISOR * 1024 * 1024))
+            .coerceIn(MIN_UPPER_BOUND_MIB, MAX_UPPER_BOUND_MIB)
+            .toInt()
+
+    override fun range(currentValue: Int, totalRamBytes: Long): IntRange =
+        -1..maxOf(baseCeiling(totalRamBytes), currentValue)
 }

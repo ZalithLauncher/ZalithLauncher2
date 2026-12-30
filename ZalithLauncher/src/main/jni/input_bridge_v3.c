@@ -57,6 +57,7 @@ jint JNI_OnLoad(JavaVM* vm, __attribute__((unused)) void* reserved) {
         pojav_environ->bridgeClazz = (*pojav_environ->dalvikJNIEnvPtr_ANDROID)->NewGlobalRef(pojav_environ->dalvikJNIEnvPtr_ANDROID,(*pojav_environ->dalvikJNIEnvPtr_ANDROID) ->FindClass(pojav_environ->dalvikJNIEnvPtr_ANDROID,"org/lwjgl/glfw/CallbackBridge"));
         pojav_environ->method_accessAndroidClipboard = (*pojav_environ->dalvikJNIEnvPtr_ANDROID)->GetStaticMethodID(pojav_environ->dalvikJNIEnvPtr_ANDROID, pojav_environ->bridgeClazz, "accessAndroidClipboard", "(ILjava/lang/String;)Ljava/lang/String;");
         pojav_environ->method_onGrabStateChanged = (*pojav_environ->dalvikJNIEnvPtr_ANDROID)->GetStaticMethodID(pojav_environ->dalvikJNIEnvPtr_ANDROID, pojav_environ->bridgeClazz, "onGrabStateChanged", "(Z)V");
+        pojav_environ->method_onCursorPosChanged = (*pojav_environ->dalvikJNIEnvPtr_ANDROID)->GetStaticMethodID(pojav_environ->dalvikJNIEnvPtr_ANDROID, pojav_environ->bridgeClazz, "onCursorPosChanged", "(DD)V");
         pojav_environ->method_onCursorShapeChanged = (*pojav_environ->dalvikJNIEnvPtr_ANDROID)->GetStaticMethodID(pojav_environ->dalvikJNIEnvPtr_ANDROID, pojav_environ->bridgeClazz, "onCursorShapeChanged", "(I)V");
         pojav_environ->method_onGraphicOutput = (*pojav_environ->dalvikJNIEnvPtr_ANDROID)->GetStaticMethodID(pojav_environ->dalvikJNIEnvPtr_ANDROID, pojav_environ->bridgeClazz, "onGraphicOutput", "()V");
         pojav_environ->method_onDirectInputEnable = (*pojav_environ->dalvikJNIEnvPtr_ANDROID)->GetStaticMethodID(pojav_environ->dalvikJNIEnvPtr_ANDROID, pojav_environ->bridgeClazz, "onDirectInputEnable", "()V");
@@ -296,16 +297,60 @@ Java_org_lwjgl_glfw_GLFW_nglfwGetCursorPosA(JNIEnv *env, __attribute__((unused))
     (*env)->SetDoubleArrayRegion(env, ypos, 0,1, &pojav_environ->cursorY);
 }
 
-JNIEXPORT void JNICALL JavaCritical_org_lwjgl_glfw_GLFW_glfwSetCursorPos(__attribute__((unused)) jlong window, jdouble xpos,
-                                                                         jdouble ypos) {
+static void warp_cursor_pos(jdouble xpos, jdouble ypos) {
     pojav_environ->cLastX = pojav_environ->cursorX = xpos;
     pojav_environ->cLastY = pojav_environ->cursorY = ypos;
 }
 
 JNIEXPORT void JNICALL
-Java_org_lwjgl_glfw_GLFW_glfwSetCursorPos(__attribute__((unused)) JNIEnv *env, __attribute__((unused)) jclass clazz, __attribute__((unused)) jlong window, jdouble xpos,
-                                          jdouble ypos) {
-    JavaCritical_org_lwjgl_glfw_GLFW_glfwSetCursorPos(window, xpos, ypos);
+JavaCritical_org_lwjgl_glfw_CallbackBridge_nativeSyncCursorPos(jdouble xpos, jdouble ypos) {
+    warp_cursor_pos(xpos, ypos);
+}
+
+JNIEXPORT void JNICALL
+Java_org_lwjgl_glfw_CallbackBridge_nativeSyncCursorPos(__attribute__((unused)) JNIEnv *env,
+                                                      __attribute__((unused)) jclass clazz,
+                                                      jdouble xpos, jdouble ypos) {
+    JavaCritical_org_lwjgl_glfw_CallbackBridge_nativeSyncCursorPos(xpos, ypos);
+}
+
+static void sync_cursor_pos_with_android(jdouble xpos, jdouble ypos) {
+    if (pojav_environ->bridgeClazz == NULL || pojav_environ->method_onCursorPosChanged == NULL) {
+        LOG_TO_E("<%s> %s", "NativeInput", "glfwSetCursorPos: Android cursor bridge unavailable");
+        warp_cursor_pos(xpos, ypos);
+        return;
+    }
+
+    JNIEnv *dvm_env = get_attached_env(pojav_environ->dalvikJavaVMPtr);
+    if (dvm_env == NULL) {
+        LOG_TO_E("<%s> %s", "NativeInput", "glfwSetCursorPos: failed to attach Android environment");
+        warp_cursor_pos(xpos, ypos);
+        return;
+    }
+
+    (*dvm_env)->CallStaticVoidMethod(dvm_env, pojav_environ->bridgeClazz,
+                                     pojav_environ->method_onCursorPosChanged, xpos, ypos);
+    if ((*dvm_env)->ExceptionCheck(dvm_env)) {
+        (*dvm_env)->ExceptionDescribe(dvm_env);
+        (*dvm_env)->ExceptionClear(dvm_env);
+        warp_cursor_pos(xpos, ypos);
+    }
+}
+
+JNIEXPORT void JNICALL
+Java_org_lwjgl_glfw_GLFW_nglfwSetCursorPos(__attribute__((unused)) JNIEnv *env,
+                                          __attribute__((unused)) jclass clazz,
+                                          __attribute__((unused)) jlong window,
+                                          jdouble xpos, jdouble ypos) {
+    sync_cursor_pos_with_android(xpos, ypos);
+}
+
+JNIEXPORT void JNICALL
+Java_org_lwjgl_glfw_GLFW_glfwSetCursorPos(__attribute__((unused)) JNIEnv *env,
+                                         __attribute__((unused)) jclass clazz,
+                                         __attribute__((unused)) jlong window,
+                                         jdouble xpos, jdouble ypos) {
+    sync_cursor_pos_with_android(xpos, ypos);
 }
 
 

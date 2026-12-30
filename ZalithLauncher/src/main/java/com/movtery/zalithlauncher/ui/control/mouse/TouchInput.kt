@@ -659,11 +659,22 @@ internal fun TouchpadLayout(
         }
 
         view.setOnCapturedPointerListener { _, event ->
-            if (!capture.enabled || !requestPointerCapture) return@setOnCapturedPointerListener false
+            if (!capture.enabled) return@setOnCapturedPointerListener false
             if (event.isFromSource(InputDevice.SOURCE_TOUCHPAD)) {
+                if (!requestPointerCapture) return@setOnCapturedPointerListener false
                 return@setOnCapturedPointerListener handleTouchpad(event)
             }
             if (!event.source.isMouseSource()) return@setOnCapturedPointerListener false
+
+            if (!requestPointerCapture) {
+                // 释放捕获的尾部事件不会回退到普通分发，只接住真实按键变化
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP,
+                    MotionEvent.ACTION_BUTTON_PRESS, MotionEvent.ACTION_BUTTON_RELEASE ->
+                        input.onButtons(event)
+                }
+                return@setOnCapturedPointerListener true
+            }
 
             currentMouse()
             input.onButtons(event)

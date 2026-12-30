@@ -49,6 +49,7 @@ struct pojav_environ_s {
     double cursorX, cursorY, cLastX, cLastY;
     jmethodID method_accessAndroidClipboard;
     jmethodID method_onGrabStateChanged;
+    jmethodID method_onCursorPosChanged;
     jmethodID method_onCursorShapeChanged;
     jmethodID method_onGraphicOutput;
     jmethodID method_onDirectInputEnable;

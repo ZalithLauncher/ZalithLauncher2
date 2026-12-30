@@ -1153,13 +1153,17 @@ public class GLFW
         int glMinor = 3;
         // Custom defaults for specific renderers
         String glDriver = System.getenv("POJAV_RENDERER");
-        if (glDriver.equals("vulkan_zink")) {
+        String galliumDriver = ("mesa_custom".equals(glDriver) || "osmesa_custom".equals(glDriver))
+                ? System.getenv("GALLIUM_DRIVER_PLUGIN") : System.getenv("GALLIUM_DRIVER");
+        if ("vulkan_zink".equals(glDriver) || "zink".equals(galliumDriver)
+                || "freedreno".equals(galliumDriver)) {
             glMajor = 4;
             glMinor = 6;
-        } else if (glDriver.equals("gallium_virgl")) {
+        } else if ("gallium_virgl".equals(glDriver) || "virgl".equals(galliumDriver)
+                || "virpipe".equals(galliumDriver)) {
             glMajor = 4;
             glMinor = 3;
-        } else if (glDriver.equals("opengles3")) {
+        } else if ("opengles3".equals(glDriver)) {
             glMajor = 4;
             glMinor = 0;
         }

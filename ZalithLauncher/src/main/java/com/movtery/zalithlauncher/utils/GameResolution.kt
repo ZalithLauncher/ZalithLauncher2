@@ -79,7 +79,7 @@ fun computeGameRenderSize(
     customWidth: Int,
     customHeight: Int
 ): IntSize {
-    return if (rule == ResolutionRule.CUSTOM) {
+    val size = if (rule == ResolutionRule.CUSTOM) {
         fun fixCustomSide(value: Int, screenSide: Int): Int {
             val sanitized = value.takeIf { it > 0 } ?: screenSide
             return getDisplayFriendlyRes(sanitized.coerceIn(customResolutionRange(screenSide)), 1f)
@@ -95,6 +95,11 @@ fun computeGameRenderSize(
             height = getDisplayFriendlyRes(screenSize.height, scale)
         )
     }
+    // Freedreno's GMEM transfers require padding to four rows in imported framebuffers.
+    return IntSize(
+        width = (size.width - size.width % 4).coerceAtLeast(4),
+        height = (size.height - size.height % 4).coerceAtLeast(4)
+    )
 }
 
 /**

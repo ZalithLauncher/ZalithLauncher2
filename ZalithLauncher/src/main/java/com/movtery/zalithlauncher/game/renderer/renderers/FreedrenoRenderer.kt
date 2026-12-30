@@ -21,7 +21,7 @@ package com.movtery.zalithlauncher.game.renderer.renderers
 import com.movtery.zalithlauncher.game.renderer.RendererInterface
 
 object FreedrenoRenderer : RendererInterface {
-    override fun getRendererId(): String = "gallium_freedreno"
+    override fun getRendererId(): String = "mesa_gallium_freedreno"
 
     override fun getUniqueIdentifier(): String = "1ad7249f-5784-4f00-bc72-174b3578ee46"
 
@@ -29,13 +29,17 @@ object FreedrenoRenderer : RendererInterface {
 
     override fun getRendererName(): String = "Freedreno (Adreno)"
 
-    override fun getMaxMCVersion(): String = "26.3-snapshot-3"
+    override fun getMinMCVersion(): String? = KopperZinkRenderer.getMinMCVersion()
 
-    override fun getDisplayMaxMCVersion(): String = "26.2"
+    override fun getMaxMCVersion(): String = KopperZinkRenderer.getMaxMCVersion()
+
+    override fun getDisplayMaxMCVersion(): String = KopperZinkRenderer.getDisplayMaxMCVersion()
 
     override fun getRendererEnv(): Lazy<Map<String, String>> = lazy { emptyMap() }
 
     override fun getDlopenLibrary(): Lazy<List<String>> = lazy { emptyList() }
 
-    override fun getRendererLibrary(): String = "libOSMesa_8.so"
+    override fun getRendererLibrary(): String = "libglxshim.so"
+
+    override fun getRendererEGL(): String = "libEGL_mesa.so"
 }

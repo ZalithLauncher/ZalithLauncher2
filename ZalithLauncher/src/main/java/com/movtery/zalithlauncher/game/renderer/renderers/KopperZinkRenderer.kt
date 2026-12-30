@@ -21,15 +21,13 @@ package com.movtery.zalithlauncher.game.renderer.renderers
 import com.movtery.zalithlauncher.game.renderer.RendererInterface
 
 object KopperZinkRenderer : RendererInterface {
-    override fun getRendererId(): String = "opengles3_desktopgl_zink_kopper"
+    override fun getRendererId(): String = "mesa_gallium_zink"
 
     override fun getUniqueIdentifier(): String = "0fa435e2-46df-45c9-906c-b29606aaef00"
 
     override val mesaBased: Boolean = true
 
-    override val needsZinkDriverOverride: Boolean = true
-
-    override fun getRendererName(): String = "Kopper Zink"
+    override fun getRendererName(): String = "Zink"
 
     override fun getMaxMCVersion(): String = "26.3-snapshot-3"
 

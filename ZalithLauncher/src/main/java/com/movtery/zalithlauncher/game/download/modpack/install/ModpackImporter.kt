@@ -231,7 +231,17 @@ class ModpackImporter(
                             context = context,
                             scope = scope,
                             versionFolder = tempVersionsDir,
-                            waitForVersionName = waitForVersionName,
+                            waitForVersionName = { name ->
+                                //用户确认版本名称后，才能记录目标安装信息
+                                waitForVersionName(name).also { versionName ->
+                                    taskExecutor.updateInfo(
+                                        TaskFlowInfo.InstallTarget(
+                                            installDir = File(getVersionsHome()),
+                                            versionFolderName = versionName
+                                        )
+                                    )
+                                }
+                            },
                             addPhases = { phases ->
                                 taskExecutor.addPhases(phases)
                             },
@@ -239,13 +249,6 @@ class ModpackImporter(
                                 clearTempModPackDir()
                             },
                             logOutputHolder = _logOutput
-                        )
-                    )
-
-                    taskExecutor.updateInfo(
-                        TaskFlowInfo.InstallTarget(
-                            installDir = File(getVersionsHome()),
-                            versionFolderName = modpack.getFinalClientName()
                         )
                     )
                 }

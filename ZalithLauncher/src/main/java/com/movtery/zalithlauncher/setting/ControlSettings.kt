@@ -144,7 +144,7 @@ object ControlSettings : SettingsRegistry() {
     /**
      * 摇杆死区缩放
      */
-    val gamepadDeadZoneScale = intSetting("gamepadDeadZoneScale", 100, 50..200)
+    val gamepadDeadZoneScale = intSetting("gamepadDeadZoneScale", 100, 0..200)
 
     /**
      * 手柄映射配置

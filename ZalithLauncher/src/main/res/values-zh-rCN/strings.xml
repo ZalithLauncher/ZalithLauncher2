@@ -6,6 +6,10 @@
     <string name="generic_tip">提示</string>
     <string name="generic_warning">警告</string>
     <string name="generic_back">返回</string>
+    <string name="generic_previous">上一步</string>
+    <string name="generic_next">下一步</string>
+    <string name="generic_added">已添加</string>
+    <string name="generic_step">第 %1$d/%2$d 步</string>
     <string name="generic_refresh">刷新</string>
     <string name="generic_retry">重试</string>
     <string name="generic_reset">重置</string>
@@ -751,6 +755,7 @@
     <string name="versions_modify_error_message">修改版本时发生错误：</string>
     <string name="versions_manage_invalid">该版本无效</string>
     <string name="home_add_version_card">添加卡片到主界面</string>
+    <string name="home_card_add_version">添加版本卡片</string>
     <string name="home_version_card_deleted">版本已删除</string>
     <string name="home_version_card_inaccessible">无法访问游戏目录</string>
     <string name="versions_manage_rename_version">重命名版本</string>
@@ -962,6 +967,8 @@
     <string name="servers_list_edit_server">编辑服务器</string>
     <string name="servers_list_copy_server_address">复制服务器地址</string>
     <!--  服务器卡片  -->
+    <string name="home_card_add_server">添加服务器卡片</string>
+    <string name="home_server_card_duplicate">该服务器已添加到主界面</string>
     <string name="home_server_card_settings">服务器卡片设置</string>
     <string name="home_server_card_quick_launch">快速启动按钮</string>
     <string name="home_server_card_version_current">当前选中版本</string>

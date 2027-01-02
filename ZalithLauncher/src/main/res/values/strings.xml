@@ -26,6 +26,10 @@
     <string name="generic_tip">Tip</string>
     <string name="generic_warning">Warning</string>
     <string name="generic_back">Back</string>
+    <string name="generic_previous">Previous</string>
+    <string name="generic_next">Next</string>
+    <string name="generic_added">Added</string>
+    <string name="generic_step">Step %1$d/%2$d</string>
     <string name="generic_refresh">Refresh</string>
     <string name="generic_retry">Retry</string>
     <string name="generic_reset">Reset</string>
@@ -1369,7 +1373,7 @@
     <string name="versions_manage_game_storage_permissions">Want to use an external game path? Please enable external storage permission for the launcher first, or it won\'t be able to access external game files!</string>
     <!-- Storage prompt on Android 11 and newer before using an external game folder -->
     <string name="versions_manage_game_storage_permissions_sdk30">Want to use an external game path? Please enable the "Manage all files on device" permission for the launcher first, or it won\'t be able to access external game files!</string>
-    <!-- Placeholder shown when no installed versions exist, e.g. in the launcher version selector and server card -->
+    <!-- Placeholder shown when no installed versions exist in version selectors or server card dialogs -->
     <string name="versions_manage_no_versions">No installed versions</string>
     <!-- Filter chip for vanilla versions in the version list -->
     <string name="versions_manage_category_vanilla">Vanilla</string>
@@ -1409,6 +1413,8 @@
     <string name="versions_manage_invalid">Invalid version</string>
     <!-- Menu item to add this version as a card on the home screen -->
     <string name="home_add_version_card">Add card to Home screen</string>
+    <!-- Menu item that opens the version submenu for adding a home screen card -->
+    <string name="home_card_add_version">Add version card</string>
     <!-- Status text on a home screen version card whose version was deleted -->
     <string name="home_version_card_deleted">Version deleted</string>
     <!-- Status text on a home screen version card whose game directory is unreachable -->
@@ -1737,7 +1743,7 @@
     <string name="saves_manage_backup">Backup Save</string>
     <!-- Confirmation dialog before deleting a save; %s is the save folder name -->
     <string name="saves_manage_delete_warning">Are you sure you want to delete the save file %s? This action cannot be undone!</string>
-    <!-- Menu item to launch the game straight into this save; also a label in server card settings -->
+    <!-- Menu item to launch the game straight into this save; also a label in server card settings and creation -->
     <string name="saves_manage_quick_play">Quick Play</string>
     <!-- Shown for the quick play menu item when the game version is older than 1.20 -->
     <string name="saves_manage_quick_play_disabled">Quick Play (1.20+ only)</string>
@@ -1817,11 +1823,11 @@
     <string name="servers_list_incompatible_version">Incompatible (%1$s)</string>
     <!-- Button at the bottom of the server list to add a server; also the title of the add server dialog -->
     <string name="servers_list_add_server">Add Server</string>
-    <!-- Label of the server name field in the add and edit server dialogs; also in the server card settings -->
+    <!-- Label of the server name field in server dialogs and home server card settings -->
     <string name="servers_list_add_server_name">Server Name</string>
     <!-- Default server name pre-filled in the add server dialog, used when the field is left empty -->
     <string name="servers_list_add_server_default_name">Minecraft Server</string>
-    <!-- Label of the server address field in the add and edit server dialogs; also in the card settings -->
+    <!-- Label of the server address field in server dialogs and home server card settings -->
     <string name="servers_list_add_server_ip">Server Address</string>
     <!-- Menu item on a server entry to delete it; also the title of the confirmation dialog -->
     <string name="servers_list_delete_server">Delete Server</string>
@@ -1831,13 +1837,17 @@
     <string name="servers_list_edit_server">Edit Server</string>
     <!-- Menu item on a server entry to copy its address; also an icon label in the server card settings -->
     <string name="servers_list_copy_server_address">Copy Address</string>
+    <!-- Menu item and dialog title for adding a server card to the home screen -->
+    <string name="home_card_add_server">Add server card</string>
+    <!-- Error under the address field when this server already has a home screen card -->
+    <string name="home_server_card_duplicate">This server has already been added to the Home screen</string>
     <!-- Title of the settings dialog of a server card on the home screen -->
     <string name="home_server_card_settings">Server Card Settings</string>
-    <!-- Switch in the server card settings dialog that toggles the quick launch button on the card -->
+    <!-- Switch in the server card settings and creation dialogs that toggles quick launch -->
     <string name="home_server_card_quick_launch">Quick launch button</string>
-    <!-- Chip in the server card settings; quick launch uses the game version selected on the home screen -->
+    <!-- Chip in server card settings and creation; quick launch uses the selected home version -->
     <string name="home_server_card_version_current">Current selected version</string>
-    <!-- Chip in the server card settings; quick launch always uses one fixed game version -->
+    <!-- Chip in server card settings and creation; quick launch uses one fixed game version -->
     <string name="home_server_card_version_specific">Specific version</string>
     <!-- Toast shown when refreshing a server card from its settings dialog fails -->
     <string name="home_server_card_refresh_failed">Failed to refresh server info</string>

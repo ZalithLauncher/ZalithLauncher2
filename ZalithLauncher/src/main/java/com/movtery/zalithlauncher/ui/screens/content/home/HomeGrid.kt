@@ -23,6 +23,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,6 +33,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -46,17 +49,30 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.AwaitPointerEventScope
+import androidx.compose.ui.input.pointer.PointerEventTimeoutCancellationException
+import androidx.compose.ui.input.pointer.PointerId
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -69,18 +85,24 @@ import com.movtery.cardgrid.ui.CardGridAutoScroll
 import com.movtery.zalithlauncher.R
 import com.movtery.zalithlauncher.setting.LauncherSettings
 import com.movtery.zalithlauncher.ui.screens.content.elements.backgroundGlass
+import com.movtery.zalithlauncher.ui.screens.content.home.server.ServerCardCreationDialog
 import com.movtery.zalithlauncher.ui.screens.content.home.server.ServerCardManager
 import com.movtery.zalithlauncher.ui.screens.content.home.server.ServerCardSettingsHost
 import com.movtery.zalithlauncher.ui.screens.content.home.version.VersionCardManager
 import com.movtery.zalithlauncher.ui.theme.cardColor
 import com.movtery.zalithlauncher.ui.theme.onCardColor
+import kotlin.math.roundToInt
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** 主页网格的卡片操作 */
 private sealed interface HomeCardOperation {
     data object None : HomeCardOperation
     /** 打开服务器卡片的设置对话框 */
     data class ServerCardSettings(val cardId: String) : HomeCardOperation
+    /** 打开服务器卡片新建对话框 */
+    data object AddServerCard : HomeCardOperation
 }
 
 /**
@@ -94,8 +116,15 @@ fun HomeGrid(
     modifier: Modifier = Modifier
 ) {
     val scrollState = rememberScrollState()
-    //长按调整工具栏触发的卡片操作
+    val density = LocalDensity.current
+    val haptics = LocalHapticFeedback.current
+    var viewportOriginInRoot by remember { mutableStateOf(Offset.Zero) }
+    val systemCardBounds = remember { mutableStateMapOf<String, Rect>() }
+    // 长按调整工具栏触发的卡片操作
     var operation by remember { mutableStateOf<HomeCardOperation>(HomeCardOperation.None) }
+    var addMenuExpanded by remember { mutableStateOf(false) }
+    var addMenuAnchor by remember { mutableStateOf(Offset.Zero) }
+    var pendingRevealCardId by remember { mutableStateOf<String?>(null) }
 
     // 播种持久化的用户卡片布局
     LaunchedEffect(Unit) {
@@ -159,6 +188,38 @@ fun HomeGrid(
         }
     }
 
+    // 新卡进入网格后，将其滚动到视口上缘附近
+    LaunchedEffect(pendingRevealCardId, state.cards) {
+        val cardId = pendingRevealCardId ?: return@LaunchedEffect
+        val card = state.cards.firstOrNull { it.id == cardId } ?: return@LaunchedEffect
+        // 等待网格高度和滚动范围随新卡完成一次布局
+        withFrameNanos { }
+        val target = with(density) { 12.dp.toPx() }
+        val cardTop = state.rootRectOf(card).top
+        val scrollTarget = (scrollState.value + cardTop - state.viewportTopPx - target)
+            .roundToInt()
+            .coerceAtLeast(0)
+        // 等网格高度动画基本稳定，避免滚动被旧的 maxValue 截断
+        withTimeoutOrNull(1_000.milliseconds) {
+            var previousMax = -1
+            var stableFrames = 0
+            while (true) {
+                val maxValue = scrollState.maxValue
+                if (maxValue != Int.MAX_VALUE && maxValue >= scrollTarget) break
+                stableFrames = if (maxValue != Int.MAX_VALUE && maxValue == previousMax) {
+                    stableFrames + 1
+                } else {
+                    0
+                }
+                if (stableFrames >= 2) break
+                previousMax = maxValue
+                withFrameNanos { }
+            }
+        }
+        scrollState.animateScrollTo(scrollTarget)
+        pendingRevealCardId = null
+    }
+
     // 服务器卡片可见性：可见 = 屏幕可见 ∧ App 前台 ∧ 卡片矩形与滚动视口相交，
     // 新进入可见集合的卡片会触发一次静默刷新（15s 冷却由管理器约束）
     val isVisibleState = rememberUpdatedState(isVisible)
@@ -193,10 +254,35 @@ fun HomeGrid(
         modifier = modifier
             .fillMaxSize()
             .onGloballyPositioned { coordinates ->
+                viewportOriginInRoot = coordinates.positionInRoot()
                 state.onViewportPositioned(
                     topPx = coordinates.positionInRoot().y,
                     heightPx = coordinates.size.height.toFloat()
                 )
+            }
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    if (down.isConsumed || state.isAdjusting) return@awaitEachGesture
+
+                    val rootPosition = viewportOriginInRoot + down.position
+                    if (state.cardAtRoot(rootPosition) != null) return@awaitEachGesture
+                    if (systemCardBounds.values.any { it.contains(rootPosition) }) {
+                        return@awaitEachGesture
+                    }
+
+                    val longPressed = awaitHomeLongPressOrAbort(
+                        pointerId = down.id,
+                        startPosition = down.position,
+                        slopPx = viewConfiguration.touchSlop,
+                        timeoutMillis = viewConfiguration.longPressTimeoutMillis
+                    )
+                    if (!longPressed) return@awaitEachGesture
+
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    addMenuAnchor = down.position
+                    addMenuExpanded = true
+                }
             }
     ) {
         Column(
@@ -217,7 +303,13 @@ fun HomeGrid(
                     systemCards.forEach { systemCard ->
                         key(systemCard.id) {
                             Box(modifier = Modifier.padding(horizontal = 6.dp)) {
-                                systemCard.content()
+                                Box(
+                                    modifier = Modifier.onGloballyPositioned { coordinates ->
+                                        systemCardBounds[systemCard.id] = coordinates.boundsInRoot()
+                                    }
+                                ) {
+                                    systemCard.content()
+                                }
                             }
                         }
                     }
@@ -234,9 +326,31 @@ fun HomeGrid(
                         color = cardColor(),
                         enabled = true
                     )
-                },
+                }
             )
         }
+
+        // 零尺寸锚点让菜单从主页内容区的长按位置展开
+        Box(
+            modifier = Modifier.offset {
+                IntOffset(
+                    x = addMenuAnchor.x.roundToInt(),
+                    y = addMenuAnchor.y.roundToInt()
+                )
+            }
+        ) {
+            HomeAddCardMenu(
+                expanded = addMenuExpanded,
+                onDismissRequest = { addMenuExpanded = false },
+                onVersionSelected = { version ->
+                    pendingRevealCardId = VersionCardManager.addCard(version)
+                },
+                onAddServer = {
+                    operation = HomeCardOperation.AddServerCard
+                }
+            )
+        }
+
         CardGridAutoScroll(
             state = state,
             scrollState = scrollState
@@ -263,14 +377,16 @@ fun HomeGrid(
 
     HomeCardOperation(
         operation = operation,
-        onChange = { operation = it }
+        onChange = { operation = it },
+        onServerCardAdded = { pendingRevealCardId = it }
     )
 }
 
 @Composable
 private fun HomeCardOperation(
     operation: HomeCardOperation,
-    onChange: (HomeCardOperation) -> Unit
+    onChange: (HomeCardOperation) -> Unit,
+    onServerCardAdded: (String) -> Unit
 ) {
     when (operation) {
         is HomeCardOperation.None -> {}
@@ -278,6 +394,12 @@ private fun HomeCardOperation(
             ServerCardSettingsHost(
                 cardId = operation.cardId,
                 onDismiss = { onChange(HomeCardOperation.None) }
+            )
+        }
+        is HomeCardOperation.AddServerCard -> {
+            ServerCardCreationDialog(
+                onDismissRequest = { onChange(HomeCardOperation.None) },
+                onCardAdded = onServerCardAdded
             )
         }
     }
@@ -345,4 +467,25 @@ private fun AdjustingBar(
             }
         }
     }
+}
+
+private suspend fun AwaitPointerEventScope.awaitHomeLongPressOrAbort(
+    pointerId: PointerId,
+    startPosition: Offset,
+    slopPx: Float,
+    timeoutMillis: Long
+): Boolean {
+    try {
+        withTimeout(timeoutMillis) {
+            while (true) {
+                val event = awaitPointerEvent()
+                val change = event.changes.firstOrNull { it.id == pointerId } ?: continue
+                if (change.isConsumed || !change.pressed) return@withTimeout
+                if ((change.position - startPosition).getDistance() > slopPx) return@withTimeout
+            }
+        }
+    } catch (_: PointerEventTimeoutCancellationException) {
+        return true
+    }
+    return false
 }

@@ -236,6 +236,14 @@ class CardGridStateTest {
     }
 
     @Test
+    fun testCardAtRootUsesAreaOffset() {
+        val state = seededState(CardRect("A", 0, 0, 4, 4))
+        state.onAreaPositioned(Offset(120f, 80f))
+        assertEquals("A", state.cardAtRoot(Offset(160f, 120f))?.id)
+        assertNull(state.cardAtRoot(Offset(40f, 40f)))
+    }
+
+    @Test
     fun testResizeEdgeAtRequiresAdjustingState() {
         val state = seededState(CardRect("A", 0, 0, 4, 4))
         assertNull(state.resizeEdgeAt(Offset(74f, 40f)))

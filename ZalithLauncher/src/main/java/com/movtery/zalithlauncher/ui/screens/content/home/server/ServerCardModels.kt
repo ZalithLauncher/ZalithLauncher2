@@ -30,6 +30,27 @@ enum class ServerCardVersionMode {
     SPECIFIC
 }
 
+/** 服务器卡片的快速启动配置 */
+data class ServerCardLaunchConfig(
+    val quickLaunchEnabled: Boolean = true,
+    val versionMode: ServerCardVersionMode = ServerCardVersionMode.CURRENT,
+    val dir: VersionCardDir? = null,
+    val versionName: String? = null
+) {
+    /** 指定版本模式下，配置是否已完整 */
+    fun isComplete(): Boolean =
+        !quickLaunchEnabled || versionMode == ServerCardVersionMode.CURRENT ||
+                (dir != null && !versionName.isNullOrBlank())
+}
+
+/** 从持久化记录还原快速启动配置 */
+fun ServerCardRecord.toLaunchConfig() = ServerCardLaunchConfig(
+    quickLaunchEnabled = quickLaunchEnabled,
+    versionMode = versionMode,
+    dir = dir,
+    versionName = versionName
+)
+
 /**
  * 服务器卡片的持久化记录
  * @param cardId 卡片 id，即服务器 IP 字符串

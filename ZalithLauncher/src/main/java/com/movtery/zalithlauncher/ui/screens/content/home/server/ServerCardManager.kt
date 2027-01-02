@@ -166,22 +166,37 @@ object ServerCardManager {
      * @param name 服务器名称（颜色代码会被剔除），空白时以 IP 兜底
      * @param serverIp 服务器 IP 字符串，同时作为卡片 id
      * @param icon 初始图标（取自列表条目已缓存的 favicon）
+     * @param launchConfig 初始快速启动配置
      * @return 是否成功创建
      */
-    fun addCard(name: String, serverIp: String, icon: ByteArray? = null): Boolean {
+    fun addCard(
+        name: String,
+        serverIp: String,
+        icon: ByteArray? = null,
+        launchConfig: ServerCardLaunchConfig = ServerCardLaunchConfig()
+    ): Boolean {
         val ip = serverIp.trim()
-        if (ip.isEmpty()) return false
+        if (ip.isEmpty() || !launchConfig.isComplete()) return false
         synchronized(this) {
             if (hasCard(ip)) return false
             val record = ServerCardRecord(
                 cardId = ip,
-                name = name.stripColorCodes().ifBlank { ip },
-                icon = icon
+                name = name.stripColorCodes().trim().ifBlank { ip },
+                icon = icon,
+                quickLaunchEnabled = launchConfig.quickLaunchEnabled,
+                versionMode = launchConfig.versionMode,
+                dir = launchConfig.dir,
+                versionName = launchConfig.versionName
             )
             _cards.update { states ->
                 states + ServerCardState(record, ServerCardPingStatus.Loading)
             }
             saveRecords()
+        }
+        if (launchConfig.versionMode == ServerCardVersionMode.SPECIFIC) {
+            scope.launch {
+                resolveBinding(ip)
+            }
         }
         return true
     }
@@ -201,50 +216,30 @@ object ServerCardManager {
         }
     }
 
-    /** 重命名卡片 */
-    fun setCardName(cardId: String, name: String) {
-        val trimmed = name.stripColorCodes().trim()
-        if (trimmed.isEmpty()) return
+    /** 一次性保存卡片名称与快速启动配置 */
+    fun updateSettings(cardId: String, name: String, launchConfig: ServerCardLaunchConfig): Boolean {
+        if (!launchConfig.isComplete()) return false
+        val trimmedName = name.stripColorCodes().trim()
         synchronized(this) {
-            updateState(cardId) { it.copy(record = it.record.copy(name = trimmed)) } ?: return
-            saveRecords()
-        }
-    }
-
-    /** 设置快速启动按钮的启用状态 */
-    fun setQuickLaunchEnabled(cardId: String, enabled: Boolean) {
-        synchronized(this) {
-            updateState(cardId) { it.copy(record = it.record.copy(quickLaunchEnabled = enabled)) } ?: return
-            saveRecords()
-        }
-    }
-
-    /**
-     * 更新版本绑定并重新解析绑定状态
-     * @param dir 特定版本所在的游戏目录，仅 SPECIFIC 模式使用
-     * @param versionName 绑定的版本名，仅 SPECIFIC 模式使用
-     */
-    fun setVersionBinding(
-        cardId: String,
-        mode: ServerCardVersionMode,
-        dir: VersionCardDir? = null,
-        versionName: String? = null
-    ) {
-        synchronized(this) {
-            updateState(cardId) {
-                it.copy(
-                    record = it.record.copy(
-                        versionMode = mode,
-                        dir = dir.takeIf { mode == ServerCardVersionMode.SPECIFIC },
-                        versionName = versionName.takeIf { mode == ServerCardVersionMode.SPECIFIC }
+            updateState(cardId) { state ->
+                state.copy(
+                    record = state.record.copy(
+                        name = trimmedName.ifEmpty { state.record.name },
+                        quickLaunchEnabled = launchConfig.quickLaunchEnabled,
+                        versionMode = launchConfig.versionMode,
+                        dir = launchConfig.dir.takeIf {
+                            launchConfig.versionMode == ServerCardVersionMode.SPECIFIC
+                        },
+                        versionName = launchConfig.versionName.takeIf {
+                            launchConfig.versionMode == ServerCardVersionMode.SPECIFIC
+                        }
                     )
                 )
-            } ?: return
+            } ?: return false
             saveRecords()
         }
-        scope.launch {
-            resolveBinding(cardId)
-        }
+        scope.launch { resolveBinding(cardId) }
+        return true
     }
 
     /**

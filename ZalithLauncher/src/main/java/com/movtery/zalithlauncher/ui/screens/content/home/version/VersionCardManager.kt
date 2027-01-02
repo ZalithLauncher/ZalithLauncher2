@@ -107,14 +107,15 @@ object VersionCardManager {
 
     /**
      * 为指定版本创建卡片，版本已存在对应卡片时不做任何事
-     * @return 是否成功创建
+     * @return 新卡片 id，版本已存在对应卡片时为 null
      */
-    fun addCard(version: Version): Boolean {
+    fun addCard(version: Version): String? {
         val dir = VersionCardDir.fromGameHome(version.getGameHome())
+        val cardId = UUID.randomUUID().toString()
         synchronized(this) {
-            if (hasCard(version.getVersionName(), version.getGameHome())) return false
+            if (hasCard(version.getVersionName(), version.getGameHome())) return null
             val record = VersionCardRecord(
-                cardId = UUID.randomUUID().toString(),
+                cardId = cardId,
                 versionName = version.getVersionName(),
                 dir = dir
             )
@@ -123,7 +124,7 @@ object VersionCardManager {
             }
             saveRecords()
         }
-        return true
+        return cardId
     }
 
     /** 移除指定卡片 */

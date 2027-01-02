@@ -363,6 +363,9 @@ class CardGridState internal constructor(
 
     // ---------- 命中测试（网格内容坐标系） ----------
 
+    /** 以窗口坐标命中卡片，复用网格内的实际布局命中测试 */
+    fun cardAtRoot(position: Offset): GridCard? = cardAt(position - areaOffsetInRoot)
+
     /** 命中测试卡片，z 序高的优先（调整态卡优先，其余列表靠后者在上，与绘制层叠顺序一致） */
     fun cardAt(position: Offset): GridCard? {
         val ordered = cards

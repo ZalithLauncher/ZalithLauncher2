@@ -135,7 +135,7 @@ data class GamepadRemapper(
         val magnitude = getMagnitude(x, y)
         val deadzone = getDeadzone(event, getRemappedSource(horizontalAxis))
 
-        if (magnitude < deadzone) {
+        if (magnitude <= deadzone) {
             x = 0f
             y = 0f
         } else {

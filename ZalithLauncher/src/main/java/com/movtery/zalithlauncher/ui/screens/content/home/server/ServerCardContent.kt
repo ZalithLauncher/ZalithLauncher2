@@ -24,6 +24,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -67,6 +68,9 @@ import coil3.compose.AsyncImagePainter
 import coil3.compose.rememberAsyncImagePainter
 import coil3.request.ImageRequest
 import coil3.request.crossfade
+import com.movtery.cardgrid.model.CardSize
+import com.movtery.cardgrid.model.CardSizeClass
+import com.movtery.cardgrid.model.CardState
 import com.movtery.zalithlauncher.R
 import com.movtery.zalithlauncher.game.version.installed.Version
 import com.movtery.zalithlauncher.game.version.multiplayer.Players
@@ -78,7 +82,6 @@ import com.movtery.zalithlauncher.ui.components.LittleTextLabel
 import com.movtery.zalithlauncher.ui.components.MarqueeText
 import com.movtery.zalithlauncher.ui.components.ShimmerBox
 import com.movtery.zalithlauncher.ui.screens.content.home.CardIconShape
-import com.movtery.zalithlauncher.ui.screens.content.home.HomeCardWidth
 import com.movtery.zalithlauncher.ui.screens.content.home.version.VersionCardStatus
 import com.movtery.zalithlauncher.ui.screens.content.versions.DescriptionTextRender
 import com.movtery.zalithlauncher.ui.screens.content.versions.ServerSignalIcon
@@ -89,12 +92,14 @@ val LocalServerCardQuickPlay = staticCompositionLocalOf<(Version?, String) -> Un
 
 /** 名称与信息行之间的间距 */
 private val DetailItemGap = 2.dp
+/** 头行与描述区之间的间距 */
+private val DetailTopGap = 4.dp
 
 /**
  * 服务器卡片内容
  */
 @Composable
-fun ServerCardContent(cardId: String, width: HomeCardWidth) {
+fun CardState.ServerCardContent(cardId: String) {
     val states by ServerCardManager.cards.collectAsStateWithLifecycle()
     val card = remember(states, cardId) {
         states.firstOrNull { it.record.cardId == cardId }
@@ -105,43 +110,108 @@ fun ServerCardContent(cardId: String, width: HomeCardWidth) {
             .fillMaxSize()
             .padding(12.dp)
     ) {
-        if (width <= HomeCardWidth.SMALL) {
-            TallContent(card = card)
-        } else {
-            RowContent(
+        when {
+            sizeClass.width >= CardSizeClass.MEDIUM &&
+                    sizeClass.height >= CardSizeClass.LARGE -> TallContent(
                 card = card,
-                wide = width >= HomeCardWidth.LARGE
+                iconSize = enlargedIconSize(sizeClass.width),
+                showMOTD = sizeClass.height >= CardSizeClass.MEDIUM,
+                compactButton = false
+            )
+            sizeClass.width <= CardSizeClass.SMALL &&
+                    sizeClass.height > CardSizeClass.SMALL -> TallContent(
+                card = card,
+                iconSize = enlargedIconSize(sizeClass.height),
+                showMOTD = sizeClass.height >= CardSizeClass.MEDIUM,
+                compactButton = true
+            )
+            else -> RowContent(
+                card = card,
+                iconSize = iconSizeFor(sizeClass),
+                textButton = sizeClass.width >= CardSizeClass.LARGE,
+                spacing = if (sizeClass.width <= CardSizeClass.SMALL) 6.dp else 12.dp
             )
         }
     }
+}
+
+private fun iconSizeFor(sizeClass: CardSize): Dp {
+    val cramped = sizeClass.height == CardSizeClass.COMPACT
+    return when (sizeClass.width) {
+        CardSizeClass.EXTRA_LARGE,
+        CardSizeClass.LARGE -> if (cramped) 32.dp else 44.dp
+        CardSizeClass.MEDIUM -> if (cramped) 28.dp else 36.dp
+        else -> if (cramped) 24.dp else 28.dp
+    }
+}
+
+private fun enlargedIconSize(sizeClass: CardSizeClass): Dp = when (sizeClass) {
+    CardSizeClass.MEDIUM -> 48.dp
+    CardSizeClass.LARGE -> 56.dp
+    else -> 64.dp
 }
 
 /**
  * 纵向布局
  */
 @Composable
-private fun TallContent(card: ServerCardState?) {
+private fun TallContent(
+    card: ServerCardState?,
+    iconSize: Dp,
+    showMOTD: Boolean,
+    compactButton: Boolean
+) {
     Column(
         modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        Box(
+        BoxWithConstraints(
             modifier = Modifier
                 .weight(1f)
                 .clipToBounds()
         ) {
-            HeaderRow(
+            //头行高度即图标高度，扣除后即图标下方的空白
+            val blank = maxHeight - iconSize - DetailTopGap
+            val lineHeight = with(LocalDensity.current) {
+                (MaterialTheme.typography.bodySmall.fontSize.toPx() * 1.1f).toDp()
+            }
+            //描述行的行数与空白高度一致
+            val maxLines = (blank.value / lineHeight.value).toInt()
+
+            Column(
+                modifier = Modifier.fillMaxSize()
+            ) {
+                HeaderRow(
+                    card = card,
+                    iconSize = iconSize
+                )
+
+                MotdText(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(top = DetailTopGap),
+                    card = card,
+                    enabled = showMOTD,
+                    maxLines = maxLines
+                )
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = if (compactButton) Arrangement.Start else Arrangement.End
+        ) {
+            QuickLaunchButton(
                 card = card,
-                iconSize = 48.dp
+                compact = compactButton,
+                modifier = if (compactButton) {
+                    Modifier
+                        .fillMaxWidth()
+                        .height(30.dp)
+                } else {
+                    Modifier
+                }
             )
         }
-        QuickLaunchButton(
-            card = card,
-            compact = true,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(30.dp)
-        )
     }
 }
 
@@ -174,21 +244,22 @@ private fun HeaderRow(card: ServerCardState?, iconSize: Dp) {
 
 /**
  * 横排布局
- * @param wide 宽度充裕，显示服务器描述与带文字的启动按钮
  */
 @Composable
 private fun RowContent(
     card: ServerCardState?,
-    wide: Boolean
+    iconSize: Dp,
+    textButton: Boolean,
+    spacing: Dp
 ) {
     Row(
         modifier = Modifier.fillMaxSize(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(spacing),
         verticalAlignment = Alignment.CenterVertically
     ) {
         ServerCardIcon(
             card = card,
-            iconSize = if (wide) 44.dp else 36.dp
+            iconSize = iconSize
         )
 
         Column(
@@ -202,12 +273,11 @@ private fun RowContent(
                 )
             }
             StatusInfoRow(card = card)
-            if (wide) MotdText(card = card)
         }
         if (card != null) {
             QuickLaunchButton(
                 card = card,
-                iconOnly = !wide
+                iconOnly = !textButton
             )
         }
     }
@@ -268,13 +338,20 @@ private fun ServerDescription.flattenText(): String = when (this) {
 
 /** 服务器描述文本区 */
 @Composable
-private fun MotdText(card: ServerCardState?) {
+private fun MotdText(
+    modifier: Modifier = Modifier,
+    card: ServerCardState?,
+    enabled: Boolean,
+    maxLines: Int,
+) {
+    if (!enabled || maxLines <= 0) return
     val description = (card?.ping as? ServerCardPingStatus.Loaded)
         ?.result?.status?.description ?: return
     DescriptionTextRender(
+        modifier = modifier,
         description = description,
         fontSize = MaterialTheme.typography.bodySmall.fontSize,
-        maxLines = 2,
+        maxLines = maxLines,
         softWrap = true
     )
 }

@@ -693,10 +693,6 @@
     <string name="home_card_add_version">新增版本卡片</string>
     <string name="home_version_card_deleted">版本已刪除</string>
     <string name="home_version_card_inaccessible">無法存取遊戲目錄</string>
-    <string name="home_card_move_earlier">向前移動</string>
-    <string name="home_card_move_later">向後移動</string>
-    <string name="home_card_widen">加寬一欄</string>
-    <string name="home_card_narrow">縮窄一欄</string>
     <string name="versions_manage_rename_version">重新命名版本</string>
     <string name="versions_manage_copy_version">複製版本</string>
     <string name="versions_manage_copy_version_tip">將目前版本複製為一個新版本，且預設開啟版本隔離。若勾選下方的「複製所有檔案」，則會同時複製目前版本產生的所有檔案（資源包、存檔、遊戲設定等）。</string>

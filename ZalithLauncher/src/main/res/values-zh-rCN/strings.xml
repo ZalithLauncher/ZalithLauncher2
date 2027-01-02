@@ -758,10 +758,6 @@
     <string name="home_card_add_version">添加版本卡片</string>
     <string name="home_version_card_deleted">版本已删除</string>
     <string name="home_version_card_inaccessible">无法访问游戏目录</string>
-    <string name="home_card_move_earlier">向前移动</string>
-    <string name="home_card_move_later">向后移动</string>
-    <string name="home_card_widen">加宽一列</string>
-    <string name="home_card_narrow">缩窄一列</string>
     <string name="versions_manage_rename_version">重命名版本</string>
     <string name="versions_manage_copy_version">复制版本</string>
     <string name="versions_manage_copy_version_tip">将当前版本复制为一个新的版本，且默认开启版本隔离，若开启下方的“复制所有文件”，那么将同时复制当前版本产生的所有文件（资源包、存档、游戏设置等）。</string>

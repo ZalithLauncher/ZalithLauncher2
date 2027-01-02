@@ -30,10 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import com.movtery.cardgrid.model.CardLimits
-import com.movtery.cardgrid.model.CardType
 import com.movtery.zalithlauncher.BuildConfig
 import com.movtery.zalithlauncher.BuildKeys
 import com.movtery.zalithlauncher.R
@@ -43,6 +40,21 @@ import com.movtery.zalithlauncher.ui.screens.content.home.version.VersionCardCon
 
 /** 系统卡片（不可变更），由启动器自行提供并绘制在网格之外 */
 class SystemCard(val id: String, val content: @Composable () -> Unit)
+
+/** 用户卡片的内容，参数为卡片自身 id 与当前的宽度档位 */
+typealias HomeCardContent = @Composable (cardId: String, width: HomeCardWidth) -> Unit
+
+/** 卡片依据自身占网格宽度的比例推导出的宽度档位，供卡片内容切换布局 */
+enum class HomeCardWidth {
+    COMPACT, SMALL, MEDIUM, LARGE, EXTRA_LARGE;
+
+    companion object {
+        fun of(span: Int, columns: Int): HomeCardWidth {
+            val fraction = span / columns.toFloat()
+            return entries[(fraction * entries.size).toInt().coerceIn(0, entries.lastIndex)]
+        }
+    }
+}
 
 /**
  * 用户卡片图标的圆角
@@ -59,41 +71,11 @@ object HomeCards {
     /** 服务器卡片的类型 id */
     const val SERVER_CARD_TYPE_ID = "server_card"
 
-    private val versionCardType = CardType(
-        typeId = VERSION_CARD_TYPE_ID,
-        defaultSpan = IntOffset(10, 6),
-        limits = CardLimits(
-            minWidth = 10,
-            minHeight = 4,
-            maxHeight = 12
-        ),
-        content = { cardId ->
-            VersionCardContent(cardId)
-        }
+    /** 用户卡片类型注册表：类型 id -> 卡片内容 */
+    val userCardTypes: Map<String, HomeCardContent> = mapOf(
+        VERSION_CARD_TYPE_ID to { cardId, width -> VersionCardContent(cardId, width) },
+        SERVER_CARD_TYPE_ID to { cardId, width -> ServerCardContent(cardId, width) }
     )
-
-    /** 服务器卡片类型 */
-    private val serverCardType = CardType(
-        typeId = SERVER_CARD_TYPE_ID,
-        defaultSpan = IntOffset(10, 6),
-        limits = CardLimits(
-            minWidth = 10,
-            minHeight = 4,
-            maxHeight = 12
-        ),
-        content = { cardId ->
-            ServerCardContent(cardId)
-        }
-    )
-
-    /** 版本卡片类型 */
-    fun versionCardType(): CardType = versionCardType
-
-    /** 服务器卡片类型 */
-    fun serverCardType(): CardType = serverCardType
-
-    /** 用户卡片类型注册表 */
-    val userCardTypes: List<CardType> = listOf(versionCardType, serverCardType)
 
     /** 系统卡片（不可变更） */
     fun systemCards(): List<SystemCard> = buildList {

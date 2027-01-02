@@ -439,6 +439,8 @@ dependencies {
     implementation(libs.material)
     implementation(libs.material.color.utilities)
     implementation(libs.materialKolor)
+    implementation(libs.mochi.compose)
+    implementation(libs.mochi.material3)
     implementation(libs.reorderable)
     implementation(libs.richtext.commonmark)
     implementation(libs.richtext.ui)
@@ -450,7 +452,6 @@ dependencies {
     //Project
     implementation(project(":LayerController"))
     implementation(project(":ColorPicker"))
-    implementation(project(":CardGrid"))
     implementation(project(":Terracotta"))
     implementation(project(":InputMap"))
     implementation(project(":Guide"))

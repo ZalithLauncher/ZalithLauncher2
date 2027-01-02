@@ -1419,6 +1419,14 @@
     <string name="home_version_card_deleted">Version deleted</string>
     <!-- Status text on a home screen version card whose game directory is unreachable -->
     <string name="home_version_card_inaccessible">Game directory inaccessible</string>
+    <!-- Screen reader action that moves a home screen card one place earlier -->
+    <string name="home_card_move_earlier">Move earlier</string>
+    <!-- Screen reader action that moves a home screen card one place later -->
+    <string name="home_card_move_later">Move later</string>
+    <!-- Screen reader action that makes a home screen card one column wider -->
+    <string name="home_card_widen">Widen by one column</string>
+    <!-- Screen reader action that makes a home screen card one column narrower -->
+    <string name="home_card_narrow">Narrow by one column</string>
     <!-- Menu item, dialog title and overview button for renaming a version -->
     <string name="versions_manage_rename_version">Rename Version</string>
     <!-- Menu item and dialog title for copying a version -->
